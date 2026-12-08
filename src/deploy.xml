@@ -1,0 +1,10 @@
+<deploy>
+    <files>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_sl_assistant.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_claude.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_lookups.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_opportunity.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_runner.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_site_opps.js</path>
+    </files>
+</deploy>
