@@ -35,7 +35,7 @@ Site Opps: 1 FSO -> default entry. Several FSOs -> one different entry each, def
 (Phone, email, days and hours are the same on every Site Opp and set by the Suitelet.)
 
 **Items - prototype set (matches the Salesforce opp for BZN-852; same IDs in SB1 and SB2, checked 8 Dec 2026).**
-Use exactly these 4 lines unless the tester names other items:
+Use exactly these 5 lines unless the tester names other items:
 
 | item_id | SF product code | Item | Type | Product line | Line kind |
 |---|---|---|---|---|---|
@@ -43,6 +43,7 @@ Use exactly these 4 lines unless the tester names other items:
 | 6400 | MC00220 | 9781640890015 mCLASS DIBELS 8th Edition Kit - Grade 1 | InvtPart | mCLASS Literacy | physical |
 | 1356 | SUP00065 | SUP00065 Amplify Reading Student License ES | NonInvtPart, rule License | Boost Reading | license |
 | 1357 | SUP00067 | SUP00067 Boost Close Reading Student License | NonInvtPart, rule License | Boost Reading | license |
+| 10921 | ARMasterBundle (stand-in) | CKLAMasterBundleSH Amplify Standard Shipping and Handling CKLA Physical Items | NonInvtPart | - | SH |
 
 Placeholder rates and quantities (not the real Salesforce values - fine for the prototype):
 
@@ -52,6 +53,7 @@ Placeholder rates and quantities (not the real Salesforce values - fine for the 
 | 6400 (Kit Gr 1) | 15 | 100.00 |
 | 1356 (SUP00065) | 25 | 54.00 |
 | 1357 (SUP00067) | 30 | 54.00 |
+| 10921 (CKLAMasterBundleSH) | 1 | 50.00 |
 
 Site Opp split for 3 schools (each school different, totals = Main Opp quantity):
 301 W 2nd St: 6399 x 4, 6400 x 5 · Elem School: 6399 x 3, 6400 x 6 · Mid School: 6399 x 5, 6400 x 4.
@@ -62,6 +64,8 @@ On the BSO the kits become 9781640890008-NI (65215) and 9781640890015-NI (65216)
 The header and EVERY line (physical and license) use these same dates.
 Physical lines: `term_months` = 0, `service_years` = 0. License lines: `term_months` = years x 12, `service_years` = years
 (3 years -> 36 / 3). License lines never go on a Site Opp.
+SH line (10921): `term_months` = 0, `service_years` = 0, same term dates; it never goes on a Site Opp.
+Salesforce's ARMasterBundle has no NetSuite item, so CKLAMasterBundleSH stands in for it.
 
 If a ticket names Salesforce product codes (MC00219, MC00220 ...), map them with this table; the NetSuite item ID is what goes in the plan.
 
