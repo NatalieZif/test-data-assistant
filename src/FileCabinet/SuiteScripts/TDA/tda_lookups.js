@@ -10,8 +10,9 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - read-only lookups Claude can call
+ *  8 December 2026     Natalie Zifcak          BZN-852: find_items returns product line + available qty; new find_addresses
  */
-define(['N/query', 'N/error'], (query, error) => {
+define(['N/query', 'N/record', 'N/error'], (query, record, error) => {
 
     const like = (s) => '%' + String(s || '').trim().toUpperCase() + '%';
 
@@ -32,17 +33,34 @@ define(['N/query', 'N/error'], (query, error) => {
     const findItems = (input) => {
         const s = requireSearch(input);
         return query.runSuiteQL({
-            query: "SELECT id, itemid, displayname, itemtype FROM item WHERE isinactive = 'F' AND (UPPER(itemid) LIKE ? OR UPPER(displayname) LIKE ?) ORDER BY itemid FETCH FIRST 25 ROWS ONLY",
+            // Stock from aggregateitemlocation (inventoryitemlocations returns no rows for Assembly items)
+            query: "SELECT i.id, i.itemid, i.displayname, i.itemtype, BUILTIN.DF(i.class) AS product_line, " +
+                "NVL((SELECT SUM(a.quantityavailable) FROM aggregateitemlocation a WHERE a.item = i.id), 0) AS available " +
+                "FROM item i WHERE i.isinactive = 'F' AND (UPPER(i.itemid) LIKE ? OR UPPER(i.displayname) LIKE ?) ORDER BY i.itemid FETCH FIRST 25 ROWS ONLY",
             params: [like(s), like(s)]
         }).asMappedResults();
+    };
+
+    /** Address-book entries for one customer (SuiteQL can't read the address book, so load the record) */
+    const findAddresses = (input) => {
+        const id = Number(input && input.customer_id);
+        if (!Number.isInteger(id) || id <= 0) throw error.create({ name: 'TDA_BAD_CUSTOMER', message: 'customer_id must be a customer internal ID.' });
+        const cust = record.load({ type: record.Type.CUSTOMER, id: id });
+        const out = [];
+        for (let i = 0; i < cust.getLineCount({ sublistId: 'addressbook' }); i++) {
+            const v = (f) => cust.getSublistValue({ sublistId: 'addressbook', fieldId: f, line: i });
+            out.push({ address_id: Number(v('internalid')), label: v('label'), default_shipping: !!v('defaultshipping') });
+        }
+        return out;
     };
 
     /** Dispatcher handed to tda_claude.step; unknown tools are an error Claude can see */
     const runTool = (name, input) => {
         if (name === 'find_customer') return findCustomer(input);
         if (name === 'find_items') return findItems(input);
+        if (name === 'find_addresses') return findAddresses(input);
         throw error.create({ name: 'TDA_UNKNOWN_TOOL', message: 'No tool named ' + name });
     };
 
-    return { runTool, findCustomer, findItems };
+    return { runTool, findCustomer, findItems, findAddresses };
 });

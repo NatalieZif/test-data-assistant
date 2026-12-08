@@ -1,0 +1,143 @@
+/**
+ * @NApiVersion 2.1
+ * @NModuleScope SameAccount
+ */
+
+/**
+ * Author: Natalie Zifcak
+ * Reference: BZN-852 (Hackathon - Test Data Assistant)
+ * Date: 8 December 2026
+ *
+ *  Date Modified       Modified By             Notes
+ *  8 December 2026     Natalie Zifcak          Initial Development - create the plan's Site Opps from the BSO, then find their FSOs
+ */
+define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
+
+    // Same header values the site-opp-test-order skill uses in SB2
+    const SITE_OPP_DEFAULTS = {
+        customform: 267,                       // Site Allocation form
+        custbody_oppty_type: 1,                // Site Opp
+        entitystatus: 13,                      // Closed Won: the FSO script only picks up Closed Won
+        custbody_amp_transaction_type: 6,      // Sale
+        custbody_amp_fulfillment_rep: 25598,   // OF team
+        custbody_amp_ship_ser_tp: 1,
+        custbody_dsl_type: 1,
+        custbody_siteopp_signing_for_delivery: 'OF Team',
+        custbody_siteopp_hours_of_operation: '9am-4pm',
+        custbody_siteopp_days_of_operation: 'Monday;Tuesday;Wednesday;Thursday;Friday'
+    };
+
+    // BSO items carry a suffix (-NI, -NIA, -NIK); the Site Opp uses the base item
+    const baseItemId = (itemid) => String(itemid || '').replace(/-NI[A-Z]*$/, '');
+
+    const fiscalYearEnd = (d) => new Date(d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear(), 5, 30);
+
+    const bsoHeader = (bsoId) => query.runSuiteQL({
+        query: 'SELECT entity, startdate, enddate FROM transaction WHERE id = ?',
+        params: [bsoId]
+    }).asMappedResults()[0];
+
+    /** BSO lines keyed by base item name: { itemid: { pid, rem } } */
+    const bsoLines = (bsoId) => {
+        const out = {};
+        query.runSuiteQL({
+            query: "SELECT i.itemid, tl.custcol_rsm_product_id AS pid, tl.custcol_rsm_remaining_qty AS rem FROM transactionline tl " +
+                "JOIN item i ON i.id = tl.item WHERE tl.transaction = ? AND tl.mainline = 'F' AND tl.item IS NOT NULL",
+            params: [bsoId]
+        }).asMappedResults().forEach((r) => {
+            const k = baseItemId(r.itemid);
+            if (!out[k]) out[k] = { pid: r.pid, rem: Number(r.rem) || 0 };
+        });
+        return out;
+    };
+
+    const itemNames = (ids) => {
+        const out = {};
+        if (!ids.length) return out;
+        query.runSuiteQL({
+            query: 'SELECT id, itemid FROM item WHERE id IN (' + ids.map(() => '?').join(',') + ')',
+            params: ids
+        }).asMappedResults().forEach((r) => { out[r.id] = r.itemid; });
+        return out;
+    };
+
+    /**
+     * Create every Site Opp in plan.site_opps against the BSO. tag = the Main Opp's tranid (unique per run).
+     * Returns [{ label, requestId, id, tranid, error }]. Stops at the first failure so it never draws the BSO twice.
+     */
+    const createSiteOpps = (plan, bsoId, tag) => {
+        const sites = plan.site_opps || [];
+        const head = bsoHeader(bsoId);
+        if (!head) throw error.create({ name: 'TDA_NO_BSO', message: 'BSO ' + bsoId + ' was not found.' });
+        const lines = bsoLines(bsoId);
+        const names = itemNames(Array.from(new Set([].concat(...sites.map((so) => so.lines.map((l) => l.item_id))))));
+        const key = String(tag).replace(/\W/g, '');
+        const today = new Date();
+        const out = [];
+
+        for (let i = 0; i < sites.length; i++) {
+            const so = sites[i];
+            const requestId = 'AllocReq-' + key + '-' + (i + 1);
+            const result = { label: so.label, requestId: requestId, id: null, tranid: 'ALLOC ' + key + '-' + (i + 1), error: null };
+            out.push(result);
+            try {
+                const opp = record.create({ type: record.Type.OPPORTUNITY, isDynamic: true });
+                opp.setValue({ fieldId: 'customform', value: SITE_OPP_DEFAULTS.customform });
+                opp.setValue({ fieldId: 'entity', value: head.entity });
+                Object.keys(SITE_OPP_DEFAULTS).filter((k) => k !== 'customform').forEach((k) => opp.setValue({ fieldId: k, value: SITE_OPP_DEFAULTS[k] }));
+                opp.setValue({ fieldId: 'tranid', value: result.tranid });
+                opp.setValue({ fieldId: 'custbody_rsm_blank_ord_created', value: bsoId });
+                opp.setValue({ fieldId: 'custbody_opp_converted_address', value: so.converted_address_id });
+                opp.setValue({ fieldId: 'custbody_siteopp_request_id', value: requestId });
+                opp.setValue({ fieldId: 'custbody_siteopp_seqnum', value: i + 1 });
+                opp.setValue({ fieldId: 'custbody_siteopp_grp_total', value: so.lines.length });
+                opp.setValue({ fieldId: 'custbody_siteopp_alloc_displayname', value: so.label });
+                opp.setValue({ fieldId: 'memo', value: (plan.memo ? plan.memo + ' - ' : '') + so.label });
+                opp.setValue({ fieldId: 'trandate', value: today });
+                opp.setValue({ fieldId: 'expectedclosedate', value: today });
+                opp.setValue({ fieldId: 'custbody_siteopp_allocation_date', value: today });
+                opp.setValue({ fieldId: 'custbody_siteopp_fiscal_yr_impact', value: fiscalYearEnd(today) });
+                if (head.startdate) opp.setText({ fieldId: 'custbody_rsm_start_date', text: head.startdate });
+                if (head.enddate) opp.setText({ fieldId: 'custbody_rsm_end_date', text: head.enddate });
+
+                so.lines.forEach((l) => {
+                    const bl = lines[names[l.item_id]];
+                    if (!bl) throw error.create({ name: 'TDA_NOT_ON_BSO', message: 'Item ' + (names[l.item_id] || l.item_id) + ' is not on the BSO.' });
+                    if (l.quantity > bl.rem) throw error.create({ name: 'TDA_OVER_BSO', message: 'Item ' + names[l.item_id] + ' asks for ' + l.quantity + ' but the BSO has ' + bl.rem + ' left.' });
+                    bl.rem -= l.quantity; // later Site Opps in this run see what is left
+                    opp.selectNewLine({ sublistId: 'item' });
+                    opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'item', value: l.item_id });
+                    opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'quantity', value: l.quantity });
+                    opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_rsm_product_id', value: bl.pid });
+                    opp.commitLine({ sublistId: 'item' });
+                });
+                result.id = opp.save({ enableSourcing: true, ignoreMandatoryFields: false });
+            } catch (e) {
+                result.error = (e.name || 'ERROR') + ': ' + (e.message || String(e));
+                break;
+            }
+        }
+        return out;
+    };
+
+    /** FSOs created from the Site Opps (matched by Request ID), plus how many license lines landed on them (AC: should be 0) */
+    const fsoStatus = (requestIds, licenseItemIds) => {
+        if (!requestIds.length) return { fsos: [], licenseLinesOnFsos: 0 };
+        const fsos = query.runSuiteQL({
+            query: "SELECT id, tranid, custbody_siteopp_request_id AS request_id, BUILTIN.DF(status) AS status FROM transaction " +
+                "WHERE type = 'SalesOrd' AND custbody_siteopp_request_id IN (" + requestIds.map(() => '?').join(',') + ')',
+            params: requestIds
+        }).asMappedResults();
+        let licenseLinesOnFsos = 0;
+        if (fsos.length && licenseItemIds.length) {
+            const ids = fsos.map((f) => f.id);
+            licenseLinesOnFsos = Number(query.runSuiteQL({
+                query: 'SELECT COUNT(*) AS n FROM transactionline WHERE transaction IN (' + ids.map(() => '?').join(',') + ') AND item IN (' + licenseItemIds.map(() => '?').join(',') + ')',
+                params: ids.concat(licenseItemIds)
+            }).asMappedResults()[0].n) || 0;
+        }
+        return { fsos: fsos, licenseLinesOnFsos: licenseLinesOnFsos };
+    };
+
+    return { createSiteOpps, fsoStatus, baseItemId, SITE_OPP_DEFAULTS };
+});

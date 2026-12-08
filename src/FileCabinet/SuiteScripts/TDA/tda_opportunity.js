@@ -10,10 +10,13 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - validate Claude's plan and create the test Opportunity
+ *  8 December 2026     Natalie Zifcak          BZN-852: Converted Address, memo, SF order/line ids, license line terms; validate site_opps
  */
 define(['N/record', 'N/query'], (record, query) => {
 
     const MAX_LINES = 50;
+    const MAX_SITE_OPPS = 10;
+    const PHYSICAL_TYPES = ['InvtPart', 'Assembly', 'Kit'];
     const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
     /** 'YYYY-MM-DD' -> local Date, or null if not a real date */
@@ -45,6 +48,20 @@ define(['N/record', 'N/query'], (record, query) => {
             const le = toDate(l.end_date);
             if (!ls || !le) errors.push(n + 'start and end dates must be real YYYY-MM-DD dates.');
             else if (ls > le) errors.push(n + 'start date is after its end date.');
+            if (!Number.isInteger(l.term_months) || l.term_months < 0) errors.push(n + 'term_months must be 0 (physical) or the license term in months.');
+            if (!Number.isInteger(l.service_years) || l.service_years < 0) errors.push(n + 'service_years must be 0 (physical) or the license service years.');
+        });
+        if (!Number.isInteger(plan.converted_address_id)) errors.push('converted_address_id is missing: use find_addresses.');
+        const sites = Array.isArray(plan.site_opps) ? plan.site_opps : [];
+        if (sites.length > MAX_SITE_OPPS) errors.push('The plan has ' + sites.length + ' Site Opps; the limit is ' + MAX_SITE_OPPS + '.');
+        sites.forEach((so, i) => {
+            const n = 'Site Opp ' + (i + 1) + ': ';
+            if (!Number.isInteger(so.converted_address_id)) errors.push(n + 'converted_address_id is missing.');
+            if (!Array.isArray(so.lines) || !so.lines.length) errors.push(n + 'has no lines.');
+            (so.lines || []).forEach((l, j) => {
+                if (!Number.isInteger(l.item_id)) errors.push(n + 'line ' + (j + 1) + ' item ID is missing.');
+                if (!Number.isInteger(l.quantity) || l.quantity <= 0) errors.push(n + 'line ' + (j + 1) + ' quantity must be a whole number above 0.');
+            });
         });
         return errors;
     };
@@ -69,6 +86,19 @@ define(['N/record', 'N/query'], (record, query) => {
         rows.forEach((r) => { items[r.id] = r; });
         ids.filter((id) => !items[id]).forEach((id) => errors.push('Item ' + id + ' does not exist or is inactive.'));
 
+        // Site Opps draw on the BSO, which only holds the Main Opp's physical lines: never ask for more than the Main Opp ordered
+        const ordered = {};
+        plan.lines.forEach((l, i) => { ordered[l.item_id] = (ordered[l.item_id] || 0) + l.quantity; });
+        const drawn = {};
+        (plan.site_opps || []).forEach((so, i) => so.lines.forEach((l) => {
+            const it = items[l.item_id];
+            if (!ordered[l.item_id]) errors.push('Site Opp ' + (i + 1) + ': item ' + l.item_id + ' is not on the Main Opp.');
+            else if (it && PHYSICAL_TYPES.indexOf(it.itemtype) < 0) errors.push('Site Opp ' + (i + 1) + ': item ' + it.itemid + ' is not physical (' + it.itemtype + '); license lines never go on a Site Opp.');
+            drawn[l.item_id] = (drawn[l.item_id] || 0) + l.quantity;
+        }));
+        Object.keys(drawn).filter((id) => ordered[id] && drawn[id] > ordered[id]).forEach((id) =>
+            errors.push('Site Opps ask for ' + drawn[id] + ' of item ' + id + ' but the Main Opp only orders ' + ordered[id] + '.'));
+
         return { errors, customer: cust, items };
     };
 
@@ -87,8 +117,11 @@ define(['N/record', 'N/query'], (record, query) => {
         opp.setValue({ fieldId: 'custbody_rsm_end_date', value: toDate(plan.end_date) });
         opp.setValue({ fieldId: 'custbody_so_multi_year', value: !!plan.multi_year });
         opp.setValue({ fieldId: 'custbody_tda_test_record', value: true });
+        opp.setValue({ fieldId: 'custbody_opp_converted_address', value: plan.converted_address_id });
+        opp.setValue({ fieldId: 'custbody_sf_orderid', value: tranId.replace(/\W/g, '') });
+        if (plan.memo) opp.setValue({ fieldId: 'memo', value: plan.memo });
 
-        plan.lines.forEach((l) => {
+        plan.lines.forEach((l, i) => {
             opp.selectNewLine({ sublistId: 'item' });
             opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'item', value: l.item_id });
             opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'quantity', value: l.quantity });
@@ -96,6 +129,13 @@ define(['N/record', 'N/query'], (record, query) => {
             opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_rfs23_cwgp_item_start_date', value: toDate(l.start_date) });
             opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_rfs23_cwgp_item_end_date', value: toDate(l.end_date) });
             opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_amp_multi_year', value: !!l.multi_year });
+            opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_sf_orderlineid', value: 'orderlineid' + (i + 1) });
+            if (l.term_months > 0) { // license line: flight dates + term drive the FVP lookup
+                opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_atlas_flightstart_d', value: toDate(l.start_date) });
+                opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_atlas_flightend_d', value: toDate(l.end_date) });
+                opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_item_term', value: l.term_months });
+                opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_amp_service_years', value: l.service_years });
+            }
             opp.commitLine({ sublistId: 'item' });
         });
 

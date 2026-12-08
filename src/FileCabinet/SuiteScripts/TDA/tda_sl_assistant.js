@@ -12,9 +12,10 @@
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - chat page: Claude (with the team skill) plans a test Opportunity, tool creates it and runs DSO -> BSO
  *  8 December 2026     Gracie Fogarty          Page HTML served from a File Cabinet file set by custscript_tda_page_file
+ *  8 December 2026     Natalie Zifcak          BZN-852: status creates the plan's Site Opps once the BSO exists, then tracks FSOs; returns a documents list + AC checks
  */
-define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner'],
-    (runtime, cache, url, error, log, file, claude, lookups, opportunity, runner) => {
+define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_site_opps'],
+    (runtime, cache, url, error, log, file, claude, lookups, opportunity, runner, siteOpps) => {
 
         const URL_PLACEHOLDER = /\{\{TDA_SUITELET_URL\}\}/g;
 
@@ -134,9 +135,10 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                 const check = opportunity.validatePlan(state.plan); // re-check: data may have changed since the preview
                 if (check.errors.length) throw error.create({ name: 'TDA_PLAN_INVALID', message: check.errors.join(' ') });
 
-                const oppId = opportunity.createOpportunity(state.plan, cfg.oppDefaults, tranIdNow());
+                const tranId = tranIdNow();
+                const oppId = opportunity.createOpportunity(state.plan, cfg.oppDefaults, tranId);
                 const started = runner.startDso(cfg.dsoScript, cfg.dsoDeploy);
-                state.created = { oppId: oppId, taskId: started.taskId || null, busy: !!started.busy };
+                state.created = { oppId: oppId, tranId: tranId, taskId: started.taskId || null, busy: !!started.busy };
                 save(body.sessionId, state);
                 log.audit('TDA created Opportunity', { oppId: oppId, taskId: started.taskId, busy: !!started.busy });
                 return { sessionId: body.sessionId, created: state.created, oppUrl: link('opportunity', oppId) };
@@ -155,6 +157,40 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                     dso: link('salesorder', s.dsoId),
                     bso: link('customsale_rsm_blanket_order_bso', s.bsoId)
                 };
+
+                // BZN-852: Main Opp -> DSO -> BSO is done; now the Site Opps (once) and their FSOs
+                const sites = (state.plan && state.plan.site_opps) || [];
+                if (s.stage === 'done' && sites.length) {
+                    if (!state.siteOpps) {
+                        state.siteOpps = siteOpps.createSiteOpps(state.plan, s.bsoId, state.created.tranId || s.oppId);
+                        save(body.sessionId, state);
+                        log.audit('TDA created Site Opps', state.siteOpps);
+                    }
+                    const failed = state.siteOpps.find((x) => x.error);
+                    const licenseIds = state.plan.lines.filter((l) => l.term_months > 0).map((l) => l.item_id);
+                    const f = siteOpps.fsoStatus(state.siteOpps.filter((x) => x.id).map((x) => x.requestId), licenseIds);
+                    s.siteOpps = state.siteOpps;
+                    s.fsos = f.fsos;
+                    if (failed) { s.stage = 'error'; s.message = 'Site Opp "' + failed.label + '" failed: ' + failed.error; }
+                    else if (f.fsos.length < sites.length) { s.stage = 'waiting_fso'; s.message = f.fsos.length + ' of ' + sites.length + ' FSOs created; waiting for the FSO script.'; }
+                    else { s.message = 'DSO, BSO, ' + sites.length + ' Site Opps and ' + f.fsos.length + ' FSOs created.'; }
+                    s.checks = [
+                        { check: 'DSO and BSO created from the Main Opp', pass: !!(s.dsoId && s.bsoId) },
+                        { check: sites.length + ' Site Opps -> ' + sites.length + ' FSOs from the same BSO', pass: f.fsos.length === sites.length, pending: s.stage === 'waiting_fso' }
+                    ];
+                    if (licenseIds.length) s.checks.push({ check: 'License lines stay off the FSOs', pass: f.fsos.length > 0 && f.licenseLinesOnFsos === 0, pending: !f.fsos.length });
+                }
+
+                // One list of every test document, for the page's results panel
+                const n = s.names || {};
+                s.documents = [
+                    { type: 'Main Opportunity', tranid: n.opp_tranid, id: s.oppId, url: s.links.opp },
+                    { type: 'Deal Sales Order (DSO)', tranid: n.dso_tranid, id: s.dsoId, url: s.links.dso },
+                    { type: 'Blanket Sales Order (BSO)', tranid: n.bso_tranid, id: s.bsoId, url: s.links.bso }
+                ].concat((s.siteOpps || []).map((x) => ({ type: 'Site Opportunity - ' + x.label, tranid: x.tranid, id: x.id, url: link('opportunity', x.id), error: x.error })))
+                    .concat((s.fsos || []).map((x) => ({ type: 'Fulfillment Sales Order (FSO) - ' + ((s.siteOpps || []).find((so) => so.requestId === x.request_id) || {}).label, tranid: x.tranid, id: x.id, url: link('salesorder', x.id), status: x.status })))
+                    .filter((d) => d.id);
+                s.acReview = (state.plan && state.plan.ac_review) || [];
                 return s;
             }
         };

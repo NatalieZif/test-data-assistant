@@ -10,6 +10,7 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - Claude Messages API client (skill + lookup tools + plan tool)
+ *  8 December 2026     Natalie Zifcak          BZN-852: find_addresses tool; plan adds AC review, Converted Address, memo, license terms, site_opps
  */
 define(['N/https', 'N/error'], (https, error) => {
 
@@ -21,7 +22,8 @@ define(['N/https', 'N/error'], (https, error) => {
     const SYSTEM_PROMPT = [
         'You build NetSuite test Opportunities for Amplify testers in the SB2 sandbox.',
         'Use the Amplify opportunity skill for the rules about which fields and values an Opportunity needs.',
-        'Only use customer and item internal IDs returned by the find_customer and find_items tools; never guess an ID.',
+        'Only use customer, item and address IDs returned by the find_customer, find_items and find_addresses tools; never guess an ID.',
+        'If the tester pastes Jira acceptance criteria, review every AC in ac_review and plan the test records that prove them (Main Opp, plus site_opps when the AC needs Site Opps / FSOs).',
         'When the plan is ready, call submit_opportunity_plan once. If the request is missing something you cannot sensibly default, ask the tester a short question instead.'
     ].join('\n');
 
@@ -48,6 +50,16 @@ define(['N/https', 'N/error'], (https, error) => {
             }
         },
         {
+            name: 'find_addresses',
+            description: 'List the address-book entries on one customer (address_id, label, default_shipping). Use address_id for converted_address_id.',
+            input_schema: {
+                type: 'object',
+                properties: { customer_id: { type: 'integer' } },
+                required: ['customer_id'],
+                additionalProperties: false
+            }
+        },
+        {
             name: PLAN_TOOL,
             description: 'Submit the finished Opportunity plan for the tester to review. Dates are YYYY-MM-DD.',
             strict: true,
@@ -55,6 +67,8 @@ define(['N/https', 'N/error'], (https, error) => {
                 type: 'object',
                 properties: {
                     customer_id: { type: 'integer' },
+                    converted_address_id: { type: 'integer', description: 'Address-book entry for the Main Opp (the default shipping entry unless asked)' },
+                    memo: { type: 'string' },
                     start_date: { type: 'string' },
                     end_date: { type: 'string' },
                     multi_year: { type: 'boolean' },
@@ -69,15 +83,56 @@ define(['N/https', 'N/error'], (https, error) => {
                                 start_date: { type: 'string' },
                                 end_date: { type: 'string' },
                                 multi_year: { type: 'boolean' },
+                                term_months: { type: 'integer', description: 'License lines: term in months (e.g. 36). Physical lines: 0' },
+                                service_years: { type: 'integer', description: 'License lines: service years (e.g. 3). Physical lines: 0' },
                                 why: { type: 'string' }
                             },
-                            required: ['item_id', 'quantity', 'rate', 'start_date', 'end_date', 'multi_year', 'why'],
+                            required: ['item_id', 'quantity', 'rate', 'start_date', 'end_date', 'multi_year', 'term_months', 'service_years', 'why'],
+                            additionalProperties: false
+                        }
+                    },
+                    site_opps: {
+                        type: 'array',
+                        description: 'Site Opps to create from the BSO once it exists, one per school/FSO. Empty when the AC needs no FSOs.',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                label: { type: 'string', description: 'School name, e.g. Elem School' },
+                                converted_address_id: { type: 'integer' },
+                                lines: {
+                                    type: 'array',
+                                    items: {
+                                        type: 'object',
+                                        properties: {
+                                            item_id: { type: 'integer', description: 'A physical item_id from the Main Opp lines' },
+                                            quantity: { type: 'integer' }
+                                        },
+                                        required: ['item_id', 'quantity'],
+                                        additionalProperties: false
+                                    }
+                                }
+                            },
+                            required: ['label', 'converted_address_id', 'lines'],
+                            additionalProperties: false
+                        }
+                    },
+                    ac_review: {
+                        type: 'array',
+                        description: 'One entry per acceptance criterion',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                ac: { type: 'string' },
+                                verdict: { type: 'string', enum: ['build', 'verify', 'flag'] },
+                                note: { type: 'string', description: 'Which test record proves it, or why it is flagged' }
+                            },
+                            required: ['ac', 'verdict', 'note'],
                             additionalProperties: false
                         }
                     },
                     summary: { type: 'string', description: 'One or two sentences describing the Opportunity for the tester' }
                 },
-                required: ['customer_id', 'start_date', 'end_date', 'multi_year', 'lines', 'summary'],
+                required: ['customer_id', 'converted_address_id', 'memo', 'start_date', 'end_date', 'multi_year', 'lines', 'site_opps', 'ac_review', 'summary'],
                 additionalProperties: false
             }
         }
