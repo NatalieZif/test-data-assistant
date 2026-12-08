@@ -37,12 +37,12 @@ Site Opps: 1 FSO -> default entry. Several FSOs -> one different entry each, def
 **Items - prototype set (matches the Salesforce opp for BZN-852; same IDs in SB1 and SB2, checked 8 Dec 2026).**
 Use exactly these 4 lines unless the tester names other items:
 
-| item_id | Item | Type | Product line | Line kind |
-|---|---|---|---|---|
-| 6399 | 9781640890008 mCLASS DIBELS 8th Edition Kit - Kindergarten | InvtPart | mCLASS Literacy | physical |
-| 6400 | 9781640890015 mCLASS DIBELS 8th Edition Kit - Grade 1 | InvtPart | mCLASS Literacy | physical |
-| 1356 | SUP00065 Amplify Reading Student License ES | NonInvtPart, rule License | Boost Reading | license |
-| 1357 | SUP00067 Boost Close Reading Student License | NonInvtPart, rule License | Boost Reading | license |
+| item_id | SF product code | Item | Type | Product line | Line kind |
+|---|---|---|---|---|---|
+| 6399 | MC00219 | 9781640890008 mCLASS DIBELS 8th Edition Kit - Kindergarten | InvtPart | mCLASS Literacy | physical |
+| 6400 | MC00220 | 9781640890015 mCLASS DIBELS 8th Edition Kit - Grade 1 | InvtPart | mCLASS Literacy | physical |
+| 1356 | SUP00065 | SUP00065 Amplify Reading Student License ES | NonInvtPart, rule License | Boost Reading | license |
+| 1357 | SUP00067 | SUP00067 Boost Close Reading Student License | NonInvtPart, rule License | Boost Reading | license |
 
 Placeholder rates and quantities (not the real Salesforce values - fine for the prototype):
 
@@ -62,6 +62,8 @@ On the BSO the kits become 9781640890008-NI (65215) and 9781640890015-NI (65216)
 The header and EVERY line (physical and license) use these same dates.
 Physical lines: `term_months` = 0, `service_years` = 0. License lines: `term_months` = years x 12, `service_years` = years
 (3 years -> 36 / 3). License lines never go on a Site Opp.
+
+If a ticket names Salesforce product codes (MC00219, MC00220 ...), map them with this table; the NetSuite item ID is what goes in the plan.
 
 **Other items (only when the tester asks):** physical inventory items in ONE product line, at least 2 out of stock
 (`available` = 0), 4-6 lines, checked with `find_items`; license items are NonInvtPart with rule License.
