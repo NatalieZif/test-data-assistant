@@ -57,6 +57,7 @@ define(['N/record', 'N/query'], (record, query) => {
         sites.forEach((so, i) => {
             const n = 'Site Opp ' + (i + 1) + ': ';
             if (!Number.isInteger(so.converted_address_id)) errors.push(n + 'converted_address_id is missing.');
+            if (!String(so.delivery_contact || '').trim()) errors.push(n + 'delivery_contact is missing.');
             if (!Array.isArray(so.lines) || !so.lines.length) errors.push(n + 'has no lines.');
             (so.lines || []).forEach((l, j) => {
                 if (!Number.isInteger(l.item_id)) errors.push(n + 'line ' + (j + 1) + ' item ID is missing.');

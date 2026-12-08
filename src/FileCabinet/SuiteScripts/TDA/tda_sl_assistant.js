@@ -163,8 +163,15 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                 if (s.stage === 'done' && sites.length) {
                     if (!state.siteOpps) {
                         state.siteOpps = siteOpps.createSiteOpps(state.plan, s.bsoId, state.created.tranId || s.oppId);
+                        state.fso = { taskId: null, busy: true };
                         save(body.sessionId, state);
                         log.audit('TDA created Site Opps', state.siteOpps);
+                    }
+                    // Start the tool FSO deployment the same way create starts the DSO one; retry on later polls if it was busy
+                    if (state.fso && state.fso.busy && !state.siteOpps.some((x) => x.error)) {
+                        const started = runner.startDso(siteOpps.FSO_SCRIPT, siteOpps.FSO_DEPLOY);
+                        if (started.taskId) { state.fso = { taskId: started.taskId, busy: false }; log.audit('TDA started FSO deployment', started.taskId); }
+                        save(body.sessionId, state);
                     }
                     const failed = state.siteOpps.find((x) => x.error);
                     const licenseIds = state.plan.lines.filter((l) => l.term_months > 0).map((l) => l.item_id);
@@ -172,7 +179,13 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                     s.siteOpps = state.siteOpps;
                     s.fsos = f.fsos;
                     if (failed) { s.stage = 'error'; s.message = 'Site Opp "' + failed.label + '" failed: ' + failed.error; }
-                    else if (f.fsos.length < sites.length) { s.stage = 'waiting_fso'; s.message = f.fsos.length + ' of ' + sites.length + ' FSOs created; waiting for the FSO script.'; }
+                    else if (f.fsos.length < sites.length) {
+                        const fts = state.fso && state.fso.taskId ? runner.taskStatus(state.fso.taskId) : null;
+                        s.fsoTaskStatus = fts;
+                        if (fts === 'FAILED') { s.stage = 'error'; s.message = 'The FSO script run failed. Check its execution log.'; }
+                        else if (fts === 'COMPLETE') { s.stage = 'error'; s.message = 'The FSO script finished with ' + f.fsos.length + ' of ' + sites.length + ' FSOs. Check the Site Opps match the tool FSO search.'; }
+                        else { s.stage = 'waiting_fso'; s.message = f.fsos.length + ' of ' + sites.length + ' FSOs created; ' + (state.fso && state.fso.busy ? 'the FSO deployment is busy, trying again.' : 'waiting for the FSO script (' + (fts || 'queued') + ').'); }
+                    }
                     else { s.message = 'DSO, BSO, ' + sites.length + ' Site Opps and ' + f.fsos.length + ' FSOs created.'; }
                     s.checks = [
                         { check: 'DSO and BSO created from the Main Opp', pass: !!(s.dsoId && s.bsoId) },

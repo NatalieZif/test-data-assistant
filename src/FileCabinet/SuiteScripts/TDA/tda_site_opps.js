@@ -10,10 +10,15 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Natalie Zifcak          Initial Development - create the plan's Site Opps from the BSO, then find their FSOs
+ *  8 December 2026     Natalie Zifcak          Delivery contact per Site Opp from the plan; shared phone/email/days/hours; tick TDA box for the FSO tool deployment
  */
 define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
 
-    // Same header values the site-opp-test-order skill uses in SB2
+    // The tool FSO deployment (same pattern as the DSO/BSO tool deployments): started by the Suitelet, not on a schedule
+    const FSO_SCRIPT = 'customscript_amp_mr_createfsofromsiteopp';
+    const FSO_DEPLOY = 'customdeploy_amp_mr_createfsofromtool';
+
+    // Same header values the site-opp-test-order skill uses in SB2; delivery contact name comes from the plan
     const SITE_OPP_DEFAULTS = {
         customform: 267,                       // Site Allocation form
         custbody_oppty_type: 1,                // Site Opp
@@ -22,9 +27,11 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
         custbody_amp_fulfillment_rep: 25598,   // OF team
         custbody_amp_ship_ser_tp: 1,
         custbody_dsl_type: 1,
-        custbody_siteopp_signing_for_delivery: 'OF Team',
-        custbody_siteopp_hours_of_operation: '9am-4pm',
-        custbody_siteopp_days_of_operation: 'Monday;Tuesday;Wednesday;Thursday;Friday'
+        custbody_siteopp_phone_delivery: '714-654-8976',
+        custbody_siteopp_amp_email_delivery: 'mbtesting@gmail.com',
+        custbody_siteopp_days_of_operation: 'Mon-Fri',
+        custbody_siteopp_hours_of_operation: '7am - 3pm',
+        custbody_tda_test_record: true         // assumed filter on the tool FSO deployment's search (like DSO/BSO) - confirm with Gracie
     };
 
     // BSO items carry a suffix (-NI, -NIA, -NIK); the Site Opp uses the base item
@@ -92,6 +99,7 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
                 opp.setValue({ fieldId: 'custbody_siteopp_seqnum', value: i + 1 });
                 opp.setValue({ fieldId: 'custbody_siteopp_grp_total', value: so.lines.length });
                 opp.setValue({ fieldId: 'custbody_siteopp_alloc_displayname', value: so.label });
+                opp.setValue({ fieldId: 'custbody_siteopp_signing_for_delivery', value: so.delivery_contact });
                 opp.setValue({ fieldId: 'memo', value: (plan.memo ? plan.memo + ' - ' : '') + so.label });
                 opp.setValue({ fieldId: 'trandate', value: today });
                 opp.setValue({ fieldId: 'expectedclosedate', value: today });
@@ -139,5 +147,5 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
         return { fsos: fsos, licenseLinesOnFsos: licenseLinesOnFsos };
     };
 
-    return { createSiteOpps, fsoStatus, baseItemId, SITE_OPP_DEFAULTS };
+    return { createSiteOpps, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
 });

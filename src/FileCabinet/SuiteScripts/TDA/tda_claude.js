@@ -99,6 +99,7 @@ define(['N/https', 'N/error'], (https, error) => {
                             properties: {
                                 label: { type: 'string', description: 'School name, e.g. Elem School' },
                                 converted_address_id: { type: 'integer' },
+                                delivery_contact: { type: 'string', description: 'Person signing for delivery at this school' },
                                 lines: {
                                     type: 'array',
                                     items: {
@@ -112,7 +113,7 @@ define(['N/https', 'N/error'], (https, error) => {
                                     }
                                 }
                             },
-                            required: ['label', 'converted_address_id', 'lines'],
+                            required: ['label', 'converted_address_id', 'delivery_contact', 'lines'],
                             additionalProperties: false
                         }
                     },

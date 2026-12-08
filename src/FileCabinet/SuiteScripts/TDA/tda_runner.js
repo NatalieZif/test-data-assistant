@@ -10,6 +10,7 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - start the tool DSO deployment and read chain progress
+ *  8 December 2026     Natalie Zifcak          BZN-852: export taskStatus (also used for the tool FSO deployment)
  */
 define(['N/task', 'N/query'], (task, query) => {
 
@@ -57,5 +58,5 @@ define(['N/task', 'N/query'], (task, query) => {
         return Object.assign(out, { stage: 'waiting_dso', message: 'Waiting for the DSO script (' + (ts || 'queued') + ').' });
     };
 
-    return { startDso, chainStatus, STATUS };
+    return { startDso, chainStatus, taskStatus, STATUS };
 });

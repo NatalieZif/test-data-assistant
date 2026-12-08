@@ -31,6 +31,8 @@ For each AC add one `ac_review` entry:
 **Addresses:** call `find_addresses`. Main Opp `converted_address_id` = the `default_shipping` entry.
 Site Opps: 1 FSO -> default entry. Several FSOs -> one different entry each, default first, then the others
 (for 4166836: 11630493 "301 W 2nd St", 11630494 "Elem School", 11630495 "Mid School"). Labels = the address label.
+`delivery_contact` per Site Opp: default shipping address -> "Sean Jones", Elem School -> "Jane Wilson", Mid School -> "Katy Brown".
+(Phone, email, days and hours are the same on every Site Opp and set by the Suitelet.)
 
 **Physical lines:** inventory items, all in ONE product line, at least 2 out of stock (`available` = 0), 4-6 lines.
 Check with `find_items` (it returns `product_line` and `available`). Known K-5 ELA set (confirm with find_items):
