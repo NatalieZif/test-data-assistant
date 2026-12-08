@@ -24,7 +24,7 @@ For each AC add one `ac_review` entry:
 ## Step 2 - decide the documents
 - AC mentions DSO / BSO only -> Main Opp, `site_opps` = [].
 - AC mentions site allocations, schools, Site Opps or FSOs -> Main Opp + one `site_opps` entry per school / FSO.
-- AC mentions license lines -> add one license line to the Main Opp (it must NOT appear on any Site Opp).
+- AC mentions license lines -> include the license lines on the Main Opp (they must NOT appear on any Site Opp).
 
 ## Step 3 - fill the plan (`submit_opportunity_plan`)
 **Customer:** default 4166836 "43746 MB_Test_Account" unless the tester names one (then use `find_customer`).
@@ -34,14 +34,26 @@ Site Opps: 1 FSO -> default entry. Several FSOs -> one different entry each, def
 `delivery_contact` per Site Opp: default shipping address -> "Sean Jones", Elem School -> "Jane Wilson", Mid School -> "Katy Brown".
 (Phone, email, days and hours are the same on every Site Opp and set by the Suitelet.)
 
-**Physical lines:** inventory items, all in ONE product line, at least 2 out of stock (`available` = 0), 4-6 lines.
-Check with `find_items` (it returns `product_line` and `available`). Known K-5 ELA set (confirm with find_items):
-in stock 106384 (rate 22.28), 110043, 110079, 110115 (rate 5.60); out of stock 110077, 110114 (rate 10).
-`term_months` = 0, `service_years` = 0. Line dates = the first fiscal year (7/1 - 6/30).
+**Items - prototype set (matches the Salesforce opp for BZN-852; same IDs in SB1 and SB2, checked 8 Dec 2026).**
+Use exactly these 4 lines unless the tester names other items:
 
-**License line (only when the AC needs one):** a license item (NonInvtPart), e.g. ELA00617 - confirm the ID with find_items.
-Rate 54, quantity 10-30. Dates = the full term, 7/1/<FY start> - 6/30/<FY start + years>; `term_months` = years x 12,
-`service_years` = years (default 3 -> 36 / 3).
+| item_id | Item | Type | Product line | Line kind |
+|---|---|---|---|---|
+| 6399 | 9781640890008 mCLASS DIBELS 8th Edition Kit - Kindergarten | InvtPart | mCLASS Literacy | physical |
+| 6400 | 9781640890015 mCLASS DIBELS 8th Edition Kit - Grade 1 | InvtPart | mCLASS Literacy | physical |
+| 1356 | SUP00065 Amplify Reading Student License ES | NonInvtPart, rule License | Boost Reading | license |
+| 1357 | SUP00067 Boost Close Reading Student License | NonInvtPart, rule License | Boost Reading | license |
+
+Rates: RATES_TBD (from the Salesforce opp).
+Both kits are in stock in SB2, so the "2 out of stock" rule does not apply to this prototype set.
+On the BSO the kits become 9781640890008-NI (65215) and 9781640890015-NI (65216); Site Opps use the base kits 6399 / 6400.
+
+Physical lines: `term_months` = 0, `service_years` = 0, line dates = the first fiscal year (7/1 - 6/30).
+License lines: dates = the full term, 7/1/<FY start> - 6/30/<FY start + years>; `term_months` = years x 12,
+`service_years` = years (default 3 -> 36 / 3). License lines never go on a Site Opp.
+
+**Other items (only when the tester asks):** physical inventory items in ONE product line, at least 2 out of stock
+(`available` = 0), 4-6 lines, checked with `find_items`; license items are NonInvtPart with rule License.
 
 **Header:** `start_date` 7/1/<current FY start>, `end_date` 6/30/<FY start + 3>; `multi_year` false.
 The fiscal year starts 7/1: before July, FY start = last year. Get today's date with code execution (`date +%F`).
