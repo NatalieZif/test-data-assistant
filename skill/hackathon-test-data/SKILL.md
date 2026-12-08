@@ -44,19 +44,30 @@ Use exactly these 4 lines unless the tester names other items:
 | 1356 | SUP00065 Amplify Reading Student License ES | NonInvtPart, rule License | Boost Reading | license |
 | 1357 | SUP00067 Boost Close Reading Student License | NonInvtPart, rule License | Boost Reading | license |
 
-Rates: RATES_TBD (from the Salesforce opp).
+Placeholder rates and quantities (not the real Salesforce values - fine for the prototype):
+
+| item_id | Quantity | Rate |
+|---|---|---|
+| 6399 (Kit K) | 12 | 100.00 |
+| 6400 (Kit Gr 1) | 15 | 100.00 |
+| 1356 (SUP00065) | 25 | 54.00 |
+| 1357 (SUP00067) | 30 | 54.00 |
+
+Site Opp split for 3 schools (each school different, totals = Main Opp quantity):
+301 W 2nd St: 6399 x 4, 6400 x 5 · Elem School: 6399 x 3, 6400 x 6 · Mid School: 6399 x 5, 6400 x 4.
 Both kits are in stock in SB2, so the "2 out of stock" rule does not apply to this prototype set.
 On the BSO the kits become 9781640890008-NI (65215) and 9781640890015-NI (65216); Site Opps use the base kits 6399 / 6400.
 
-Physical lines: `term_months` = 0, `service_years` = 0, line dates = the first fiscal year (7/1 - 6/30).
-License lines: dates = the full term, 7/1/<FY start> - 6/30/<FY start + years>; `term_months` = years x 12,
-`service_years` = years (default 3 -> 36 / 3). License lines never go on a Site Opp.
+**Term - always 7/1/2026 to 6/30/<2026 + years>.** Default 3 years = **7/1/2026 - 6/30/2029** (2026-07-01 / 2029-06-30).
+The header and EVERY line (physical and license) use these same dates.
+Physical lines: `term_months` = 0, `service_years` = 0. License lines: `term_months` = years x 12, `service_years` = years
+(3 years -> 36 / 3). License lines never go on a Site Opp.
 
 **Other items (only when the tester asks):** physical inventory items in ONE product line, at least 2 out of stock
 (`available` = 0), 4-6 lines, checked with `find_items`; license items are NonInvtPart with rule License.
 
-**Header:** `start_date` 7/1/<current FY start>, `end_date` 6/30/<FY start + 3>; `multi_year` false.
-The fiscal year starts 7/1: before July, FY start = last year. Get today's date with code execution (`date +%F`).
+**Header:** `start_date` 2026-07-01, `end_date` 2029-06-30 (same term as the lines); `multi_year` false.
+Get today's date with code execution (`date +%F`) for the memo.
 `memo` = "TDA <ticket key if given> <Mon D>".
 
 **Quantities - Site Opps share one BSO:**
