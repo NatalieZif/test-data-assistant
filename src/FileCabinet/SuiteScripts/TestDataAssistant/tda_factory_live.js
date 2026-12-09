@@ -15,6 +15,7 @@
  *  9 December 2026     Gracie Fogarty          Scenario Site Opps stacked: school + delivery contact + units, then one chip per item
  *  9 December 2026     Gracie Fogarty          AC map: checked-only ACs say Verify in NetSuite / Salesforce (from the AC and Super Minion's note)
  *  9 December 2026     Gracie Fogarty          Clearer names: two-line sidebar rows (name, then status + when made); results hero says Request #n and Building: <name>
+ *  9 December 2026     Gracie Fogarty          Request library: sort by Jira, Status or Created; All / My requests filter
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -696,9 +697,46 @@
     };
 
     // ---- Library and request detail, from NetSuite ----
+    // Library sort and filter (kept while the page is open; the All / Mine choice is remembered)
+    var libSort = { key: 'created', dir: -1 }; // dir 1 = ascending (A-Z, oldest, Needs attention first), -1 = descending
+    var libMine = false;
+    try { libMine = localStorage.getItem('tdaLibMine') === '1'; } catch (e) { /* storage blocked: default to All */ }
+    var STATUS_ORDER = ['Needs attention', 'Building', 'Plan ready', 'Planning', 'Done'];
+    function statusRank(r) { var i = STATUS_ORDER.indexOf(TDA.requestStatus(r).label); return i < 0 ? STATUS_ORDER.length : i; }
+    function newestFirst(a, b) { return String(b.created || '').localeCompare(String(a.created || '')) || Number(b.sessionId) - Number(a.sessionId); }
+    function sortRequests(list) {
+        return list.slice().sort(function (a, b) {
+            var c;
+            if (libSort.key === 'jira') {
+                if (!a.ticket !== !b.ticket) return a.ticket ? -1 : 1; // ad-hoc requests last either way
+                c = String(a.ticket || '').localeCompare(String(b.ticket || ''), 'en', { numeric: true });
+            } else if (libSort.key === 'status') c = statusRank(a) - statusRank(b);
+            else c = newestFirst(b, a); // oldest first when ascending
+            return c * libSort.dir || newestFirst(a, b); // ties: newest first
+        });
+    }
+
     initFns.library = function () {
         var host = $('libraryList'), box = $('searchBox');
         box.value = '';
+        if (!$('tdaLibFilter')) {
+            box.parentNode.insertAdjacentHTML('afterend', '<div class="seg-system" id="tdaLibFilter" role="tablist" aria-label="Whose requests" style="margin:-8px 0 16px;padding:3px;gap:3px;display:inline-flex">' +
+                '<button type="button" role="tab" data-lib-filter="all" style="padding:5px 12px;font-size:12px">All</button>' +
+                '<button type="button" role="tab" data-lib-filter="mine" style="padding:5px 12px;font-size:12px">My requests</button></div>');
+        }
+        var filter = $('tdaLibFilter');
+        function cache() { return libMine ? mineReqs : reqs; }
+        function showFilter() {
+            filter.querySelectorAll('[data-lib-filter]').forEach(function (b) {
+                var on = (b.getAttribute('data-lib-filter') === 'mine') === libMine;
+                b.className = on ? 'on' : ''; b.setAttribute('aria-selected', String(on));
+            });
+        }
+        function sortHead(key, label) {
+            var on = libSort.key === key;
+            return '<button type="button" class="tda-sort' + (on ? ' on' : '') + '" data-sort="' + key + '" title="Sort by ' + label + '">' + label +
+                ' <span class="tda-sort-arrow" aria-hidden="true">' + (on ? (libSort.dir > 0 ? '▲' : '▼') : '↕') + '</span></button>';
+        }
         function row(r, archived) {
             var action = archived
                 ? '<button type="button" class="btn btn-ghost btn-sm" onclick="archiveRequest(event, \'' + esc(r.sessionId) + '\', false)">Restore</button>'
@@ -708,19 +746,45 @@
                 '<div>' + (r.runs || []).length + '</div><div class="sub">' + esc(r.created ? formatDate(r.created) : '') + '</div><div>' + action + '</div></div>';
         }
         function draw(list, q) {
-            var rows = (list || []).filter(function (r) { return !q || (r.ticket + ' ' + reqTitle(r) + ' #' + r.sessionId).toLowerCase().indexOf(q.toLowerCase()) >= 0; });
-            if (!rows.length) { host.innerHTML = '<div class="empty"><h3>' + (list ? 'No requests found' : 'Loading…') + '</h3><p>' + (reqs.error ? esc(reqs.error) : 'Try a different search, or create a new request.') + '</p></div>'; return; }
+            var c = cache();
+            var rows = sortRequests((list || []).filter(function (r) { return !q || (r.ticket + ' ' + reqTitle(r) + ' #' + r.sessionId).toLowerCase().indexOf(q.toLowerCase()) >= 0; }));
+            if (!rows.length) {
+                host.innerHTML = '<div class="empty"><h3>' + (!list ? 'Loading…' : libMine && !q ? 'You have no requests yet' : 'No requests found') + '</h3><p>' +
+                    (c.error ? esc(c.error) : 'Try a different search, or create a new request.') + '</p></div>';
+                return;
+            }
             var active = rows.filter(function (r) { return !isArchived(r.sessionId); });
             var archived = rows.filter(function (r) { return isArchived(r.sessionId); });
             host.innerHTML = (active.length
-                ? '<div class="library-table"><div class="library-row head"><div>Request</div><div>Jira</div><div>Status</div><div>Scenarios</div><div>Created</div><div></div></div>' +
+                ? '<div class="library-table"><div class="library-row head"><div>Request</div><div>' + sortHead('jira', 'Jira') + '</div><div>' + sortHead('status', 'Status') + '</div>' +
+                    '<div>Scenarios</div><div>' + sortHead('created', 'Created') + '</div><div></div></div>' +
                     active.map(function (r) { return row(r, false); }).join('') + '</div>'
                 : '<div class="empty"><h3>No active requests</h3><p>' + (q ? 'Only archived requests match this search.' : 'Everything here is archived.') + '</p></div>') +
                 archivedSectionHtml(archived.map(function (r) { return { key: r.ticket, html: row(r, true) }; }), !!q);
         }
-        draw(reqs.list, '');
-        loadRequests(true).then(function (l) { draw(l, box.value); });
-        box.oninput = function (e) { draw(reqs.list, e.target.value); };
+        function load() {
+            var c = cache();
+            draw(c.list, box.value);
+            loadRequests(true, libMine).then(function (l) { if (c === cache()) draw(l, box.value); });
+        }
+        host.onclick = function (e) {
+            var b = e.target.closest('[data-sort]');
+            if (!b) return;
+            var key = b.getAttribute('data-sort');
+            libSort = libSort.key === key ? { key: key, dir: -libSort.dir } : { key: key, dir: key === 'created' ? -1 : 1 };
+            draw(cache().list, box.value);
+        };
+        filter.onclick = function (e) {
+            var b = e.target.closest('[data-lib-filter]');
+            if (!b) return;
+            libMine = b.getAttribute('data-lib-filter') === 'mine';
+            try { localStorage.setItem('tdaLibMine', libMine ? '1' : '0'); } catch (err) { /* not remembered */ }
+            showFilter();
+            load();
+        };
+        showFilter();
+        load();
+        box.oninput = function (e) { draw(cache().list, e.target.value); };
     };
 
     initFns.detail = function (params) {

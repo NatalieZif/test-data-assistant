@@ -1062,6 +1062,12 @@ input::placeholder { color: var(--muted-2); }
   cursor: default;
 }
 .library-row.head:hover { background: var(--line-2); padding-left: 20px; }
+/* Sortable library columns (live page) */
+.tda-sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; border-radius: 4px; }
+.tda-sort:hover, .tda-sort.on { color: var(--orange-dark); }
+.tda-sort:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.tda-sort-arrow { font-size: 9px; opacity: 0.55; }
+.tda-sort.on .tda-sort-arrow { opacity: 1; }
 .library-row.head::before { display: none; }
 .library-row .title { font-weight: 600; letter-spacing: -0.01em; }
 .library-row .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }

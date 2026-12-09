@@ -185,6 +185,54 @@ test('results hero: "User Story BZN-852 · Request #9", and the request name und
     expect(d.getElementById('tdaHeroWhat').textContent).toBe('Built: DSO and BSO only + Three schools');
 });
 
+describe('Request library', () => {
+    const lib = [
+        { sessionId: '13', ticket: 'BZN-852', title: 'Three schools', stage: 'created', created: '2026-12-09T12:31:00', owner: 'Gracie', runs: [{ stage: 'waiting_fso', open: true }] },
+        { sessionId: '12', ticket: 'BZN-1000', title: 'Big ticket', stage: 'plan', created: '2026-12-09T09:00:00', owner: 'Natalie', runs: [] },
+        { sessionId: '11', ticket: '', title: 'Ad hoc', stage: 'created', created: '2026-12-08T10:00:00', owner: 'Gracie', runs: [{ stage: 'done', open: false }] },
+        { sessionId: '5', ticket: 'BZN-854', title: 'PO', stage: 'created', created: '2026-12-07T10:00:00', owner: 'Millie', runs: [{ stage: 'error', open: false }] }
+    ];
+    const order = (d) => [...d.querySelectorAll('#libraryList .library-table .library-row:not(.head) .title + .sub')].map((x) => x.textContent.split(' ')[0]);
+    const openLib = () => {
+        page = open('#library', (b) => (b.action === 'list_requests' ? { requests: b.mine ? lib.filter((r) => r.owner === 'Gracie') : lib } : base(b)));
+        return page;
+    };
+    const sortBy = (d, key) => d.querySelector('#libraryList [data-sort="' + key + '"]').click();
+
+    test('newest first by default; Jira, Status and Created sort, and a second click reverses', async () => {
+        const { d } = openLib();
+        await waitFor(() => order(d).length === 4, 'the library');
+        expect(order(d)).toEqual(['#13', '#12', '#11', '#5']);
+        expect(d.querySelector('[data-sort="created"]').textContent).toContain('▼');
+        sortBy(d, 'jira');
+        expect(order(d)).toEqual(['#13', '#5', '#12', '#11']); // BZN-852, BZN-854, BZN-1000 (number order), ad-hoc last
+        sortBy(d, 'jira');
+        expect(order(d)).toEqual(['#12', '#5', '#13', '#11']); // reversed; ad-hoc still last
+        sortBy(d, 'status');
+        expect(order(d)).toEqual(['#5', '#13', '#12', '#11']); // Needs attention, Building, Plan ready, Done
+        expect(d.querySelector('[data-sort="status"]').textContent).toContain('▲');
+        sortBy(d, 'created');
+        expect(order(d)).toEqual(['#13', '#12', '#11', '#5']);
+        sortBy(d, 'created');
+        expect(order(d)).toEqual(['#5', '#11', '#12', '#13']); // oldest first
+    });
+
+    test('My requests asks NetSuite for only mine, keeps the sort, and is remembered', async () => {
+        const { d, w, calls } = openLib();
+        await waitFor(() => order(d).length === 4, 'the library');
+        sortBy(d, 'jira');
+        d.querySelector('#tdaLibFilter [data-lib-filter="mine"]').click();
+        await waitFor(() => order(d).length === 2, 'my requests');
+        expect(order(d)).toEqual(['#13', '#11']);
+        expect(calls.filter((c) => c.action === 'list_requests').pop()).toMatchObject({ mine: true });
+        expect(d.querySelector('#tdaLibFilter [data-lib-filter="mine"]').className).toBe('on');
+        expect(w.localStorage.getItem('tdaLibMine')).toBe('1');
+        d.getElementById('searchBox').value = 'ad hoc';
+        d.getElementById('searchBox').dispatchEvent(new w.Event('input'));
+        expect(order(d)).toEqual(['#11']);
+    });
+});
+
 test('ticket -> Claude plan with scenarios -> create', async () => {
     page = open('#analyze?jira=BZN-852', (b) => {
         if (b.action === 'ask') return { sessionId: '9', status: 'working', text: 'Looking up items' };
