@@ -150,6 +150,41 @@ test('top-right avatar: the signed-in NetSuite user\'s initials, kept on every p
     expect(avatar().textContent).toBe('GF');
 });
 
+test('sidebar rows: the whole name, then status and when it was made, so requests on one ticket are told apart', async () => {
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':00';
+    const now = new Date(); now.setHours(12, 31, 0, 0);
+    const yday = new Date(now.getTime() - 86400000); yday.setHours(15, 5);
+    const older = new Date(2026, 11, 1, 9, 0);
+    const list = [
+        { sessionId: '13', ticket: 'BZN-852', title: '3 schools, licenses on the deal only', stage: 'created', created: iso(now), runs: [{ stage: 'waiting_fso', open: true }] },
+        { sessionId: '12', ticket: 'BZN-852', title: '3 schools, licenses on the deal only', stage: 'plan', created: iso(yday), runs: [] },
+        { sessionId: '5', ticket: 'BZN-852', title: '3 schools, licenses', stage: 'created', created: iso(older), runs: [{ stage: 'done', open: false }] }
+    ];
+    page = open('#home', (b) => (b.action === 'list_requests' ? { requests: list } : base(b)));
+    const side = page.d.getElementById('sidebar');
+    await waitFor(() => side.textContent.includes('#13'), 'the requests');
+    const rows = [...side.querySelectorAll('a.side-req')];
+    expect(rows.map((r) => r.querySelector('.tda-side-name').textContent)).toEqual(['3 schools, licenses on the deal only', '3 schools, licenses on the deal only', '3 schools, licenses']);
+    expect(rows.map((r) => r.querySelector('.tda-side-when').textContent)).toEqual(['12:31 PM', 'Yesterday', 'Dec 1']);
+    expect(rows[1].querySelector('.tda-side-when').title).toMatch(/, 3:05 PM$/); // full date and time on hover
+    expect(rows[0].querySelector('.tda-side-meta .side-archive')).not.toBeNull(); // Archive still sits on the pill
+});
+
+test('results hero: "User Story BZN-852 · Request #9", and the request name under the title as Building:, then Built:', async () => {
+    let done = false;
+    page = open('#results?id=9', (b) => (b.action === 'status' ? { runs: [run('A', done ? 'done' : 'waiting_fso', !done)] } : base(b)));
+    const { d } = page;
+    await waitFor(() => !d.getElementById('heroStory').hidden, 'the story line');
+    expect(d.getElementById('heroStory').textContent).toBe('User Story BZN-852 · Request #9');
+    await waitFor(() => !d.getElementById('tdaHeroWhat').hidden, 'the name line');
+    expect(d.getElementById('tdaHeroWhat').textContent).toBe('Building: DSO and BSO only + Three schools');
+    done = true;
+    page.w.location.hash = '#home'; page.w.location.hash = '#results?id=9';
+    await waitFor(() => d.getElementById('heroTitle').textContent === 'All records created' && d.getElementById('tdaHeroWhat').textContent.startsWith('Built:'), 'the finished hero');
+    expect(d.getElementById('tdaHeroWhat').textContent).toBe('Built: DSO and BSO only + Three schools');
+});
+
 test('ticket -> Claude plan with scenarios -> create', async () => {
     page = open('#analyze?jira=BZN-852', (b) => {
         if (b.action === 'ask') return { sessionId: '9', status: 'working', text: 'Looking up items' };
@@ -299,18 +334,27 @@ test('a failed run shows as needing attention', async () => {
     expect(d.getElementById('resultsBySystem').textContent).toContain('BSO creation failed: x');
 });
 
-test('AC map: an AC we only check has no pill (no "We check it"); built ones keep their record count', () => {
+test('AC map pills: Pass with the record count, Verify in NetSuite / Salesforce for ACs we check by hand', () => {
     page = open('#home', base);
     const host = page.d.createElement('div');
     host.innerHTML = page.w.renderAcCoverage([
         { code: 'AC1', text: 'Built', state: 'covered', groups: [{ title: '', records: [{ system: 'Netsuite', label: 'DSO', name: 'SO1', url: '/so/1' }] }] },
-        { code: 'AC2', text: 'Checked by hand', state: 'check', note: 'Look at the BSO', groups: [] }
+        { code: 'AC2', text: 'Checked by hand', state: 'check', verifyIn: 'NetSuite', note: 'Look at the BSO', groups: [] },
+        { code: 'AC3', text: 'Checked in SF', state: 'check', verifyIn: 'Salesforce', note: 'Open the opp', groups: [] }
     ]);
     expect(host.textContent).not.toContain('We check it');
-    const rows = host.querySelectorAll('.acmap-row');
-    expect(rows[0].querySelector('.pill').textContent).toBe('✓ 1 record');
-    expect(rows[1].querySelector('.pill')).toBeNull();
-    expect(rows[1].textContent).toContain('Look at the BSO');
+    const pills = [...host.querySelectorAll('.acmap-row')].map((r) => [r.querySelector('.pill').textContent, r.querySelector('.pill').className]);
+    expect(pills).toEqual([['✓ Pass · 1 record', 'pill pill-good'], ['Verify in NetSuite', 'pill pill-ns'], ['Verify in Salesforce', 'pill pill-sf']]);
+    expect(host.textContent).toContain('Look at the BSO');
+});
+
+test('results: the live page picks NetSuite or Salesforce for each AC to verify', async () => {
+    const acReview = [{ ac: 'Deal makes a DSO', verdict: 'build', note: '' }, { ac: 'The order shows on the Salesforce opportunity', verdict: 'verify', note: 'Open it in staging' },
+        { ac: 'BSO memo is right', verdict: 'verify', note: 'Look at the BSO' }];
+    page = open('#results?id=9', (b) => (b.action === 'status' ? { runs: [run('A', 'done', false)], acReview } : base(b)));
+    const { d } = page;
+    await waitFor(() => d.querySelectorAll('.acmap-row').length === 3, 'the AC map');
+    expect([...d.querySelectorAll('.acmap-row .pill')].map((p) => p.textContent)).toEqual(['✓ Pass · 3 records', 'Verify in Salesforce', 'Verify in NetSuite']);
 });
 
 test('catalog and clone tabs say they are simulated', async () => {

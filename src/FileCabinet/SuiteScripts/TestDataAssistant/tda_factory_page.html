@@ -2864,6 +2864,17 @@ input::placeholder { color: var(--muted-2); }
 .hero-story { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
 .hero-story a { font-family: var(--mono); font-weight: 700; color: var(--orange-dark); background: var(--orange-soft); padding: 1px 7px; border-radius: 4px; }
 .hero-story[hidden] { display: none; }
+/* Results hero: what this request makes, under the title */
+.tda-hero-what { font-size: 15px; color: var(--ink-2); margin-top: 4px; }
+.tda-hero-what b { color: var(--orange-dark); font-weight: 700; }
+.tda-hero-what[hidden] { display: none; }
+/* Sidebar rows on two lines: name, then status pill + when */
+.side-req.tda-side-2 { align-items: flex-start; padding: 8px 10px; }
+.tda-side-2 .side-num { padding-top: 1px; }
+.tda-side-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.side-lbl.tda-side-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; color: var(--ink); }
+.tda-side-meta { display: flex; align-items: center; gap: 8px; }
+.tda-side-when { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -4160,9 +4171,9 @@ function demoAcCoverage(req) {
 function renderAcCoverage(acs) {
   if (!acs || !acs.length) return "";
   const STATES = {
-    covered:  { pill: "pill-good",    label: (n) => `✓ ${n} record${n === 1 ? "" : "s"}` },
+    covered:  { pill: "pill-good",    label: (n) => `✓ Pass · ${n} record${n === 1 ? "" : "s"}` },
     building: { pill: "pill-running", label: () => "Building…" },
-    check:    { pill: "",             label: () => "" },
+    check:    { pill: (a) => (a.verifyIn === "Salesforce" ? "pill-sf" : "pill-ns"), label: (n, a) => (a.verifyIn ? `Verify in ${a.verifyIn}` : "") },
     flag:     { pill: "pill-warn",    label: () => "Not testable" },
     missing:  { pill: "",             label: () => "No records" },
   };
@@ -4191,7 +4202,7 @@ function renderAcCoverage(acs) {
           <div class="acmap-body">
             <div class="acmap-head">
               <div class="acmap-text" title="${escapeAttr(a.text)}">${escapeAttr(a.text)}</div>
-              ${st.label(n) ? `<span class="pill ${st.pill}">${st.label(n)}</span>` : ""}
+              ${st.label(n, a) ? `<span class="pill ${typeof st.pill === "function" ? st.pill(a) : st.pill}">${escapeAttr(st.label(n, a))}</span>` : ""}
             </div>
             ${a.note ? `<div class="acmap-note">${escapeAttr(a.note)}</div>` : ""}
             ${n ? (a.groups || []).filter((g) => g.records.length).map((g) => `

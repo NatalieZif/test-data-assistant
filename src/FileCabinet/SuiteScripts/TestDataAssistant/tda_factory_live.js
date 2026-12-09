@@ -13,6 +13,8 @@
  *  9 December 2026     Gracie Fogarty          Archive on every sidebar pill; archived comes from NetSuite (TDA Request inactive), not the browser
  *  9 December 2026     Gracie Fogarty          Top-right avatar shows the signed-in NetSuite user's initials (window.TDA_USER), not the demo's "SF"
  *  9 December 2026     Gracie Fogarty          Scenario Site Opps stacked: school + delivery contact + units, then one chip per item
+ *  9 December 2026     Gracie Fogarty          AC map: checked-only ACs say Verify in NetSuite / Salesforce (from the AC and Super Minion's note)
+ *  9 December 2026     Gracie Fogarty          Clearer names: two-line sidebar rows (name, then status + when made); results hero says Request #n and Building: <name>
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -75,6 +77,17 @@
     };
     function reqHref(r) { return (r.runs && r.runs.length) || r.stage === 'creating' || r.stage === 'created' ? '#detail?id=' + r.sessionId : '#analyze?id=' + r.sessionId + '&jira=' + encodeURIComponent(r.ticket || ''); }
     function reqPill(r) { var st = TDA.requestStatus(r); var m = statusMeta(st.status); return '<span class="pill ' + m.cls + '">' + m.icon + ' ' + esc(st.label) + '</span>'; }
+    /** "2026-12-09T12:31:05" -> { short: "12:31 PM" (today) / "Yesterday" / "Dec 8", full: "Dec 9, 12:31 PM" } */
+    function whenText(created) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(created || ''));
+        if (!m) return { short: '', full: '' };
+        var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+        var day = function (x) { return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+        var diff = Math.round((day(new Date()) - day(d)) / 86400000);
+        var time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        var date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return { short: diff === 0 ? time : diff === 1 ? 'Yesterday' : date, full: date + ', ' + time };
+    }
     function reqTitle(r) { return r.title || (r.ticket ? r.ticket + ' request' : 'Ad-hoc request'); }
 
     renderRequestSidebar = function (hostId, activeId) {
@@ -93,9 +106,10 @@
                 }).join('') + '</div>' +
                 order.map(function (k) {
                     var rows = groups[k].map(function (r) {
-                        return '<a class="side-req ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
-                            '<span class="side-lbl" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' +
-                            sidebarPill(reqPill(r), r.sessionId, true) + '</a>';
+                        // two lines: the whole name (up to 2 lines), then status and when, so requests on one ticket are told apart
+                        return '<a class="side-req tda-side-2 ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
+                            '<span class="tda-side-body"><span class="side-lbl tda-side-name" title="' + esc(reqTitle(r)) + '">' + esc(reqTitle(r)) + '</span>' +
+                            '<span class="tda-side-meta">' + sidebarPill(reqPill(r), r.sessionId, true) + '<span class="tda-side-when" title="' + esc(whenText(r.created).full) + '">' + esc(whenText(r.created).short) + '</span></span></span></a>';
                     });
                     var hasActive = groups[k].some(function (r) { return r.sessionId === activeId; });
                     return sidebarGroup(k === 'Ad-hoc' ? '__adhoc' : k, k, rows, hasActive);
@@ -508,7 +522,8 @@
             var docs = groups.reduce(function (x, g) { return x + g.records.length; }, 0);
             var open = covering.some(function (run) { return run.open !== false; });
             var state = a.verdict === 'flag' ? 'flag' : a.verdict === 'verify' ? 'check' : docs ? 'covered' : open ? 'building' : 'missing';
-            return { code: 'AC' + n, text: a.ac, state: state, note: a.verdict === 'build' ? '' : a.note, groups: groups };
+            var verifyIn = state === 'check' ? (/salesforce|\bsfdc\b|\bsf\b|staging/i.test((a.ac || '') + ' ' + (a.note || '')) ? 'Salesforce' : 'NetSuite') : '';
+            return { code: 'AC' + n, text: a.ac, state: state, verifyIn: verifyIn, note: a.verdict === 'build' ? '' : a.note, groups: groups };
         });
     }
     var finished = function (s) { return (s.runs || [s]).every(function (r) { return r.open === false; }); };
@@ -573,6 +588,11 @@
         $('heroMinion').innerHTML = minionSVG('>');
         $('heroTitle').textContent = 'Building in NetSuite…';
         $('heroSub').textContent = 'You can close this page: the runs keep going in NetSuite and show in your sidebar.';
+        // "Building: <request name>" under the title; the name is what this request makes, not the Jira ticket's title
+        var heroWhat = $('tdaHeroWhat'), heroName = '', heroVerb = 'Building';
+        if (!heroWhat) { $('heroTitle').insertAdjacentHTML('afterend', '<div class="tda-hero-what" id="tdaHeroWhat" hidden></div>'); heroWhat = $('tdaHeroWhat'); }
+        var showWhat = function () { heroWhat.hidden = !heroName; heroWhat.innerHTML = heroName ? '<b>' + esc(heroVerb) + ':</b> ' + esc(heroName) : ''; };
+        showWhat();
         var pill = $('heroPill'); pill.textContent = 'Building…'; pill.className = 'pill pill-running';
         $('stepCreating').className = 'progress-step active'; $('stepCreating').textContent = 'Main Opps, DSOs and BSOs';
         $('stepLinking').className = 'progress-step'; $('stepLinking').textContent = 'Site Opps and FSOs';
@@ -595,12 +615,15 @@
             story.hidden = true;
             loadRequests().then(function (l) {
                 var r = (l || []).find(function (x) { return x.sessionId === sid; });
-                if (!r || !r.ticket || my !== gen.results) return;
-                story.innerHTML = 'User Story <a target="_blank" rel="noopener"></a> · <span></span>';
-                story.querySelector('a').href = (typeof JIRA_BASE_URL !== 'undefined' ? JIRA_BASE_URL : '') + '/browse/' + encodeURIComponent(r.ticket);
-                story.querySelector('a').textContent = r.ticket;
-                story.querySelector('span').textContent = reqTitle(r);
+                if (!r || my !== gen.results) return;
+                // "User Story BZN-852 · Request #13" (or "Ad-hoc · Request #13"); the request's name goes under the title
+                story.innerHTML = (r.ticket ? 'User Story <a target="_blank" rel="noopener"></a>' : 'Ad-hoc') + ' · Request #' + esc(sid);
+                if (r.ticket) {
+                    story.querySelector('a').href = (typeof JIRA_BASE_URL !== 'undefined' ? JIRA_BASE_URL : '') + '/browse/' + encodeURIComponent(r.ticket);
+                    story.querySelector('a').textContent = r.ticket;
+                }
                 story.hidden = false;
+                heroName = r.title || ''; showWhat();
             });
         }
         $('stMinion').innerHTML = MINION_LOGO_SVG; $('stTrack').classList.remove('stopped');
@@ -647,6 +670,7 @@
             hero.classList.remove('working'); hero.classList.add('done');
             $('heroMinion').innerHTML = minionSVG('^');
             $('heroTitle').textContent = failed ? 'Finished with problems' : 'All records created';
+            heroVerb = failed ? 'Requested' : 'Built'; showWhat();
             $('heroSub').textContent = failed ? 'Some runs need attention. Their messages are below.' : 'Done. Open any record below to jump into NetSuite.';
             pill.textContent = failed ? 'Needs attention' : 'Completed'; pill.className = 'pill ' + (failed ? 'pill-failed' : 'pill-good');
             $('heroDoneLine').style.display = ''; $('reqId').textContent = '#' + sid;
