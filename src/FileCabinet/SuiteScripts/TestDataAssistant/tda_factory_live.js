@@ -195,10 +195,7 @@
             var t = st.ticket || { key: key };
             $('jKey').textContent = t.key || key;
             $('jTitle').textContent = t.summary || (r.planSource && r.planSource.ticketSummary) || '';
-            $('jStatus').textContent = t.status || '—';
-            $('jAssignee').textContent = t.type || '—';
             $('jSimNote').innerHTML = '';
-            $('jRead').hidden = !t.summary;
             $('priorComments').innerHTML = '';
             $('claudeChatForm').hidden = false;
             $('claudeChatInput').placeholder = 'Answer Super Minion, or ask for a change…';

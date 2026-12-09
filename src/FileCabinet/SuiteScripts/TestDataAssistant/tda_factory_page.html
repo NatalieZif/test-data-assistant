@@ -2720,10 +2720,6 @@ input::placeholder { color: var(--muted-2); }
 .ac.done .ac-check:not(:checked) ~ .ac-content .ac-need { opacity: .5; }
 .ac-flagged .ac-row { cursor: default; }
 .ac-verify b { background: var(--good-soft); color: var(--good); }
-/* "Read from Jira just now" */
-.jira-read { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--good); }
-.jira-read::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
-.jira-read[hidden] { display: none; }
 /* Analyzing panel */
 .analyze-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 26px 28px; }
 .analyze-card .progress-steps { justify-content: flex-start; flex-wrap: wrap; margin: 14px 0 0; }
@@ -3009,13 +3005,7 @@ input::placeholder { color: var(--muted-2); }
                   <div>
                     <div class="jira-key" id="jKey"></div>
                     <h2 id="jTitle" style="margin-top: 6px;"></h2>
-                    <div class="row" style="margin-top: 8px; color: var(--muted); font-size: 13px;">
-                      <span>Status: <strong id="jStatus"></strong></span>
-                      <span>·</span>
-                      <span>Assignee: <strong id="jAssignee"></strong></span>
-                      <span id="jSimNote"></span>
-                    </div>
-                    <div class="jira-read" id="jRead">Read from Jira just now</div>
+                    <div id="jSimNote" style="margin-top: 8px;"></div>
                   </div>
                   <span class="pill pill-orange">Analyzed</span>
                 </div>
@@ -5531,7 +5521,7 @@ function renderTopbar(activeKey) {
           if (runId !== analyzeRunId) return;
           showComingSoon(
             `${ticket.key} · ${ticket.title}`,
-            `Read from Jira just now. We found ${ticket.acceptanceCriteria.length} acceptance criteria, but building test data for this ticket is coming soon.`
+            `We found ${ticket.acceptanceCriteria.length} acceptance criteria, but building test data for this ticket is coming soon.`
           );
         }, ANALYZE_MS);
         return;
@@ -5558,11 +5548,8 @@ function renderTopbar(activeKey) {
 
         document.getElementById("jKey").textContent = ticket.key;
         document.getElementById("jTitle").textContent = ticket.title;
-        document.getElementById("jStatus").textContent = ticket.status;
-        document.getElementById("jAssignee").textContent = ticket.assignee;
         document.getElementById("jSimNote").innerHTML = ticket.simulated
-          ? ' · <span class="pill pill-warn">Simulated for demo</span>' : "";
-        document.getElementById("jRead").hidden = !!ticket.simulated;
+          ? '<span class="pill pill-warn">Simulated for demo</span>' : "";
         const acCount = ticket.acceptanceCriteria.length;
         document.getElementById("acSub").textContent =
           `We found ${acCount} acceptance criteri${acCount === 1 ? "on" : "a"} and checked the ones we can build data for.`;
