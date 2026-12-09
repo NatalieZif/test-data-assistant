@@ -18,26 +18,132 @@
     "end_date": "2029-06-30",
     "multi_year": false,
     "lines": [
-      { "item_id": 6399, "quantity": 12, "rate": 100.0, "start_date": "2026-07-01", "end_date": "2029-06-30", "multi_year": false, "term_months": 0, "service_years": 0, "why": "Physical kit (MC00219, DIBELS 8th Ed Kit K) - split across the 3 schools" },
-      { "item_id": 6400, "quantity": 15, "rate": 100.0, "start_date": "2026-07-01", "end_date": "2029-06-30", "multi_year": false, "term_months": 0, "service_years": 0, "why": "Physical kit (MC00220, DIBELS 8th Ed Kit Gr 1) - split across the 3 schools" },
-      { "item_id": 1356, "quantity": 25, "rate": 54.0, "start_date": "2026-07-01", "end_date": "2029-06-30", "multi_year": false, "term_months": 36, "service_years": 3, "why": "License line (SUP00065) - proves AC 3: stays off the FSOs" },
-      { "item_id": 1357, "quantity": 30, "rate": 54.0, "start_date": "2026-07-01", "end_date": "2029-06-30", "multi_year": false, "term_months": 36, "service_years": 3, "why": "License line (SUP00067) - proves AC 3: stays off the FSOs" },
-      { "item_id": 10921, "quantity": 1, "rate": 50.0, "start_date": "2026-07-01", "end_date": "2029-06-30", "multi_year": false, "term_months": 0, "service_years": 0, "why": "Shipping and handling (CKLAMasterBundleSH, stand-in for SF ARMasterBundle)" }
+      {
+        "item_id": 6399,
+        "quantity": 12,
+        "rate": 100.0,
+        "start_date": "2026-07-01",
+        "end_date": "2029-06-30",
+        "multi_year": false,
+        "term_months": 0,
+        "service_years": 0,
+        "why": "Physical kit (MC00219, DIBELS 8th Ed Kit K) - split across the 3 schools"
+      },
+      {
+        "item_id": 6400,
+        "quantity": 15,
+        "rate": 100.0,
+        "start_date": "2026-07-01",
+        "end_date": "2029-06-30",
+        "multi_year": false,
+        "term_months": 0,
+        "service_years": 0,
+        "why": "Physical kit (MC00220, DIBELS 8th Ed Kit Gr 1) - split across the 3 schools"
+      },
+      {
+        "item_id": 1356,
+        "quantity": 25,
+        "rate": 54.0,
+        "start_date": "2026-07-01",
+        "end_date": "2029-06-30",
+        "multi_year": false,
+        "term_months": 36,
+        "service_years": 3,
+        "why": "License line (SUP00065) - proves AC 3: stays off the FSOs"
+      },
+      {
+        "item_id": 1357,
+        "quantity": 30,
+        "rate": 54.0,
+        "start_date": "2026-07-01",
+        "end_date": "2029-06-30",
+        "multi_year": false,
+        "term_months": 36,
+        "service_years": 3,
+        "why": "License line (SUP00067) - proves AC 3: stays off the FSOs"
+      },
+      {
+        "item_id": 10921,
+        "quantity": 1,
+        "rate": 50.0,
+        "start_date": "2026-07-01",
+        "end_date": "2029-06-30",
+        "multi_year": false,
+        "term_months": 0,
+        "service_years": 0,
+        "why": "Shipping and handling (CKLAMasterBundleSH, stand-in for SF ARMasterBundle)"
+      }
     ],
     "site_opps": [
-      { "label": "301 W 2nd St", "converted_address_id": 11630493, "delivery_contact": "Sean Jones",
-        "lines": [ { "item_id": 6399, "quantity": 4 }, { "item_id": 6400, "quantity": 5 } ] },
-      { "label": "Elem School", "converted_address_id": 11630494, "delivery_contact": "Jane Wilson",
-        "lines": [ { "item_id": 6399, "quantity": 3 }, { "item_id": 6400, "quantity": 6 } ] },
-      { "label": "Mid School", "converted_address_id": 11630495, "delivery_contact": "Katy Brown",
-        "lines": [ { "item_id": 6399, "quantity": 5 }, { "item_id": 6400, "quantity": 4 } ] }
+      {
+        "label": "301 W 2nd St",
+        "converted_address_id": 11630493,
+        "delivery_contact": "Sean Jones",
+        "lines": [
+          {
+            "item_id": 6399,
+            "quantity": 4
+          },
+          {
+            "item_id": 6400,
+            "quantity": 5
+          }
+        ]
+      },
+      {
+        "label": "Elem School",
+        "converted_address_id": 11630494,
+        "delivery_contact": "Jane Wilson",
+        "lines": [
+          {
+            "item_id": 6399,
+            "quantity": 3
+          },
+          {
+            "item_id": 6400,
+            "quantity": 6
+          }
+        ]
+      },
+      {
+        "label": "Mid School",
+        "converted_address_id": 11630495,
+        "delivery_contact": "Katy Brown",
+        "lines": [
+          {
+            "item_id": 6399,
+            "quantity": 5
+          },
+          {
+            "item_id": 6400,
+            "quantity": 4
+          }
+        ]
+      }
     ],
     "ac_review": [
-      { "ac": "A Closed Won Salesforce deal with physical items creates a deal sales order and a blanket sales order in NetSuite.", "verdict": "build", "note": "Main Opp (Closed Won, 2 physical DIBELS kits) is created; the tool DSO and BSO deployments then create the DSO and BSO." },
-      { "ac": "A site allocation for 3 schools creates 3 fulfillment sales orders from the same BSO.", "verdict": "build", "note": "3 Site Opps (301 W 2nd St, Elem School, Mid School) draw the kits from the one BSO; the tool FSO deployment should create 3 FSOs." },
-      { "ac": "A license line on the same deal does not create an FSO line.", "verdict": "verify", "note": "2 license lines (SUP00065, SUP00067) are on the Main Opp; checked after the FSOs exist - expect 0 license lines on any FSO." },
-      { "ac": "The process should work correctly for all customers.", "verdict": "flag", "note": "Not testable as written - 'all customers' and 'correctly' have no measurable result. Suggest: name the customer types to cover (e.g. district vs single school, tax-exempt vs taxable) and the expected result for each." }
+      {
+        "ac": "A Closed Won Salesforce deal with physical items creates a deal sales order and a blanket sales order in NetSuite.",
+        "verdict": "build",
+        "note": "Main Opportunity -> DSO + BSO"
+      },
+      {
+        "ac": "A site allocation for 3 schools creates 3 fulfillment sales orders from the same BSO.",
+        "verdict": "build",
+        "note": "3 Site Opps -> 3 FSOs, same parent BSO"
+      },
+      {
+        "ac": "A license line on the same deal does not create an FSO line.",
+        "verdict": "verify",
+        "note": "2 license lines on the deal; we check none reach an FSO"
+      },
+      {
+        "ac": "The process should work correctly for all customers.",
+        "verdict": "flag",
+        "note": "This one is too vague for us to build data for. Which customers, and what should happen? Ask the ticket owner to add detail, or test it by hand."
+      }
     ],
     "summary": "Main Opp for 43746 MB_Test_Account: 2 DIBELS kits, 2 Boost Reading licenses and SH, 7/1/2026 - 6/30/2029. Then 3 Site Opps from the BSO, one per school, for 3 FSOs."
-  }
+  },
+  "ticket_type": "Story"
 }

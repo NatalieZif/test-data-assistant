@@ -15,7 +15,10 @@ Main SFDC Opportunity (Closed Won) -> DSO script makes a Deal Sales Order (DSO) 
 License lines go on the DSO but never reach the BSO, Site Opps or FSOs.
 
 ## Step 1 - review every acceptance criterion
-For each AC add one `ac_review` entry:
+For each AC add one `ac_review` entry. The page shows `note` as a short "We'll build: ..." line, so keep it to a few words
+(e.g. "Main Opportunity -> DSO + BSO", "3 Site Opps -> 3 FSOs, same parent BSO"). For a flagged AC, `note` is the warning text:
+what is missing and who should add it (e.g. "This one is too vague for us to build data for. Which customers, and what should
+happen? Ask the ticket owner to add detail, or test it by hand.").
 - `build`: a test record in the plan proves it (say which one).
 - `verify`: proven by what the scripts create (DSO, BSO, FSO) - the Suitelet checks these after creation.
 - `flag`: can't be tested as written (vague, "all customers", "should work correctly", no measurable result).
@@ -86,3 +89,10 @@ Get today's date with code execution (`date +%F`) for the memo.
 Call `submit_opportunity_plan` once. `summary` = one or two plain sentences: customer, line count, how many Site Opps / FSOs.
 If the Suitelet rejects the plan, fix exactly what it lists and submit again.
 Ask the tester a short question only when you truly can't default something.
+
+## Record names (set by the Suitelet, not in the plan)
+- Main Opp: `TDA <YYYYMMDD>-<HHMMSS>`, e.g. `TDA 20261208-162221`.
+- Site Opps: `ALLOC TDA <HHMMSS>-<n>`, e.g. `ALLOC TDA 162221-1`, `-2`, `-3`.
+- Request IDs: `AllocReq-TDA<HHMMSS>-<n>`, e.g. `AllocReq-TDA162221-1`.
+- If a record already uses that HHMMSS, the Suitelet adds the month and day (`ALLOC TDA 1208162221-1`).
+- FSO names come from the FSO script (`<Main Opp tranid>-FSO-001`).

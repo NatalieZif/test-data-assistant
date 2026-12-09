@@ -62,7 +62,7 @@ button{font-family:inherit}
 .avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#1f2433,#4D4D4F);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
 
 /* layout */
-.app{display:block}
+.app{display:grid;grid-template-columns:262px 1fr}
 .side{border-right:1px solid var(--line);background:rgba(255,255,255,.6);padding:18px 14px}
 .newbtn{width:100%;background:var(--grad);color:#fff;border:0;border-radius:10px;padding:10px 12px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px var(--orange-glow);margin-bottom:18px}
 .side h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:10px 6px 8px}
@@ -160,7 +160,7 @@ main{padding:32px;max-width:1120px;margin:0 auto}
 .st.ns.in{border-color:var(--ns);background:var(--ns-soft)}
 .st.off{opacity:.33;background:#f6f6f6;border-style:dashed}
 .st.finish{box-shadow:0 0 0 3px var(--orange)}
-.st.finish::after{content:"🏁 Finish line";position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:var(--orange-dark);white-space:nowrap}
+.st.finish::after{content:"Finish line";position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;color:var(--orange-dark);white-space:nowrap}
 .conn{width:16px;height:2px;background:var(--line);flex:none}
 .conn.in{background:var(--orange)}
 .bridge{display:flex;align-items:center;padding:0 6px;font-size:11px;color:var(--auto);font-weight:700;flex-direction:column;justify-content:center;margin-top:18px}
@@ -252,22 +252,31 @@ tr.detail td{background:#fbfbfd}
 .err{display:none;background:var(--bad-soft);color:var(--bad);border:1px solid #f4c3cb;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:12px}
 .btn:disabled{opacity:.5;cursor:default;box-shadow:none}
 .ac .pill{margin-right:6px}
+.brand-logo{display:inline-flex;align-items:center}
+.brand-logo svg{display:block}
+.side .req{cursor:pointer}
+.side .empty{font-size:12.5px;color:var(--muted);padding:4px 8px}
+.ac b.k{font-weight:800;margin-right:4px}
+.ac input:disabled{opacity:1}
+.tkmeta{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.jira{font-size:13px;color:var(--muted);white-space:nowrap}
+.rec{padding:10px 14px}
+.nowcard .say{font-size:13.5px;color:var(--ink-2)}
 </style>
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" onclick="location.reload()" style="cursor:pointer;text-decoration:none"><span class="brand-mark">a</span><span>Test Data Factory<span class="brand-dot">.</span></span></a>
+  <a class="brand" onclick="location.reload()" style="cursor:pointer;text-decoration:none"><span class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" width="30" height="35" aria-hidden="true"> <g stroke="#14213d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"> <path d="M70 150 C40 190 30 230 22 262 C60 250 90 255 120 262 C150 255 180 250 218 262 C210 230 200 190 170 150 Z" fill="#e63946"/> <path d="M60 236 C80 230 100 236 120 240" fill="none" stroke="#b3202c" stroke-width="3"/> <path d="M92 222 L88 256 Q88 264 98 264 L112 264 Q116 264 115 256 L113 222 Z" fill="#ffffff"/> <path d="M128 222 L127 256 Q126 264 132 264 L146 264 Q154 264 153 256 L149 222 Z" fill="#ffffff"/> <path d="M78 168 Q52 176 48 200 Q47 210 57 210 Q64 208 66 198 Q70 186 84 182 Z" fill="#ffffff"/> <path d="M162 168 Q188 176 192 200 Q193 210 183 210 Q176 208 174 198 Q170 186 156 182 Z" fill="#ffffff"/> <path d="M78 150 Q120 138 162 150 Q172 190 158 226 Q120 236 82 226 Q68 190 78 150 Z" fill="#ffffff"/> <path d="M104 172 Q120 166 136 172 L134 196 Q120 210 106 196 Z" fill="#ffffff" stroke-width="3.5"/> <line x1="120" y1="40" x2="120" y2="22"/> <circle cx="120" cy="18" r="10" fill="#ffcc00"/> <rect x="30" y="74" width="22" height="46" rx="11" fill="#ffcc00"/> <rect x="188" y="74" width="22" height="46" rx="11" fill="#ffcc00"/> <ellipse cx="120" cy="98" rx="76" ry="62" fill="#ffffff"/> <rect x="62" y="66" width="116" height="62" rx="31" fill="#14213d"/> </g> <path d="M76 82 Q82 72 96 70" fill="none" stroke="#3a4a6b" stroke-width="4" stroke-linecap="round"/> <g fill="none" stroke="#22d3ee" stroke-width="7" stroke-linecap="round"> <path d="M86 104 Q97 88 108 104"/> <path d="M132 104 Q143 88 154 104"/> </g> <g fill="none" stroke="#14213d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M113 179 L107 185 L113 191"/> <path d="M127 179 L133 185 L127 191"/> <path d="M123 177 L117 193"/> </g> </svg></span><span>Test data factory</span><small>Super Minions · SB2 prototype</small></a>
   <div class="sp" style="flex:1"></div>
-  <nav class="topnav">
-    <div class="tgroup" id="sideReq" style="display:none">
-      <span class="tkey" id="sideKey"></span><span id="sideLbl">Reading ticket</span><span class="pill proc" id="sidePill">In process</span>
-    </div>
-    <a onclick="location.reload()">Home</a>
-    <a class="on" onclick="location.reload()">New Request</a>
-    <span class="pill ns" title="Records are created in SB2 only. Links open with your own NetSuite login.">🔒 SB2</span>
-  </nav>
+  <span class="pill ns" title="Records are created in SB2 only. Links open with your own NetSuite login.">SB2</span>
 </header>
 <div class="app">
+  <aside class="side">
+    <button class="newbtn" onclick="location.reload()">+ New request</button>
+    <h4>Your requests</h4>
+    <div id="reqList"><div class="empty">No requests yet.</div></div>
+    <div class="lock">You only see records your own NetSuite login can open. Records are created in SB2 only.</div>
+  </aside>
   <main>
     <!-- HOME: new request -->
     <section class="page on narrow-page" id="p-home">
@@ -306,12 +315,12 @@ tr.detail td{background:#fbfbfd}
         <div>
           <div class="card">
             <div class="tkhead">
-              <div><div class="tkkey" id="tkKey"></div><h2 id="tkTitle"></h2></div>
-              <span class="pill auto">Read by Claude</span>
+              <div class="tkmeta" id="tkKey"></div>
+              <a class="jira" id="tkJira" target="_blank">Open in Jira ↗</a>
             </div>
-            <p class="sub" id="tkText" style="margin-top:8px"></p>
-            <h3 style="margin-top:14px">Acceptance criteria</h3>
-            <div id="acList"></div>
+            <h2 id="tkTitle" style="margin-top:6px"></h2>
+            <p class="sub" id="tkText" style="margin-top:6px"></p>
+            <div id="acList" style="margin-top:8px"></div>
           </div>
           <div class="card">
             <h3>What we'll build</h3>
@@ -325,7 +334,7 @@ tr.detail td{background:#fbfbfd}
         <div class="card cart">
           <h3>Your order</h3>
           <ul id="cartList"></ul>
-          <div class="time">⏱️ <span>Usually a few minutes. NetSuite scripts run as soon as each record is ready.</span></div>
+          <div class="time"><span>Usually a few minutes. NetSuite scripts run as soon as each record is ready.</span></div>
           <button class="btn primary big" style="width:100%" id="createBtn">Place order in SB2</button>
           <div class="err" id="errTicket"></div>
           <p class="sub" style="margin-top:10px" id="planSource"></p>
@@ -345,11 +354,12 @@ tr.detail td{background:#fbfbfd}
           <div class="progress"><i id="progBar" style="width:5%"></i></div>
           <div class="sub" id="progText"></div>
           <div id="stepList" style="margin-top:10px"></div>
-          <div class="banner" style="margin-top:14px;margin-bottom:0">ℹ️ <span id="stMsg">Keep this page open while we build. It checks NetSuite every 20 seconds.</span></div>
+          <div class="banner" style="margin-top:14px;margin-bottom:0"><span id="stMsg">Keep this page open while we build. It checks NetSuite every 20 seconds.</span></div>
         </div>
         <div>
-          <div class="minion card" style="padding:14px"><svg width="54" height="64" viewBox="0 0 54 64" aria-hidden="true"><rect x="9" y="6" width="36" height="52" rx="18" fill="#FFD84D"/><rect x="9" y="38" width="36" height="20" rx="4" fill="#2462A7"/><rect x="5" y="20" width="44" height="6" rx="3" fill="#333"/><circle cx="27" cy="23" r="9" fill="#ccc"/><circle cx="27" cy="23" r="6.5" fill="#fff"/><circle cx="28" cy="23.5" r="3" fill="#6b4a2b"/><path d="M20 33 q7 6 14 0" stroke="#333" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
-            <div class="say"><b>Your minion is on it.</b><br><span id="minionSay">Creating the Main Opportunity…</span></div>
+          <div class="card nowcard">
+            <h3>Right now</h3>
+            <div class="say" id="minionSay">Creating the Main Opportunity…</div>
           </div>
           <div class="card">
             <h3>What you asked for</h3>
@@ -363,7 +373,7 @@ tr.detail td{background:#fbfbfd}
     <section class="page" id="p-results">
       <div class="crumb" id="rsCrumb"></div>
       <div class="row" style="justify-content:space-between;margin-bottom:14px">
-        <div><h1 style="font-size:32px">Your test records are ready 🎉</h1><p class="sub" style="margin-top:4px" id="rsSub"></p></div>
+        <div><h1 style="font-size:32px">Your test records are ready</h1><p class="sub" style="margin-top:4px" id="rsSub"></p></div>
         <div class="row"><button class="btn ghost" id="copyBtn">Copy all links</button><button class="btn primary" onclick="location.reload()">Make more for this ticket</button></div>
       </div>
       <div class="check" id="rsCheck"></div>
@@ -371,7 +381,7 @@ tr.detail td{background:#fbfbfd}
         <h3 style="margin-bottom:12px">Test against your acceptance criteria</h3>
         <div id="rsGroups"></div>
       </div>
-      <p class="sub">🔒 Links open with your own login. Something not right? Making a fresh set is faster than fixing one.</p>
+      <p class="sub">Links open with your own login. Something not right? Making a fresh set is faster than fixing one.</p>
     </section>
   </main>
 </div>
@@ -393,8 +403,45 @@ tr.detail td{background:#fbfbfd}
   }
   function itemName(id) { var it = S.items[id]; return it ? (it.displayname || it.itemid) : 'Item ' + id; }
   function itemCode(id) { var it = S.items[id]; return it ? it.itemid : ''; }
-  function side(lbl, pillCls, pillTxt) { $('sideReq').style.display = 'flex'; $('sideKey').textContent = S.ticket; $('sideLbl').textContent = lbl; var p = $('sidePill'); p.className = 'pill ' + pillCls; p.textContent = pillTxt; }
+  // ---- sidebar: requests remembered in this browser, so a request can be reopened and resumed
+  var STORE = 'tda_requests_v1';
+  function loadReqs() { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { return []; } }
+  function saveReqs(list) { try { localStorage.setItem(STORE, JSON.stringify(list.slice(0, 12))); } catch (e) { /* storage full or blocked */ } }
+  function renderReqs() {
+    var list = loadReqs(), groups = {}, order = [];
+    list.forEach(function (r) { if (!groups[r.ticket]) { groups[r.ticket] = []; order.push(r.ticket); } groups[r.ticket].push(r); });
+    $('reqList').innerHTML = order.length ? order.map(function (t) {
+      return '<div class="tgroup"><div class="tkey">' + esc(t) + '</div>' + groups[t].map(function (r) {
+        return '<div class="req' + (r.sessionId === S.sessionId ? ' on' : '') + '" data-sid="' + esc(r.sessionId) + '"><span class="num">' + esc(r.time) + '</span><span class="lbl">' + esc(r.label) + '</span><span class="pill ' + esc(r.cls) + '">' + esc(r.pill) + '</span></div>';
+      }).join('') + '</div>';
+    }).join('') : '<div class="empty">No requests yet.</div>';
+    Array.prototype.forEach.call(document.querySelectorAll('#reqList .req'), function (el) { el.onclick = function () { resume(el.getAttribute('data-sid')); }; });
+  }
+  function side(lbl, pillCls, pillTxt) {
+    if (!S.sessionId) return;
+    var list = loadReqs(), r = list.filter(function (x) { return x.sessionId === S.sessionId; })[0];
+    if (!r) {
+      var n = (S.plan && S.plan.site_opps || []).length;
+      r = { sessionId: S.sessionId, ticket: S.ticket, plan: S.plan, label: n ? n + ' schools, ' + n + ' FSOs' : 'DSO + BSO', time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), started: null };
+      list.unshift(r);
+    }
+    r.cls = pillCls; r.pill = pillTxt; r.stage = lbl; if (S.started) r.started = S.started.toISOString();
+    saveReqs(list); renderReqs();
+  }
+  function resume(sid) {
+    var r = loadReqs().filter(function (x) { return x.sessionId === sid; })[0];
+    if (!r) return;
+    if (r.cls === 'muted') { $('tkInput').value = r.ticket; go('home'); $('readBtn').click(); return; } // plan only: read the ticket again
+    S.sessionId = r.sessionId; S.ticket = r.ticket; S.plan = r.plan; S.started = r.started ? new Date(r.started) : new Date();
+    $('stCrumb').textContent = 'Your requests › ' + S.ticket;
+    $('stSub').textContent = S.ticket + ' · started ' + S.started.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    var pill = $('statusPill'); pill.className = 'pill proc'; pill.textContent = 'In process';
+    $('stMsg').textContent = 'Picking up where this request left off. Keep this page open while we build.';
+    renderReqs(); go('status'); poll();
+  }
   var VERDICT = { build: ['ready', 'We build it'], verify: ['ns', 'We check it'], flag: ['bad', 'Not testable'] };
+
+  renderReqs();
 
   // ---- request tabs (design file layout)
   Array.prototype.forEach.call(document.querySelectorAll('.rtab'), function (t) {
@@ -418,22 +465,24 @@ tr.detail td{background:#fbfbfd}
       S.sessionId = r.sessionId; S.items = r.items || {}; S.plan = r.plan;
       var p = r.plan, src = r.planSource || {};
       $('tkCrumb').textContent = 'New request › ' + S.ticket;
-      $('tkKey').textContent = S.ticket;
+      var acs = p.ac_review || [];
+      $('tkKey').textContent = S.ticket + (src.ticketType ? ' · ' + src.ticketType : '');
+      $('tkJira').href = 'https://amplify-education.atlassian.net/browse/' + encodeURIComponent(S.ticket);
       $('tkTitle').textContent = src.ticketSummary || 'Acceptance criteria review';
-      $('tkText').textContent = r.text || '';
-      $('acList').innerHTML = (p.ac_review || []).map(function (a, i) {
-        var v = VERDICT[a.verdict] || ['muted', a.verdict];
-        return '<div class="ac"><div class="t"><span class="pill ' + v[0] + '">AC' + (i + 1) + ' · ' + v[1] + '</span>' + esc(a.ac) +
-          '<div class="need">' + (a.verdict === 'flag' ? '<b>Why:</b> ' : '<b>How:</b> ') + esc(a.note) + '</div></div></div>';
+      $('tkText').textContent = 'From Jira. We found ' + acs.length + ' acceptance criteria and checked the ones we can build data for.';
+      $('acList').innerHTML = acs.map(function (a, i) {
+        var flag = a.verdict === 'flag';
+        return '<div class="ac"><input type="checkbox" disabled' + (flag ? '' : ' checked') + '><div class="t"><b class="k">AC' + (i + 1) + '.</b>' + esc(a.ac) +
+          (flag ? '<div class="qwarn">' + esc(a.note) + '</div>' : '<div class="need">' + (a.verdict === 'verify' ? "We'll check: " : "We'll build: ") + '<b>' + esc(a.note) + '</b></div>') + '</div></div>';
       }).join('');
       $('planSummary').textContent = p.summary;
       $('custName').textContent = r.customer ? r.customer.entityid : ('customer ' + p.customer_id);
       $('lineList').innerHTML = p.lines.map(function (l) {
         var kind = l.term_months ? '<span class="pill auto">License · ' + l.term_months + ' mo</span>' : (S.items[l.item_id] && S.items[l.item_id].itemtype === 'InvtPart' ? '<span class="pill ns">Physical</span>' : '<span class="pill muted">Other</span>');
-        return '<div class="rec"><span class="ic">' + (l.term_months ? '🔑' : '📦') + '</span><div class="nm"><b>' + esc(itemName(l.item_id)) + '</b><span class="stamp">' + esc(itemCode(l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + ' · ' + esc(l.start_date) + ' to ' + esc(l.end_date) + '</span></div>' + kind + '</div>';
+        return '<div class="rec"><div class="nm"><b>' + esc(itemName(l.item_id)) + '</b><span class="stamp">' + esc(itemCode(l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + ' · ' + esc(l.start_date) + ' to ' + esc(l.end_date) + '</span></div>' + kind + '</div>';
       }).join('');
       $('siteList').innerHTML = (p.site_opps || []).map(function (s) {
-        return '<div class="rec"><span class="ic">🏫</span><div class="nm"><b>' + esc(s.label) + '</b><span class="stamp">Delivery: ' + esc(s.delivery_contact) + ' · ' + s.lines.map(function (l) { return esc(itemCode(l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</span></div><span class="pill ns">NetSuite</span></div>';
+        return '<div class="rec"><div class="nm"><b>' + esc(s.label) + '</b><span class="stamp">Delivery: ' + esc(s.delivery_contact) + ' · ' + s.lines.map(function (l) { return esc(itemCode(l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</span></div><span class="pill ns">NetSuite</span></div>';
       }).join('') || '<p class="sub">None: this ticket stops at the DSO and BSO.</p>';
       var n = (p.site_opps || []).length;
       $('cartList').innerHTML = '<li><span>Main SFDC Opportunity</span><b>1</b></li><li><span>Deal + blanket sales order <span class="pill auto">script</span></span><b>2</b></li>' +
@@ -502,7 +551,7 @@ tr.detail td{background:#fbfbfd}
 
   // ---- 4. results
   function rec(ic, title, stamp, url, pill) {
-    return '<div class="rec"><span class="ic">' + ic + '</span><div class="nm"><b>' + esc(title) + '</b><span class="stamp">' + esc(stamp) + '</span></div><span class="pill ' + (pill || 'ns') + '">NetSuite</span>' + (url ? '<a href="' + esc(url) + '" target="_blank">Open →</a>' : '') + '</div>';
+    return '<div class="rec"><div class="nm"><b>' + esc(title) + '</b><span class="stamp">' + esc(stamp) + '</span></div><span class="pill ' + (pill || 'ns') + '">NetSuite</span>' + (url ? '<a href="' + esc(url) + '" target="_blank">Open →</a>' : '') + '</div>';
   }
   function results(s) {
     var docs = s.documents || [], checks = s.checks || [], p = S.plan;
@@ -510,7 +559,7 @@ tr.detail td{background:#fbfbfd}
     var passCount = checks.filter(function (c) { return c.pass; }).length;
     $('rsCrumb').textContent = 'Your requests › ' + S.ticket;
     $('rsSub').textContent = S.ticket + ' · ' + docs.length + ' records in NetSuite SB2 · finished ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    $('rsCheck').innerHTML = '🛡️ <span><b>Checked.</b> ' + passCount + ' of ' + checks.length + ' automatic checks passed, and every record below is linked to this request.</span>';
+    $('rsCheck').innerHTML = '<span><b>Checked.</b> ' + passCount + ' of ' + checks.length + ' automatic checks passed, and every record below is linked to this request.</span>';
     var ac = p.ac_review || [], html = '';
     var group = function (i, verdict, body) {
       var a = ac[i] || {}, ok = verdict;
@@ -518,9 +567,9 @@ tr.detail td{background:#fbfbfd}
     };
     var chk = function (k) { var c = checks.filter(function (x) { return x.check.indexOf(k) >= 0; })[0]; return c ? c.pass : null; };
     var main = byType('Main'), dso = byType('Deal'), bso = byType('Blanket'), sites = byType('Site'), fsos = byType('Fulfillment');
-    html += group(0, chk('DSO and BSO'), main.concat(dso, bso).map(function (d) { return rec(d.type.indexOf('Main') === 0 ? '🤝' : '📦', d.type + ' ' + (d.tranid || ''), S.ticket, d.url); }).join(''));
-    if (ac.length > 1) html += group(1, chk('FSOs'), sites.map(function (d) { return rec('🏫', d.type.replace('Site Opportunity - ', 'Site Opp · ') + ' ' + (d.tranid || ''), S.ticket, d.url); }).join('') + fsos.map(function (d) { return rec('🚚', d.type.replace('Fulfillment Sales Order (FSO) - ', 'FSO · ') + ' ' + (d.tranid || ''), (d.status || '') + ' · ' + S.ticket, d.url); }).join(''));
-    if (ac.length > 2) { var lic = chk('License'); html += group(2, lic, rec('🔑', 'License lines on the deal', lic ? 'Check: none of the FSOs has a license line' : 'Check: license lines found on an FSO', dso[0] && dso[0].url)); }
+    html += group(0, chk('DSO and BSO'), main.concat(dso, bso).map(function (d) { return rec('', d.type + ' ' + (d.tranid || ''), S.ticket, d.url); }).join(''));
+    if (ac.length > 1) html += group(1, chk('FSOs'), sites.map(function (d) { return rec('', d.type.replace('Site Opportunity - ', 'Site Opp · ') + ' ' + (d.tranid || ''), S.ticket, d.url); }).join('') + fsos.map(function (d) { return rec('', d.type.replace('Fulfillment Sales Order (FSO) - ', 'FSO · ') + ' ' + (d.tranid || ''), (d.status || '') + ' · ' + S.ticket, d.url); }).join(''));
+    if (ac.length > 2) { var lic = chk('License'); html += group(2, lic, rec('', 'License lines on the deal', lic ? 'Check: none of the FSOs has a license line' : 'Check: license lines found on an FSO', dso[0] && dso[0].url)); }
     ac.forEach(function (a, i) { if (i > 2) html += '<div class="acgroup" style="margin-bottom:0"><h4><span class="pill muted">AC' + (i + 1) + '</span>' + (a.verdict === 'flag' ? 'Not built: ' : '') + esc(a.ac) + '</h4><p class="sub">' + esc(a.note) + '</p></div>'; });
     $('rsGroups').innerHTML = html;
     $('copyBtn').onclick = function () {

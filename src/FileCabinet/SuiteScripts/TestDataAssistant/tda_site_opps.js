@@ -10,6 +10,7 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Natalie Zifcak          Initial Development - create the plan's Site Opps from the BSO, then find their FSOs
+ *  8 December 2026     Natalie Zifcak          Short names: ALLOC TDA <HHMMSS>-<n> / AllocReq-TDA<HHMMSS>-<n> (adds MMDD only if that is already taken)
  *  8 December 2026     Natalie Zifcak          Dates set last as text, lines before dates (same order as the dev bridge)
  *  8 December 2026     Natalie Zifcak          Delivery contact per Site Opp from the plan; shared phone/email/days/hours; tick TDA box for the FSO tool deployment
  */
@@ -81,14 +82,21 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         if (!head) throw error.create({ name: 'TDA_NO_BSO', message: 'BSO ' + bsoId + ' was not found.' });
         const lines = bsoLines(bsoId);
         const names = itemNames(Array.from(new Set([].concat(...sites.map((so) => so.lines.map((l) => l.item_id))))));
-        const key = String(tag).replace(/\W/g, '');
+        // Short key from the Main Opp tranid "TDA 20261208-162221" -> "162221"; add MMDD if a record already uses it
+        const digits = String(tag).replace(/\D/g, '');
+        let key = digits.slice(-6);
+        const taken = (k) => Number(query.runSuiteQL({
+            query: "SELECT COUNT(*) AS n FROM transaction WHERE tranid LIKE ? OR custbody_siteopp_request_id LIKE ?",
+            params: ['ALLOC TDA ' + k + '-%', 'AllocReq-TDA' + k + '-%']
+        }).asMappedResults()[0].n) > 0;
+        if (taken(key)) key = digits.slice(-10);
         const today = new Date();
         const out = [];
 
         for (let i = 0; i < sites.length; i++) {
             const so = sites[i];
-            const requestId = 'AllocReq-' + key + '-' + (i + 1);
-            const result = { label: so.label, requestId: requestId, id: null, tranid: 'ALLOC ' + key + '-' + (i + 1), error: null };
+            const requestId = 'AllocReq-TDA' + key + '-' + (i + 1);
+            const result = { label: so.label, requestId: requestId, id: null, tranid: 'ALLOC TDA ' + key + '-' + (i + 1), error: null };
             out.push(result);
             try {
                 const opp = record.create({ type: record.Type.OPPORTUNITY, isDynamic: true });
