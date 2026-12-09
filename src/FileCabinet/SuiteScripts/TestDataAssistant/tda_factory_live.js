@@ -370,6 +370,45 @@
     }
     var finished = function (s) { return (s.runs || [s]).every(function (r) { return r.open === false; }); };
 
+    // ---- Salesforce (hackathon demo): existing staging records linked per ticket; nothing is created in Salesforce ----
+    var SF_STAGING = 'https://amplify--staging.sandbox.lightning.force.com/lightning/r/';
+    var SF_ACCOUNT = { label: 'Account', name: 'MB_Test_Account', obj: 'Account', id: '001Ei000029gA6VIAU' };
+    var SF_LINKED = {
+        'BZN-857': [
+            SF_ACCOUNT,
+            { label: 'Contact', name: 'Marina Borges', obj: 'Contact', id: '003Ei00002bt2pFIAQ' }
+        ],
+        'BZN-858': [
+            SF_ACCOUNT,
+            { label: 'Opportunity', name: 'HCK - Boost Reading + mCLASS Kit - MB 1yr', obj: 'Opportunity', id: '006Ei00000r3fXxIAI' },
+            { label: 'Quote', name: 'Q-744205 (1 year)', obj: 'SBQQ__Quote__c', id: 'a4qEi000002dhTlIAI' },
+            { label: 'Opportunity', name: 'HCK - Boost Reading + mCLASS Kit - MB 3yr', obj: 'Opportunity', id: '006Ei00000r3ebuIAA' },
+            { label: 'Quote', name: 'Q-744206 (3 years)', obj: 'SBQQ__Quote__c', id: 'a4qEi000002dhVNIAY' }
+        ],
+        'BZN-859': [
+            SF_ACCOUNT,
+            { label: 'Opportunity', name: 'HCK - Boost Reading + mCLASS Kit - MB Closed Won 1yr', obj: 'Opportunity', id: '006Ei00000r3m8HIAQ' },
+            { label: 'Quote', name: 'Q-744210', obj: 'SBQQ__Quote__c', id: 'a4qEi000002dhf3IAA' },
+            { label: 'Order', name: '00003739', obj: 'Order', id: '801Ei00002mv6GyIAI' }
+        ]
+    };
+    function sfLinked(ticket) { return SF_LINKED[String(ticket || '').toUpperCase()] || []; }
+    function sfBlock(ticket) {
+        var recs = sfLinked(ticket);
+        if (!recs.length) return '';
+        return '<h3 class="sys-group-head" style="cursor:default"><span class="sys-head sys-head-sf">Salesforce</span>' +
+            '<span style="color:var(--muted);font-size:13px;font-weight:500;margin-left:8px">' + recs.length + ' linked record' + (recs.length === 1 ? '' : 's') + ' in staging</span></h3>' +
+            '<p class="card-sub" style="margin:-4px 0 8px">Existing staging records for this ticket, linked for the demo. Nothing is created in Salesforce.</p>' +
+            recs.map(function (r) {
+                return renderResultCard({ label: r.label, name: esc(r.name), id: 'Staging · ' + r.id, url: SF_STAGING + r.obj + '/' + r.id + '/view' }, 'Salesforce');
+            }).join('');
+    }
+    function sfFlow(ticket) {
+        var n = sfLinked(ticket).length, sf = document.querySelector('[data-flow="sf"]'), c = document.querySelector('[data-flow-count="sf"]');
+        if (sf) sf.style.opacity = n ? '' : '0.35';
+        if (c) c.textContent = n ? n + ' linked' : 'not used';
+    }
+
     // ---- Results: live progress for a created request (#results?id=); without an id it is the catalog/clone demo ----
     initFns.results = function (params) {
         var sid = params.get('id');
@@ -417,8 +456,17 @@
         var sfCount = document.querySelector('[data-flow-count="sf"]'); if (sfCount) sfCount.textContent = 'not used';
         var bus = document.querySelector('[data-flow="bus"] .flow-label'); if (bus) bus.textContent = 'NetSuite scripts';
         $('stepList').innerHTML = '';
+        var sfTicket = null, lastS = null;
+        loadRequests().then(function (l) {
+            var r = (l || []).find(function (x) { return x.sessionId === sid; });
+            if (!r || my !== gen.results) return;
+            sfTicket = r.ticket || null;
+            sfFlow(sfTicket);
+            if (lastS) draw(lastS);
+        });
 
         function draw(s) {
+            lastS = s;
             var runs = s.runs || [s], many = runs.length > 1;
             $('stepList').innerHTML = runs.map(function (r, i) { return stepsHtml(r, many ? String.fromCharCode(65 + i) + '. ' + r.scenario : ''); }).join('');
             var all = [].concat.apply([], runs.map(runSteps)), done = all.filter(function (x) { return x.ok; }).length;
@@ -435,7 +483,7 @@
             $('stepCreating').className = 'progress-step ' + (soStarted ? 'done' : 'active');
             $('stepLinking').className = 'progress-step ' + (!open ? 'done' : soStarted ? 'active' : '');
             $('resultsBySystem').innerHTML = (s.warning ? '<div class="failure-banner"><div class="failure-icon">⚠️</div><div><strong>Not every scenario was created.</strong><div class="card-sub" style="margin-top:4px">' + esc(s.warning) + '</div></div></div>' : '') +
-                nsHead(docCount) + runs.map(function (r) { return runCards(r, many); }).join('');
+                sfBlock(sfTicket) + nsHead(docCount) + runs.map(function (r) { return runCards(r, many); }).join('');
             if (!finished(s)) return;
             if ($('resultSteps')) $('resultSteps').style.display = 'none'; // all done: hide the step bar and the strolling minion, like the demo
             if ($('buildStatus')) $('buildStatus').style.display = 'none';
@@ -449,7 +497,7 @@
             $('heroDoneLine').style.display = ''; $('reqId').textContent = '#' + sid;
             $('heroDoneLine').firstChild.textContent = 'Request ';
             $('actionBar').style.display = '';
-            $('createdCount').textContent = docCount; $('systemCount').textContent = '1';
+            $('createdCount').textContent = docCount; $('systemCount').textContent = sfLinked(sfTicket).length ? '2' : '1';
             $('viewRequestBtn').href = '#detail?id=' + sid;
             if (!failed && typeof burstSparkles === 'function') burstSparkles(hero);
             loadRequests(true).then(function () { renderRequestSidebar('sidebar', sid); });
