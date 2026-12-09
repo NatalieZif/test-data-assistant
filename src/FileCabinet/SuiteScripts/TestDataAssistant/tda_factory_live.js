@@ -16,6 +16,7 @@
  *  9 December 2026     Gracie Fogarty          AC map: checked-only ACs say Verify in NetSuite / Salesforce (from the AC and Super Minion's note)
  *  9 December 2026     Gracie Fogarty          Clearer names: two-line sidebar rows (name, then status + when made); results hero says Request #n and Building: <name>
  *  9 December 2026     Gracie Fogarty          Request library: sort by Jira, Status or Created; All / My requests filter
+ *  9 December 2026     Gracie Fogarty          Post to Jira: Millie's comment (NetSuite + linked Salesforce records) previewed, posted on click, then shown as posted
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -527,6 +528,59 @@
             return { code: 'AC' + n, text: a.ac, state: state, verifyIn: verifyIn, note: a.verdict === 'build' ? '' : a.note, groups: groups };
         });
     }
+    // ---- Post to Jira: Millie's comment, previewed and posted only when the tester clicks ----
+    function absUrl(u) { return /^https?:/i.test(u || '') ? u : location.origin + (u || ''); }
+    function reqMeta(sid) {
+        var r = [].concat(reqs.list || [], mineReqs.list || []).find(function (x) { return x.sessionId === String(sid); }) || {};
+        return { owner: r.owner || (window.TDA_USER && window.TDA_USER.name) || '', created: r.created || new Date().toISOString() };
+    }
+    /** Records for the comment: what NetSuite made, then the linked Salesforce staging records */
+    function commentRecords(s, ticket) {
+        var runs = (s && (s.runs || [s])) || [], many = runs.length > 1, recs = [];
+        runs.forEach(function (r, i) {
+            (r.documents || []).forEach(function (d) {
+                recs.push({ system: 'NetSuite', label: (many ? String.fromCharCode(65 + i) + '. ' : '') + d.type, name: d.tranid || ('Internal ID ' + d.id), url: absUrl(d.url), id: 'Internal ID ' + d.id });
+            });
+        });
+        sfLinked(ticket).forEach(function (r) {
+            recs.push({ system: 'Salesforce', label: r.label, name: r.name, url: SF_STAGING + r.obj + '/' + r.id + '/view', id: r.id, kind: 'linked' });
+        });
+        return recs;
+    }
+    function commentBody(sid, s, ticket) {
+        var m = reqMeta(sid);
+        return buildJiraComment({ id: sid, owner: m.owner, createdAt: m.created, records: commentRecords(s, ticket) }).split('[' + sid + '|').join('[#' + sid + '|');
+    }
+    function postedCard(ticket, c) {
+        return '<h3 class="section-divider">Posted to Jira</h3><div class="jira-comment-card"><div style="display:flex; gap: 12px; align-items: flex-start;">' +
+            '<div class="avatar avatar-minion">' + MINION_LOGO_SVG + '</div><div style="flex:1;"><div style="font-weight: 700;">Test Data Factory</div>' +
+            '<div class="meta">commented on <strong>' + esc(ticket) + '</strong> · ' + esc(formatDate(c.postedAt)) + (c.by ? ' · posted by ' + esc(c.by) : '') + '</div>' +
+            '<a class="jira-comment-link" href="' + esc(c.url) + '" target="_blank" rel="noopener">View comment in Jira ↗</a>' +
+            '<div class="jira-comment-body">' + renderJiraMarkup(c.body) + '</div></div></div></div>';
+    }
+    /** host: where the card goes; comments: already posted ones (the newest is shown) */
+    function jiraPanel(host, sid, s, ticket, comments) {
+        if (!host || !ticket) { if (host) host.innerHTML = ''; return; }
+        if ((comments || []).length) { host.innerHTML = postedCard(ticket, comments[comments.length - 1]); return; }
+        var body = commentBody(sid, s, ticket);
+        host.innerHTML = '<h3 class="section-divider">Post to Jira</h3><div class="jira-comment-card tda-jira-draft"><div style="display:flex; gap: 12px; align-items: flex-start;">' +
+            '<div class="avatar avatar-minion">' + MINION_LOGO_SVG + '</div><div style="flex:1;"><div style="font-weight: 700;">Preview of the comment for ' + esc(ticket) + '</div>' +
+            '<div class="meta">Nothing is posted until you click the button. Everyone watching ' + esc(ticket) + ' gets notified.</div>' +
+            '<div class="jira-comment-body">' + renderJiraMarkup(body) + '</div>' +
+            '<div class="tda-jira-actions"><button type="button" class="btn btn-primary btn-sm" data-post-jira>Post to ' + esc(ticket) + '</button><span class="tda-jira-msg" role="status"></span></div>' +
+            '</div></div></div>';
+        var btn = host.querySelector('[data-post-jira]'), msg = host.querySelector('.tda-jira-msg');
+        btn.onclick = function () {
+            btn.disabled = true; btn.textContent = 'Posting…'; msg.textContent = ''; msg.className = 'tda-jira-msg';
+            TDA.postJiraComment(sid, body).then(function (r) {
+                host.innerHTML = postedCard(r.ticket || ticket, r.comment);
+            }).catch(function (e) {
+                btn.disabled = false; btn.textContent = 'Post to ' + ticket;
+                msg.textContent = 'Not posted: ' + e.message; msg.className = 'tda-jira-msg err';
+            });
+        };
+    }
+
     var finished = function (s) { return (s.runs || [s]).every(function (r) { return r.open === false; }); };
 
     // ---- Salesforce (hackathon demo): existing staging records linked per ticket; nothing is created in Salesforce ----
@@ -607,8 +661,15 @@
             if (my !== gen.results) return;
             plan = g;
             if (lastStatus && $('acCoverage')) $('acCoverage').innerHTML = renderAcCoverage(acCoverage(lastStatus, plan));
+            showJira();
         }).catch(function () { /* the map falls back to the AC review in each status reply */ });
         if ($('emailCard')) $('emailCard').innerHTML = '';
+        var jiraShown = false;
+        var showJira = function () { // once: every run finished and the request (ticket, posted comments) is loaded
+            if (jiraShown || !plan || !lastStatus || !finished(lastStatus) || my !== gen.results) return;
+            jiraShown = true;
+            loadRequests().then(function () { if (my === gen.results) jiraPanel($('jiraCard'), sid, lastStatus, plan.ticket, plan.jiraComments); });
+        };
         if ($('resultSteps')) $('resultSteps').style.display = '';
         if ($('buildStatus')) $('buildStatus').style.display = '';
         var story = $('heroStory');
@@ -680,6 +741,7 @@
             $('createdCount').textContent = docCount; $('systemCount').textContent = sfLinked(sfTicket).length ? '2' : '1';
             $('viewRequestBtn').href = '#detail?id=' + sid;
             if (!failed && typeof burstSparkles === 'function') burstSparkles(hero);
+            showJira();
             loadRequests(true).then(function () { renderRequestSidebar('sidebar', sid); });
         }
         (function poll() {
@@ -818,7 +880,9 @@
                     // collapsible Salesforce (linked staging records) and NetSuite (created records) groups
                     host.innerHTML = head(s) + '<h3 style="margin:24px 0 10px">What was created</h3>' +
                         (sfRecs.length ? sysGroupHtml(sid, 'Salesforce', sfRecs.length + ' linked record' + (sfRecs.length === 1 ? '' : 's') + ' in staging', sfCards(sfRecs)) : '') +
-                        sysGroupHtml(sid, 'Netsuite', docCount + ' record' + (docCount === 1 ? '' : 's'), runs.map(function (r) { return runCards(r, many); }).join(''));
+                        sysGroupHtml(sid, 'Netsuite', docCount + ' record' + (docCount === 1 ? '' : 's'), runs.map(function (r) { return runCards(r, many); }).join('')) +
+                        '<div id="tdaJiraDetail"></div>';
+                    if (finished(s)) loadRequests().then(function () { if (my === gen.detail) jiraPanel($('tdaJiraDetail'), sid, s, g.ticket, g.jiraComments); });
                     if (!finished(s)) setTimeout(poll, POLL_MS * 2);
                 }).catch(function (e) { if (my === gen.detail) host.insertAdjacentHTML('beforeend', '<p class="card-sub">Could not check the runs: ' + esc(e.message) + '</p>'); });
             })();

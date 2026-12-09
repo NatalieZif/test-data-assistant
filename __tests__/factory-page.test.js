@@ -233,6 +233,63 @@ describe('Request library', () => {
     });
 });
 
+describe('Post to Jira', () => {
+    const doneList = [{ sessionId: '21', ticket: 'BZN-857', title: 'Contact on MB_Test_Account', stage: 'created', owner: 'Gracie Fogarty', created: '2026-12-09T12:00:00', runs: [{ stage: 'done', open: false }] }];
+    const suitelet = (posted, fail) => (b) => {
+        if (b.action === 'list_requests') return { requests: doneList };
+        if (b.action === 'status') return { runs: [run('Contact', 'done', false)] };
+        if (b.action === 'get_request') return { sessionId: '21', ticket: 'BZN-857', runs: [{ runId: 1 }], jiraComments: posted ? [posted] : [] };
+        if (b.action === 'post_jira_comment') return fail ? { error: 'TDA_JIRA_NO_PERMISSION: cannot comment' } : { ticket: 'BZN-857', comment: { id: '10234', url: 'https://jira/browse/BZN-857?focusedCommentId=10234#comment-10234', body: b.body, postedAt: '2026-12-09T13:30:00Z', by: 'Gracie Fogarty' } };
+        return base(b);
+    };
+
+    test('a finished request previews Millie\'s comment with NetSuite and linked Salesforce records, and posts only on click', async () => {
+        page = open('#results?id=21', suitelet());
+        const { d, calls } = page;
+        await waitFor(() => d.querySelector('#jiraCard [data-post-jira]'), 'the Post to Jira button');
+        const card = d.getElementById('jiraCard');
+        expect(card.querySelector('[data-post-jira]').textContent).toBe('Post to BZN-857');
+        const preview = card.querySelector('.jira-comment-body').textContent;
+        expect(preview).toContain('🏭 Test Data Factory — generated 5 records for UAT'); // 3 NetSuite + 2 linked Salesforce
+        expect(preview).toContain('Request: #21');
+        expect(preview).toContain('By: Gracie Fogarty');
+        expect(preview).toContain('NetSuite');
+        expect(preview).toContain('Main Opportunity: TDA 20261209-101010-A');
+        expect(preview).toContain('Salesforce');
+        expect(preview).toContain('Contact: Marina Borges (linked)');
+        expect(preview).toContain('Account: MB_Test_Account (linked) — 001Ei000029gA6VIAU'); // underscores inside a name are not italics
+        expect([...card.querySelectorAll('.jira-comment-body em')].map((e) => e.textContent)).toEqual(['Internal ID 1', 'Internal ID 2', 'Internal ID 3', '(linked)', '001Ei000029gA6VIAU', '(linked)', '003Ei00002bt2pFIAQ']);
+        expect([...card.querySelectorAll('.jira-comment-body strong')].map((e) => e.textContent)).toEqual(['NetSuite', 'Salesforce']);
+        expect(calls.filter((c) => c.action === 'post_jira_comment')).toHaveLength(0); // nothing posted yet
+        card.querySelector('[data-post-jira]').click();
+        await waitFor(() => card.textContent.includes('Posted to Jira'), 'the posted card');
+        const sent = calls.find((c) => c.action === 'post_jira_comment');
+        expect(sent.sessionId).toBe('21');
+        expect(sent.body).toContain('• Main Opportunity: [TDA 20261209-101010-A|https://sb2.example.com/opp/1] — _Internal ID 1_');
+        expect(sent.body).toContain('• Contact: [Marina Borges|https://amplify--staging.sandbox.lightning.force.com/lightning/r/Contact/003Ei00002bt2pFIAQ/view] _(linked)_');
+        expect(card.querySelector('.jira-comment-link').getAttribute('href')).toBe('https://jira/browse/BZN-857?focusedCommentId=10234#comment-10234');
+        expect(card.textContent).toContain('posted by Gracie Fogarty');
+    });
+
+    test('a failed post says why and leaves the button to try again', async () => {
+        page = open('#results?id=21', suitelet(null, true));
+        const { d } = page;
+        await waitFor(() => d.querySelector('#jiraCard [data-post-jira]'), 'the Post to Jira button');
+        d.querySelector('#jiraCard [data-post-jira]').click();
+        await waitFor(() => d.querySelector('#jiraCard .tda-jira-msg.err'), 'the error');
+        expect(d.querySelector('#jiraCard .tda-jira-msg').textContent).toBe('Not posted: TDA_JIRA_NO_PERMISSION: cannot comment');
+        expect(d.querySelector('#jiraCard [data-post-jira]').disabled).toBe(false);
+    });
+
+    test('the request page shows a comment that was already posted, with no second button', async () => {
+        page = open('#detail?id=21', suitelet({ id: '10234', url: 'https://jira/c/10234', body: '🏭 Test Data Factory — generated 5 records for UAT', postedAt: '2026-12-09T13:30:00Z', by: 'Gracie Fogarty' }));
+        const { d } = page;
+        await waitFor(() => d.querySelector('#tdaJiraDetail .jira-comment-link'), 'the posted comment');
+        expect(d.querySelector('#tdaJiraDetail .jira-comment-link').getAttribute('href')).toBe('https://jira/c/10234');
+        expect(d.querySelector('#tdaJiraDetail [data-post-jira]')).toBeNull();
+    });
+});
+
 test('ticket -> Claude plan with scenarios -> create', async () => {
     page = open('#analyze?jira=BZN-852', (b) => {
         if (b.action === 'ask') return { sessionId: '9', status: 'working', text: 'Looking up items' };

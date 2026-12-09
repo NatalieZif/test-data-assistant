@@ -7,6 +7,7 @@
  *  9 December 2026     Gracie Fogarty          Initial Development - browser-side calls to the TDA Suitelet, shared by any page design (no layout here)
  *  9 December 2026     Gracie Fogarty          listRequests(limit, mine): mine = only the signed-in user's requests
  *  9 December 2026     Gracie Fogarty          archiveRequest(id, on): archive / restore the TDA Request in NetSuite
+ *  9 December 2026     Gracie Fogarty          postJiraComment(id, body): post the previewed comment on the request's ticket
  *
  * Inlined into the page by the Suitelet ({{TDA_INCLUDE:tda_page_api.js}}). Exposes window.TDA.
  */
@@ -101,6 +102,7 @@
         status: function (sessionId) { return call({ action: 'status', sessionId: sessionId }); },
         listRequests: function (limit, mine) { return call({ action: 'list_requests', limit: limit || 30, mine: !!mine }).then(function (r) { return r.requests; }); },
         getRequest: function (sessionId) { return call({ action: 'get_request', sessionId: sessionId }); },
+        postJiraComment: function (sessionId, body) { return call({ action: 'post_jira_comment', sessionId: sessionId, body: body }); },
         archiveRequest: function (sessionId, on) { return call({ action: 'archive_request', sessionId: sessionId, archived: !!on }); },
         runStatus: runStatus,
         requestStatus: requestStatus,

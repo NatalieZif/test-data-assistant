@@ -11,6 +11,7 @@
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Natalie Zifcak          Initial Development - read a ticket's summary, type, status and acceptance criteria live from Jira Cloud
  *  8 December 2026     Natalie Zifcak          ACs with a heading + sub-bullets (e.g. BZN-686) come back as { title, points[] }
+ *  9 December 2026     Gracie Fogarty          postComment: post the Test Data Factory comment (Jira wiki markup, REST v2) and return its id and link
  */
 define(['N/https', 'N/encode', 'N/error'], (https, encode, error) => {
 
@@ -97,5 +98,26 @@ define(['N/https', 'N/encode', 'N/error'], (https, encode, error) => {
         };
     };
 
-    return { readTicket, toCriteria };
+    const MAX_COMMENT = 30000;
+
+    /** Post a comment (Jira wiki markup) on an issue. Returns { id, created, url } */
+    const postComment = (key, body) => {
+        key = String(key || '').trim().toUpperCase();
+        if (!KEY.test(key)) throw error.create({ name: 'TDA_BAD_TICKET', message: 'Enter a Jira key like BZN-852.' });
+        const text = String(body || '').trim();
+        if (!text) throw error.create({ name: 'TDA_NO_COMMENT', message: 'The comment is empty.' });
+        if (text.length > MAX_COMMENT) throw error.create({ name: 'TDA_COMMENT_TOO_LONG', message: 'The comment is ' + text.length + ' characters; Jira takes ' + MAX_COMMENT + '.' });
+        const res = https.post({
+            url: SITE + '/rest/api/2/issue/' + key + '/comment', // v2 takes wiki markup as a plain string
+            headers: { Authorization: basicAuth(), Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ body: text })
+        });
+        if (res.code === 401 || res.code === 403) throw error.create({ name: 'TDA_JIRA_NO_PERMISSION', message: 'The Jira account the tool uses (' + EMAIL + ') cannot comment on ' + key + ' (HTTP ' + res.code + ').' });
+        if (res.code === 404) throw error.create({ name: 'TDA_JIRA_NOT_FOUND', message: key + ' was not found in Jira, or the token cannot see it.' });
+        if (res.code !== 201) throw error.create({ name: 'TDA_JIRA_HTTP_' + res.code, message: String(res.body).slice(0, 300) });
+        const c = JSON.parse(res.body);
+        return { id: String(c.id), created: c.created || null, url: SITE + '/browse/' + key + '?focusedCommentId=' + c.id + '#comment-' + c.id };
+    };
+
+    return { readTicket, toCriteria, postComment, SITE };
 });

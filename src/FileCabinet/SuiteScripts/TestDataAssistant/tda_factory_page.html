@@ -1743,6 +1743,9 @@ input::placeholder { color: var(--muted-2); }
   font-size: 12px;
   margin-bottom: 8px;
 }
+.tda-jira-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.tda-jira-msg { font-size: 12.5px; color: var(--muted); }
+.tda-jira-msg.err { color: #c0392b; }
 .jira-comment-body {
   font-family: var(--mono);
   font-size: 12.5px;
@@ -4652,10 +4655,9 @@ function renderJiraMarkup(text) {
     const safeUrl = url.replace(/"/g, "&quot;");
     return `<a href="${safeUrl}" target="_blank" rel="noopener">${label}</a>`;
   });
-  // *bold*
-  s = s.replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>");
-  // _italic_
-  s = s.replace(/_([^_\n]+)_/g, "<em>$1</em>");
+  // *bold* and _italic_ only at word edges, like Jira (MB_Test_Account stays as typed)
+  s = s.replace(/(^|[\s(>])\*([^*\n]+)\*(?=$|[\s).,:;!?<])/gm, "$1<strong>$2</strong>");
+  s = s.replace(/(^|[\s(>])_([^_\n]+)_(?=$|[\s).,:;!?<])/gm, "$1<em>$2</em>");
   return s;
 }
 

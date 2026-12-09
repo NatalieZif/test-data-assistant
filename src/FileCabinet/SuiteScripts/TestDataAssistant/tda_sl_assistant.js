@@ -25,6 +25,7 @@
  *  9 December 2026     Gracie Fogarty          create passes the request's ticket to the Main Opp (PO number TDA-<ticket>, Salesforce opp name)
  *  9 December 2026     Gracie Fogarty          archive_request: archive / restore marks the TDA Request inactive / active; an archived request cannot create records
  *  9 December 2026     Gracie Fogarty          Served page gets the signed-in user (window.TDA_USER: name, email, initials) for the top-right avatar
+ *  9 December 2026     Gracie Fogarty          post_jira_comment: post the tester-approved comment on the request's ticket and keep it on the request; get_request returns them
  */
 define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance', './tda_purchase_orders'],
     (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer, purchaseOrders) => {
@@ -44,7 +45,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
         };
         const PLAN_FILE = /^[\w.-]+\.json$/; // load_plan only reads files in plans/
         const CREATE_STALE_MS = 5 * 60 * 1000;
-        const NO_CONFIG = ['load_plan', 'load_ticket', 'list_requests', 'get_request', 'status', 'archive_request'];
+        const NO_CONFIG = ['load_plan', 'load_ticket', 'list_requests', 'get_request', 'status', 'archive_request', 'post_jira_comment'];
 
         const PARAMS = {
             model: 'custscript_tda_model',
@@ -316,12 +317,26 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
                 return { sessionId: String(req.id), archived: on };
             },
 
+            /** Post the comment the tester previewed on the request's own ticket (never one from the browser); keep it on the request */
+            post_jira_comment: (body) => {
+                const req = store.loadRequest(body.sessionId);
+                if (!req.ticket) fail('TDA_NO_TICKET', 'This request has no Jira ticket to comment on.');
+                const posted = jira.postComment(req.ticket, body.body);
+                const user = runtime.getCurrentUser();
+                const comment = { id: posted.id, url: posted.url, body: String(body.body).trim(), postedAt: new Date().toISOString(), by: user.name || '' };
+                req.state.jiraComments = (req.state.jiraComments || []).concat([comment]);
+                store.saveRequest(req);
+                log.audit('TDA Jira comment posted', { request: req.id, ticket: req.ticket, comment: posted.id, by: user.id });
+                return { sessionId: String(req.id), ticket: req.ticket, comment: comment };
+            },
+
             /** Everything needed to reopen a request: ticket, chat, plan, runs */
             get_request: (body) => {
                 const req = store.loadRequest(body.sessionId);
                 const plan = req.state.plan ? plans.normalize(req.state.plan) : null;
                 const out = {
                     sessionId: String(req.id), ticket: req.ticket, stage: req.stage, title: req.title, archived: !!req.archived,
+                    jiraComments: req.state.jiraComments || [],
                     chat: chatHistory(req.state.messages),
                     planSource: req.state.planSource || null,
                     acceptanceCriteria: req.state.acceptanceCriteria || [],

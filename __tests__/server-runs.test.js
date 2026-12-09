@@ -33,6 +33,12 @@ jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => (
     }))
 }));
 
+const mockJiraPosts = [];
+jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_jira', () => ({
+    readTicket: jest.fn(),
+    postComment: (key, body) => { mockJiraPosts.push({ key, body }); return { id: '10234', created: 'now', url: 'https://jira/browse/' + key + '?focusedCommentId=10234#comment-10234' }; }
+}));
+
 jest.mock('N/record', () => ({
     Type: { OPPORTUNITY: 'opportunity', PURCHASE_ORDER: 'purchaseorder', ITEM_RECEIPT: 'itemreceipt' },
     transform: ({ fromId }) => ({
@@ -90,7 +96,7 @@ jest.mock('N/https', () => ({
 
 jest.mock('N/runtime', () => ({
     envType: 'SANDBOX', EnvType: { PRODUCTION: 'PRODUCTION' },
-    getCurrentUser: () => ({ id: 42 }),
+    getCurrentUser: () => ({ id: 42, name: 'Gracie Fogarty' }),
     getCurrentScript: () => ({
         id: 'customscript_tda_sl_assistant', deploymentId: 'customdeploy_tda_sl_assistant',
         getParameter: ({ name }) => (name === 'custscript_tda_opp_defaults' ? '{"customform":283,"entitystatus":13}' : null),
@@ -398,6 +404,24 @@ describe('archive (TDA Request inactive)', () => {
 
     test('an unknown request is reported', () => {
         expect(post({ action: 'archive_request', sessionId: '999', archived: true }).error).toMatch(/TDA_NO_REQUEST/);
+    });
+});
+
+describe('Post to Jira', () => {
+    test('posts on the request\'s own ticket, keeps the comment on the request, and get_request returns it', () => {
+        seedPlanRequest(twoScenarios());
+        mockJiraPosts.length = 0;
+        const r = post({ action: 'post_jira_comment', sessionId: '1', body: ' 🏭 Test Data Factory — generated 3 records ', ticket: 'OTHER-1' });
+        expect(mockJiraPosts).toEqual([{ key: 'BZN-852', body: ' 🏭 Test Data Factory — generated 3 records ' }]); // the request's ticket, not one from the browser
+        expect(r).toMatchObject({ sessionId: '1', ticket: 'BZN-852', comment: { id: '10234', body: '🏭 Test Data Factory — generated 3 records', by: 'Gracie Fogarty' } });
+        expect(post({ action: 'get_request', sessionId: '1' }).jiraComments).toEqual([r.comment]);
+    });
+
+    test('a request without a ticket has nothing to comment on', () => {
+        mockDb.requests.set(3, { id: 3, ticket: '', stage: 'created', title: 'ad hoc', state: {} });
+        mockJiraPosts.length = 0;
+        expect(post({ action: 'post_jira_comment', sessionId: '3', body: 'x' }).error).toBe('TDA_NO_TICKET: This request has no Jira ticket to comment on.');
+        expect(mockJiraPosts).toHaveLength(0);
     });
 });
 
