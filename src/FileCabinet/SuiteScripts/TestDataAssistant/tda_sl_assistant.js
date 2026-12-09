@@ -23,6 +23,7 @@
  *  9 December 2026     Gracie Fogarty          list_requests: mine = only the signed-in user's requests; returns me
  *  9 December 2026     Gracie Fogarty          BZN-854: create makes the plan's purchase orders (and receipts) with a closed TDA Run each; DSO only started for Opportunity runs
  *  9 December 2026     Gracie Fogarty          create passes the request's ticket to the Main Opp (PO number TDA-<ticket>, Salesforce opp name)
+ *  9 December 2026     Gracie Fogarty          archive_request: archive / restore marks the TDA Request inactive / active; an archived request cannot create records
  */
 define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance', './tda_purchase_orders'],
     (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer, purchaseOrders) => {
@@ -42,7 +43,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
         };
         const PLAN_FILE = /^[\w.-]+\.json$/; // load_plan only reads files in plans/
         const CREATE_STALE_MS = 5 * 60 * 1000;
-        const NO_CONFIG = ['load_plan', 'load_ticket', 'list_requests', 'get_request', 'status'];
+        const NO_CONFIG = ['load_plan', 'load_ticket', 'list_requests', 'get_request', 'status', 'archive_request'];
 
         const PARAMS = {
             model: 'custscript_tda_model',
@@ -209,6 +210,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
                     const stale = req.stage === 'creating' && !made.length && Date.now() - (req.state.creatingAt || 0) > CREATE_STALE_MS;
                     if (!stale) return createdReply(req, made); // a create that died before its first run may be retried
                 }
+                if (req.archived) fail('TDA_ARCHIVED', 'This request is archived. Restore it from the request library before creating records.');
                 if (!req.state.plan) fail('TDA_NO_PLAN', 'There is no approved plan to create yet.');
                 const plan = plans.normalize(req.state.plan);
                 const check = plans.validate(plan); // re-check: data may have changed since the preview
@@ -288,12 +290,21 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
                 };
             },
 
+            /** Archive (archived: true) or restore (false) a request: only the TDA Request record changes */
+            archive_request: (body) => {
+                const req = store.loadRequest(body.sessionId);
+                const on = body.archived !== false;
+                store.setArchived(req.id, on);
+                log.audit('TDA request ' + (on ? 'archived' : 'restored'), { request: req.id, by: runtime.getCurrentUser().id });
+                return { sessionId: String(req.id), archived: on };
+            },
+
             /** Everything needed to reopen a request: ticket, chat, plan, runs */
             get_request: (body) => {
                 const req = store.loadRequest(body.sessionId);
                 const plan = req.state.plan ? plans.normalize(req.state.plan) : null;
                 const out = {
-                    sessionId: String(req.id), ticket: req.ticket, stage: req.stage, title: req.title,
+                    sessionId: String(req.id), ticket: req.ticket, stage: req.stage, title: req.title, archived: !!req.archived,
                     chat: chatHistory(req.state.messages),
                     planSource: req.state.planSource || null,
                     acceptanceCriteria: req.state.acceptanceCriteria || [],

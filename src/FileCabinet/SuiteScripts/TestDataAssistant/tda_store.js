@@ -12,6 +12,7 @@
  *  9 December 2026     Gracie Fogarty          Initial Development - TDA Request (chat + plan) and TDA Run (one per scenario) records replace N/cache
  *  9 December 2026     Gracie Fogarty          Run Opp/BSO stored in plain ID fields: the Transaction list fields rejected Opportunity ids (INVALID_FLD_VALUE)
  *  9 December 2026     Gracie Fogarty          listRequests can filter by owner; returns ownerId
+ *  9 December 2026     Gracie Fogarty          Archive = TDA Request inactive (setArchived); load and list return archived; runs and test records are untouched
  */
 define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
 
@@ -66,8 +67,14 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
             ticket: rec.getValue({ fieldId: F.reqTicket }),
             stage: rec.getValue({ fieldId: F.reqStage }),
             title: rec.getValue({ fieldId: F.reqTitle }),
+            archived: rec.getValue({ fieldId: 'isinactive' }) === true || rec.getValue({ fieldId: 'isinactive' }) === 'T',
             state: fromJson(rec.getValue({ fieldId: F.reqState }))
         };
+    };
+
+    /** Archive (inactive) or restore (active) the TDA Request only; its runs and test records stay as they are */
+    const setArchived = (id, on) => {
+        record.submitFields({ type: REQUEST, id: Number(id), values: { isinactive: !!on } });
     };
 
     /** Save stage, title and state back to the record */
@@ -139,7 +146,7 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
     const listRequests = (limit, ownerId) => {
         const reqs = query.runSuiteQL({
             query: 'SELECT * FROM (SELECT r.id, r.' + F.reqTicket + ' AS ticket, r.' + F.reqStage + ' AS stage, r.' + F.reqTitle + ' AS title, ' +
-                "TO_CHAR(r.created, 'YYYY-MM-DD\"T\"HH24:MI:SS') AS created, r.owner AS owner_id, BUILTIN.DF(r.owner) AS owner FROM " + REQUEST + ' r' +
+                "TO_CHAR(r.created, 'YYYY-MM-DD\"T\"HH24:MI:SS') AS created, r.owner AS owner_id, BUILTIN.DF(r.owner) AS owner, r.isinactive AS inactive FROM " + REQUEST + ' r' +
                 (ownerId ? ' WHERE r.owner = ?' : '') + ' ORDER BY r.id DESC) WHERE ROWNUM <= ?',
             params: ownerId ? [ownerId, limit || 30] : [limit || 30]
         }).asMappedResults();
@@ -151,12 +158,12 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
             params: ids
         }).asMappedResults();
         return reqs.map((r) => ({
-            id: Number(r.id), ticket: r.ticket, stage: r.stage, title: r.title, created: r.created, owner: r.owner, ownerId: Number(r.owner_id) || null,
+            id: Number(r.id), ticket: r.ticket, stage: r.stage, title: r.title, created: r.created, owner: r.owner, ownerId: Number(r.owner_id) || null, archived: r.inactive === 'T',
             runs: runs.filter((x) => Number(x.request_id) === Number(r.id)).map((x) => ({
                 id: Number(x.id), index: Number(x.idx) || 0, scenario: x.scenario, stage: x.stage, message: x.message, open: x.is_open === 'T'
             }))
         }));
     };
 
-    return { createRequest, loadRequest, saveRequest, createRun, loadRun, saveRun, runIdsFor, runsFor, openRunIds, listRequests, REQUEST, RUN, F };
+    return { createRequest, loadRequest, setArchived, saveRequest, createRun, loadRun, saveRun, runIdsFor, runsFor, openRunIds, listRequests, REQUEST, RUN, F };
 });

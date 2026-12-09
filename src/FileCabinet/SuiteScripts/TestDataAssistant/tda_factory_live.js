@@ -9,6 +9,8 @@
  *  9 December 2026     Gracie Fogarty          Sidebar All / My requests switch (remembered in the browser); "My requests" is filtered in NetSuite
  *  9 December 2026     Gracie Fogarty          BZN-856: Sample / Free Pilot pill on scenario cards; a Sample counts NetSuite's Site Opp and FSO in the cart
  *  9 December 2026     Gracie Fogarty          BZN-854: purchase order cards, cart lines, run steps and AC coverage
+ *  9 December 2026     Gracie Fogarty          Plan page scenarios use the team's Scenarios-tab card (icon, badges, record pipeline, item and Site Opp rows)
+ *  9 December 2026     Gracie Fogarty          Archive on every sidebar pill; archived comes from NetSuite (TDA Request inactive), not the browser
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -34,9 +36,30 @@
         if (force) (mine ? reqs : mineReqs).at = 0; // a forced refresh makes the other list refresh on its next use too
         if (!force && c.list && Date.now() - c.at < 8000) return Promise.resolve(c.list);
         c.at = Date.now();
-        return TDA.listRequests(50, mine).then(function (l) { c.list = l; c.error = null; return l; })
+        return TDA.listRequests(50, mine).then(function (l) { c.list = l; c.error = null; noteArchived(l); return l; })
             .catch(function (e) { c.error = e.message; return c.list || []; });
     }
+    // Archived = the TDA Request is inactive in NetSuite (shared by everyone); pending holds clicks NetSuite has not confirmed yet
+    var archivedIds = {}, archivePending = {};
+    function noteArchived(list) { (list || []).forEach(function (r) { if (!(r.sessionId in archivePending)) archivedIds[r.sessionId] = !!r.archived; }); }
+    isArchived = function (id) { id = String(id); return id in archivePending ? archivePending[id] : archivedIds[id] === true; };
+    archiveRequest = function (e, id, on) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        id = String(id);
+        archivePending[id] = !!on;
+        refreshRequestViews();
+        showArchiveToast(id, on);
+        TDA.archiveRequest(id, on).then(function () {
+            archivedIds[id] = !!on;
+            delete archivePending[id];
+            return loadRequests(true, sideMine);
+        }).catch(function (err) {
+            delete archivePending[id];
+            refreshRequestViews();
+            var t = $('archiveToast');
+            if (t) { t.textContent = 'Could not ' + (on ? 'archive' : 'restore') + ' request #' + id + ': ' + err.message; t.classList.add('show'); }
+        }).then(function () { refreshRequestViews(); });
+    };
     function reqHref(r) { return (r.runs && r.runs.length) || r.stage === 'creating' || r.stage === 'created' ? '#detail?id=' + r.sessionId : '#analyze?id=' + r.sessionId + '&jira=' + encodeURIComponent(r.ticket || ''); }
     function reqPill(r) { var st = TDA.requestStatus(r); var m = statusMeta(st.status); return '<span class="pill ' + m.cls + '">' + m.icon + ' ' + esc(st.label) + '</span>'; }
     function reqTitle(r) { return r.title || (r.ticket ? r.ticket + ' request' : 'Ad-hoc request'); }
@@ -59,7 +82,7 @@
                     var rows = groups[k].map(function (r) {
                         return '<a class="side-req ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
                             '<span class="side-lbl" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' +
-                            sidebarPill(reqPill(r), r.sessionId, TDA.requestStatus(r).status === 'done') + '</a>';
+                            sidebarPill(reqPill(r), r.sessionId, true) + '</a>';
                     });
                     var hasActive = groups[k].some(function (r) { return r.sessionId === activeId; });
                     return sidebarGroup(k === 'Ad-hoc' ? '__adhoc' : k, k, rows, hasActive);
@@ -276,33 +299,52 @@
             btn.disabled = false;
             btn.onclick = create;
         }
+        // Plan page cards use the team's Scenarios-tab card (icon tile, badges, record pipeline) so they match the rest of the page
+        function money(n, dp) { return '$' + Number(n).toFixed(dp).replace(/(\.\d\d)0$/, '$1'); }
+        function coversPill(s) { return '<span class="pill pill-ns">Covers ' + esc((s.covers_acs || []).map(function (n) { return 'AC' + n; }).join(', ') || '—') + '</span>'; }
+        function pipeline(nodes) {
+            return '<div class="scenario-pipeline">' + nodes.map(function (n) { return '<span class="scenario-node ns">' + esc(n) + '</span>'; }).join('<span class="scenario-arrow">→</span>') + '</div>';
+        }
+        function rows(label, items) {
+            return items.length ? '<div><div class="tda-scn-label">' + esc(label) + '</div><ul class="tda-scn-rows">' + items.join('') + '</ul></div>' : '';
+        }
+        function scnCard(i, count, icon, title, badges, desc, nodes, body) {
+            return '<div class="scenario-card tda-scn"><div class="scenario-head"><div class="scenario-icon' + (count > 1 ? ' tda-scn-letter' : '') + '">' + (count > 1 ? String.fromCharCode(65 + i) : icon) + '</div>' +
+                '<div style="flex:1;min-width:0"><div class="scenario-title">' + esc(title) + '</div><div class="scenario-badges">' + badges + '</div></div></div>' +
+                (desc ? '<p class="scenario-desc">' + esc(desc) + '</p>' : '') + pipeline(nodes) + body + '</div>';
+        }
         function poCard(p, i, count, items) {
-            return '<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0">' + esc((count > 1 ? String.fromCharCode(65 + i) + '. ' : '') + p.name) + '</h3>' +
-                '<span><span class="pill pill-orange" style="margin-right:6px">Purchase order</span><span class="pill pill-ns">Covers ' + esc((p.covers_acs || []).map(function (n) { return 'AC' + n; }).join(', ') || '—') + '</span></span></div>' +
-                '<p class="card-sub" style="margin:6px 0 10px">BR Printers Inc · ' + esc(p.memo || '') + ' · ' + (p.receive ? 'received in full after it saves' : 'not received') + '</p>' +
-                (p.lines || []).map(function (l) {
-                    return '<div style="font-size:13px;color:var(--muted);padding:4px 0">' + esc(itemName(items, l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(3).replace(/0$/, '') + ' · expected ' + esc(l.expected_receipt_date) + '</div>';
-                }).join('') + '</div>';
+            return scnCard(i, count, '🧾', p.name, '<span class="pill pill-orange">Purchase order</span>' + coversPill(p),
+                'BR Printers Inc · ' + (p.memo || '') + ' · ' + (p.receive ? 'received in full after it saves' : 'not received'),
+                p.receive ? ['Purchase Order', 'Item Receipt'] : ['Purchase Order'],
+                rows('Items', (p.lines || []).map(function (l) {
+                    return '<li><span>' + esc(itemName(items, l.item_id)) + '</span><span class="tda-scn-meta">qty ' + l.quantity + ' · ' + money(l.rate, 3) + ' · expected ' + esc(l.expected_receipt_date) + '</span></li>';
+                })));
         }
         function itemName(items, id) { var it = items[id]; return it ? (it.displayname || it.itemid) : 'Item ' + id; }
         function scenarioCards(scen, items) {
             var host = $('tdaScenarios');
             if (!host) { $('acList').insertAdjacentHTML('afterend', '<div id="tdaScenarios"></div>'); host = $('tdaScenarios'); }
             if (!scen) { host.innerHTML = ''; return; }
-            host.innerHTML = '<h3 style="margin:24px 0 10px">Scenarios</h3>' + scen.map(function (s, i) {
+            host.innerHTML = '<h3 style="margin:28px 0 4px">Scenarios</h3><p class="card-sub" style="margin-bottom:16px">What Super Minion will create, in run order.</p><div class="tda-scn-list">' + scen.map(function (s, i) {
                 if (s.kind === 'po') return poCard(s, i, scen.length, items);
-                return '<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0">' + esc((scen.length > 1 ? String.fromCharCode(65 + i) + '. ' : '') + s.name) + '</h3>' +
-                    '<span>' + (s.transaction_type && s.transaction_type !== 'Sale' ? '<span class="pill pill-orange" style="margin-right:6px">' + esc(s.transaction_type) + '</span>' : '') +
-                    '<span class="pill pill-ns">Covers ' + esc((s.covers_acs || []).map(function (n) { return 'AC' + n; }).join(', ') || '—') + '</span></span></div>' +
-                    '<p class="card-sub" style="margin:6px 0 10px">' + esc(s.summary || scenarioLine(s)) + ' · Term ' + esc(s.start_date) + ' to ' + esc(s.end_date) + '</p>' +
-                    (s.lines || []).map(function (l) {
-                        return '<div style="font-size:13px;color:var(--muted);padding:4px 0">' + esc(itemName(items, l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + (l.term_months ? ' · <span class="pill pill-orange" style="font-size:10px">License ' + l.term_months + ' mo</span>' : '') + '</div>';
-                    }).join('') +
-                    ((s.site_opps || []).length ? '<div style="margin-top:8px"><b>Site Opps</b>' + s.site_opps.map(function (so) {
-                        return '<div style="font-size:13px;color:var(--muted);padding:3px 0">' + esc(so.label) + ' · ' + esc(so.delivery_contact) + ' · ' + so.lines.map(function (l) { return esc(itemName(items, l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</div>';
-                    }).join('') + '</div>' : '') +
-                    (s.transaction_type === 'Sample' ? '<div style="font-size:13px;color:var(--muted);margin-top:8px">NetSuite makes the Site Opp from the BSO, then the FSO script makes its FSO.</div>' : '') + '</div>';
-            }).join('');
+                var sample = s.transaction_type === 'Sample';
+                var n = (s.site_opps || []).length;
+                var nodes = ['Main Opp', 'DSO', 'BSO'].concat(sample ? ['Site Opp (NetSuite)', 'FSO'] : n ? [n + ' Site Opp' + (n === 1 ? '' : 's'), n + ' FSO' + (n === 1 ? '' : 's')] : []);
+                return scnCard(i, scen.length, '📦', s.name,
+                    (s.transaction_type && s.transaction_type !== 'Sale' ? '<span class="pill pill-orange">' + esc(s.transaction_type) + '</span>' : '') + coversPill(s) +
+                    '<span class="scenario-count">Term ' + esc(s.start_date) + ' to ' + esc(s.end_date) + '</span>',
+                    s.summary || '', nodes,
+                    rows('Items', (s.lines || []).map(function (l) {
+                        return '<li><span>' + esc(itemName(items, l.item_id)) + (l.term_months ? ' <span class="pill pill-orange" style="font-size:10px">License ' + l.term_months + ' mo</span>' : '') + '</span>' +
+                            '<span class="tda-scn-meta">qty ' + l.quantity + ' · ' + money(l.rate, 2) + '</span></li>';
+                    })) +
+                    rows('Site Opps', (s.site_opps || []).map(function (so) {
+                        return '<li><span><b>' + esc(so.label) + '</b> · ' + esc(so.delivery_contact) + '</span><span class="tda-scn-meta">' +
+                            so.lines.map(function (l) { return esc(itemName(items, l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</span></li>';
+                    })) +
+                    (sample ? '<p class="scenario-desc">NetSuite makes the Site Opp from the BSO, then the FSO script makes its FSO.</p>' : ''));
+            }).join('') + '</div>';
         }
 
         // ---- chat ----

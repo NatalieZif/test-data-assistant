@@ -97,6 +97,45 @@ test('My requests: the sidebar asks NetSuite for only mine, and remembers the ch
     expect(w.localStorage.getItem('tdaSideMine')).toBe('0');
 });
 
+test('Archive: every sidebar pill has it (not only done); it archives in NetSuite, not the browser, and Undo restores', async () => {
+    const archived = {};
+    page = open('#home', (b) => {
+        if (b.action === 'archive_request') { archived[b.sessionId] = b.archived; return { sessionId: b.sessionId, archived: b.archived }; }
+        if (b.action === 'list_requests') return { requests: listed.map((r) => Object.assign({}, r, { archived: !!archived[r.sessionId] })) };
+        return base(b);
+    });
+    const { d, w, calls } = page;
+    const side = d.getElementById('sidebar');
+    await waitFor(() => side.textContent.includes('#7'), 'the requests');
+    const rowFor = (id) => [...side.querySelectorAll('a.side-req')].find((a) => a.textContent.includes('#' + id));
+    expect(rowFor('7').textContent).toContain('Building'); // still building, and still archivable
+    expect(side.querySelectorAll('.side-archive')).toHaveLength(2);
+    rowFor('7').querySelector('.side-archive').click();
+    await waitFor(() => !side.textContent.includes('#7'), 'request 7 to leave the sidebar');
+    expect(calls.filter((c) => c.action === 'archive_request')).toEqual([{ action: 'archive_request', sessionId: '7', archived: true }]);
+    expect(w.localStorage.getItem('tdf.archived.v1')).toBeNull(); // nothing kept in the browser
+    await waitFor(() => calls.filter((c) => c.action === 'list_requests').length >= 2, 'the list to refresh');
+    expect(side.textContent).not.toContain('#7'); // NetSuite now says archived
+    d.querySelector('#archiveToast button').click(); // Undo
+    await waitFor(() => side.textContent.includes('#7'), 'request 7 back');
+    expect(calls.filter((c) => c.action === 'archive_request').pop()).toEqual({ action: 'archive_request', sessionId: '7', archived: false });
+});
+
+test('a request archived in NetSuite is hidden from the sidebar for everyone; a failed archive puts it back and says why', async () => {
+    page = open('#home', (b) => {
+        if (b.action === 'archive_request') return { error: 'TDA_NO_REQUEST: Request 9 was not found.' };
+        if (b.action === 'list_requests') return { requests: [Object.assign({}, listed[0], { archived: true }), listed[1]] };
+        return base(b);
+    });
+    const { d } = page;
+    const side = d.getElementById('sidebar');
+    await waitFor(() => side.textContent.includes('#9'), 'the requests');
+    expect(side.textContent).not.toContain('#7');
+    side.querySelector('.side-archive').click();
+    await waitFor(() => d.getElementById('archiveToast').textContent.includes('Could not archive request #9'), 'the error');
+    expect(side.textContent).toContain('#9');
+});
+
 test('ticket -> Claude plan with scenarios -> create', async () => {
     page = open('#analyze?jira=BZN-852', (b) => {
         if (b.action === 'ask') return { sessionId: '9', status: 'working', text: 'Looking up items' };
@@ -112,13 +151,15 @@ test('ticket -> Claude plan with scenarios -> create', async () => {
     expect(d.getElementById('jTitle').textContent).toBe('Ship one deal to three schools');
     expect(d.querySelectorAll('#acList .ac')).toHaveLength(3);
     expect(d.getElementById('acList').textContent).toContain('Too vague: which customers?');
-    expect(d.getElementById('tdaScenarios').textContent).toContain('B. Three schools');
+    const titles = [...d.querySelectorAll('#tdaScenarios .scenario-card')].map((c) => c.querySelector('.scenario-icon').textContent + '. ' + c.querySelector('.scenario-title').textContent);
+    expect(titles).toEqual(['A. DSO and BSO only', 'B. Three schools']);
+    expect([...d.querySelectorAll('#tdaScenarios .scenario-card')[1].querySelectorAll('.scenario-node')].map((n) => n.textContent)).toEqual(['Main Opp', 'DSO', 'BSO', '3 Site Opps', '3 FSOs']);
     expect(d.getElementById('tdaScenarios').textContent).toContain('School 3');
     expect(d.getElementById('cartTotal').textContent).toBe('12'); // (3) + (3 + 3 Site Opps + 3 FSOs)
     // the team's page: minion avatar, their chat header, small card lines, Super Minion wording
     expect(d.querySelector('#claudeChatAvatar svg')).not.toBeNull(); // the page's minion avatar
     expect(d.querySelector('.claude-chat-head').textContent).toContain('Super Minion'); // the team's wording is left alone
-    expect(d.querySelector('#tdaScenarios .card div[style*="font-size:13px"]')).not.toBeNull();
+    expect(d.querySelector('#tdaScenarios .tda-scn-rows li')).not.toBeNull(); // items and Site Opps as rows in the team's card
     expect(d.getElementById('claudeChatInput').placeholder).toBe('Answer Super Minion, or ask for a change…');
     expect(page.w.location.hash).toBe('#analyze?id=9&jira=BZN-852');
     const btn = d.getElementById('generateBtn');
@@ -134,8 +175,9 @@ test('a Sample scenario shows its type and counts NetSuite\'s Site Opp and FSO i
     page = open('#analyze?jira=BZN-852', (b) => (b.action === 'ask' ? Object.assign({}, plan, { scenarios: [sample, pilot] }) : base(b)));
     const { d } = page;
     await waitFor(() => !d.getElementById('generateBtn').disabled, 'the plan');
-    const cards = d.querySelectorAll('#tdaScenarios .card');
+    const cards = d.querySelectorAll('#tdaScenarios .scenario-card');
     expect(cards[0].querySelector('.pill-orange').textContent).toBe('Sample');
+    expect([...cards[0].querySelectorAll('.scenario-node')].map((n) => n.textContent)).toEqual(['Main Opp', 'DSO', 'BSO', 'Site Opp (NetSuite)', 'FSO']);
     expect(cards[0].textContent).toContain('NetSuite makes the Site Opp from the BSO');
     expect(cards[1].querySelector('.pill-orange').textContent).toBe('Free Pilot');
     expect(d.getElementById('cartTotal').textContent).toBe('12'); // Sample 3 + 1 + 1, Free Pilot 3 + 2 + 2
@@ -149,10 +191,11 @@ test('purchase orders: a PO card after the scenarios, cart counts PO + receipt, 
     page = open('#analyze?jira=BZN-852', (b) => (b.action === 'ask' ? Object.assign({}, plan, { scenarios: [plan.scenarios[0]], purchaseOrders, items, acReview: review }) : base(b)));
     const { d } = page;
     await waitFor(() => !d.getElementById('generateBtn').disabled, 'the plan');
-    const cards = d.querySelectorAll('#tdaScenarios .card');
+    const cards = d.querySelectorAll('#tdaScenarios .scenario-card');
     expect(cards).toHaveLength(2);
-    expect(cards[1].textContent).toContain('B. BR Printers PO');
-    expect(cards[1].textContent).toContain('Generic Wafer Seal · qty 25 · $0.034 · expected 2027-01-19');
+    expect(cards[1].querySelector('.scenario-icon').textContent + '. ' + cards[1].querySelector('.scenario-title').textContent).toBe('B. BR Printers PO');
+    expect([...cards[1].querySelectorAll('.tda-scn-rows li')].map((li) => li.textContent)).toEqual(['STEM Sticker GKqty 10 · $0.25 · expected 2027-01-19', 'Generic Wafer Sealqty 25 · $0.034 · expected 2027-01-19']);
+    expect([...cards[1].querySelectorAll('.scenario-node')].map((n) => n.textContent)).toEqual(['Purchase Order', 'Item Receipt']);
     expect(cards[1].textContent).toContain('received in full after it saves');
     expect(d.getElementById('cartTotal').textContent).toBe('5'); // scenario 3 + PO 1 + receipt 1
     expect(d.getElementById('acSub').textContent).toContain('planned 1 scenario and 1 purchase order.');
@@ -234,6 +277,20 @@ test('a failed run shows as needing attention', async () => {
     const { d } = page;
     await waitFor(() => d.getElementById('heroPill').textContent === 'Needs attention', 'the failed state');
     expect(d.getElementById('resultsBySystem').textContent).toContain('BSO creation failed: x');
+});
+
+test('AC map: an AC we only check has no pill (no "We check it"); built ones keep their record count', () => {
+    page = open('#home', base);
+    const host = page.d.createElement('div');
+    host.innerHTML = page.w.renderAcCoverage([
+        { code: 'AC1', text: 'Built', state: 'covered', groups: [{ title: '', records: [{ system: 'Netsuite', label: 'DSO', name: 'SO1', url: '/so/1' }] }] },
+        { code: 'AC2', text: 'Checked by hand', state: 'check', note: 'Look at the BSO', groups: [] }
+    ]);
+    expect(host.textContent).not.toContain('We check it');
+    const rows = host.querySelectorAll('.acmap-row');
+    expect(rows[0].querySelector('.pill').textContent).toBe('✓ 1 record');
+    expect(rows[1].querySelector('.pill')).toBeNull();
+    expect(rows[1].textContent).toContain('Look at the BSO');
 });
 
 test('catalog and clone tabs say they are simulated', async () => {

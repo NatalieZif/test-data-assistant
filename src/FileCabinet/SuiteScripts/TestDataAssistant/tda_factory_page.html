@@ -2449,6 +2449,16 @@ input::placeholder { color: var(--muted-2); }
   align-self: flex-start;
   margin-top: 4px;
 }
+/* Plan page: Super Minion's scenarios in the Scenarios-tab card style (not clickable) */
+.tda-scn-list { display: flex; flex-direction: column; gap: 14px; }
+.scenario-card.tda-scn { cursor: default; }
+.scenario-card.tda-scn:hover { transform: none; box-shadow: var(--shadow-sm); border-color: var(--line); border-left-color: var(--orange); }
+.tda-scn-letter { font-size: 18px; font-weight: 800; color: var(--orange-dark); }
+.tda-scn-label { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.tda-scn-rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: #fff; }
+.tda-scn-rows li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 10px; font-size: 13px; border-top: 1px solid var(--line-2); }
+.tda-scn-rows li:first-child { border-top: 0; }
+.tda-scn-meta { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .main-content { padding: 32px 40px; max-width: 1100px; }
 
 /* Compact home hero */
@@ -4128,7 +4138,7 @@ function renderAcCoverage(acs) {
   const STATES = {
     covered:  { pill: "pill-good",    label: (n) => `✓ ${n} record${n === 1 ? "" : "s"}` },
     building: { pill: "pill-running", label: () => "Building…" },
-    check:    { pill: "pill-ns",      label: () => "We check it" },
+    check:    { pill: "",             label: () => "" },
     flag:     { pill: "pill-warn",    label: () => "Not testable" },
     missing:  { pill: "",             label: () => "No records" },
   };
@@ -4165,7 +4175,7 @@ function renderAcCoverage(acs) {
           <div class="acmap-body">
             <div class="acmap-head">
               <div class="acmap-text" title="${escapeAttr(a.text)}">${escapeAttr(a.text)}</div>
-              <span class="pill ${st.pill}">${st.label(n)}</span>
+              ${st.label(n) ? `<span class="pill ${st.pill}">${st.label(n)}</span>` : ""}
             </div>
             ${a.note ? `<div class="acmap-note">${escapeAttr(a.note)}</div>` : ""}
             ${n ? (a.groups || []).filter((g) => g.records.length).map((g) => `
@@ -4701,7 +4711,7 @@ function sidebarPill(pillHtml, id, isDone) {
   return `
     <span class="side-pill">
       ${pillHtml}
-      <button type="button" class="side-archive" title="Archive this request (hides it here; nothing in NetSuite or Salesforce changes)"
+      <button type="button" class="side-archive" title="Archive this request (the request is marked inactive in NetSuite; its test records stay as they are)"
         onclick="archiveRequest(event, '${escapeAttr(id)}', true)">Archive</button>
     </span>`;
 }

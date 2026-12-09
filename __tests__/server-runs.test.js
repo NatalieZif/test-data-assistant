@@ -17,6 +17,7 @@ jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => (
         return mockCopy(r);
     },
     saveRequest: (r) => { mockDb.requests.set(r.id, mockCopy(r)); },
+    setArchived: (id, on) => { mockDb.requests.get(Number(id)).archived = !!on; },
     createRun: (r) => { const id = mockDb.nextId++; mockDb.runs.set(id, mockCopy(Object.assign({ open: true }, r, { id }))); return id; },
     loadRun: (id) => mockCopy(mockDb.runs.get(Number(id))),
     saveRun: (r, withState) => { // like the real one: updates the run's fields, keeps the rest (request link, index)
@@ -27,7 +28,7 @@ jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => (
     runsFor: (reqId) => [...mockDb.runs.values()].filter((r) => r.requestId === Number(reqId)).sort((a, b) => a.index - b.index).map(mockCopy),
     openRunIds: () => [...mockDb.runs.values()].filter((r) => r.open).map((r) => r.id),
     listRequests: (limit, ownerId) => [...mockDb.requests.values()].reverse().filter((r) => !ownerId || r.owner === ownerId).map((r) => ({
-        id: r.id, ticket: r.ticket, stage: r.stage, title: r.title,
+        id: r.id, ticket: r.ticket, stage: r.stage, title: r.title, archived: !!r.archived,
         runs: [...mockDb.runs.values()].filter((x) => x.requestId === r.id).map((x) => ({ id: x.id, scenario: x.scenario, stage: x.stage, open: x.open }))
     }))
 }));
@@ -355,6 +356,47 @@ describe('Claude to records', () => {
         const mine = post({ action: 'list_requests', mine: true });
         expect(mine).toMatchObject({ me: 42, mine: true });
         expect(mine.requests.map((r) => r.title)).toEqual(['mine']);
+    });
+});
+
+describe('archive (TDA Request inactive)', () => {
+    test('archive and restore change only the request; its runs and test records are left alone', () => {
+        seedPlanRequest(twoScenarios());
+        post({ action: 'create', sessionId: '1' });
+        const runsBefore = mockCopy([...mockDb.runs.values()]);
+        const oppsBefore = mockCopy(mockDb.opps);
+        expect(post({ action: 'archive_request', sessionId: '1', archived: true })).toEqual({ sessionId: '1', archived: true });
+        expect(mockDb.requests.get(1).archived).toBe(true);
+        expect(post({ action: 'list_requests' }).requests[0]).toMatchObject({ sessionId: '1', archived: true });
+        expect(post({ action: 'get_request', sessionId: '1' }).archived).toBe(true);
+        expect([...mockDb.runs.values()]).toEqual(runsBefore);
+        expect(mockDb.opps).toEqual(oppsBefore);
+        expect(post({ action: 'archive_request', sessionId: '1', archived: false })).toEqual({ sessionId: '1', archived: false });
+        expect(mockDb.requests.get(1).archived).toBe(false);
+    });
+
+    test('a request in progress can be archived too, and the background script still moves its runs', () => {
+        seedPlanRequest(twoScenarios());
+        mockDb.busy = true; // DSO busy: runs stay open
+        post({ action: 'create', sessionId: '1' });
+        post({ action: 'archive_request', sessionId: '1', archived: true });
+        mockDb.busy = false;
+        ss.execute();
+        expect(mockDb.tasks.length).toBeGreaterThan(0); // the DSO was started for the archived request's runs
+        expect([...mockDb.runs.values()].every((r) => r.state.created.taskId)).toBe(true);
+    });
+
+    test('an archived plan cannot create records until it is restored', () => {
+        seedPlanRequest(twoScenarios());
+        post({ action: 'archive_request', sessionId: '1', archived: true });
+        expect(post({ action: 'create', sessionId: '1' }).error).toMatch(/^TDA_ARCHIVED: This request is archived/);
+        expect(mockDb.opps).toEqual([]);
+        post({ action: 'archive_request', sessionId: '1', archived: false });
+        expect(post({ action: 'create', sessionId: '1' }).runs).toHaveLength(2);
+    });
+
+    test('an unknown request is reported', () => {
+        expect(post({ action: 'archive_request', sessionId: '999', archived: true }).error).toMatch(/TDA_NO_REQUEST/);
     });
 });
 
