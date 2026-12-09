@@ -15,6 +15,7 @@
  *  8 December 2026     Natalie Zifcak          load_ticket: read the ticket live from Jira (summary, type, status, acceptance criteria)
  *  8 December 2026     Natalie Zifcak          Prototype: load_plan reads Claude's plan from plans/<file>.json (until the API key is set); blank settings fall back to defaults
  *  8 December 2026     Natalie Zifcak          BZN-852: status creates the plan's Site Opps once the BSO exists, then tracks FSOs; returns a documents list + AC checks
+ *  9 December 2026     Gracie Fogarty          Site Opps created once per run: claim in the run state + check NetSuite first, so overlapping status calls never make a second set
  */
 define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_site_opps', './tda_jira'],
     (runtime, cache, url, error, log, file, claude, lookups, opportunity, runner, siteOpps, jira) => {
@@ -104,6 +105,44 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
 
         const link = (type, id) => (id ? url.resolveRecord({ recordType: type, recordId: id }) : null);
 
+        const CLAIM_STALE_MS = 5 * 60 * 1000; // a claim this old with Site Opps missing means creation was cut off
+
+        /**
+         * Make sure this run's Site Opps exist exactly once. Another status call may be creating them right now
+         * (second poll loop, second tab), so: reuse what NetSuite already has, and claim the run before creating.
+         * Returns null when state.siteOpps is set, or { stage, message } to report instead.
+         */
+        const ensureSiteOpps = (sessionId, state, bsoId) => {
+            if (state.siteOpps) return null;
+            const planned = state.plan.site_opps.length;
+            const existing = siteOpps.existingSiteOpps(state.plan, bsoId);
+
+            if (existing.length > planned) {
+                return { stage: 'error', message: 'Found ' + existing.length + ' Site Opps on BSO ' + bsoId + ' but the plan has ' + planned + '. Check them before going on.' };
+            }
+            if (existing.length === planned) { // already made (by another call): adopt them
+                state.siteOpps = existing;
+                state.fso = { taskId: null, busy: true };
+                save(sessionId, state);
+                return null;
+            }
+            if (existing.length || state.siteOppsClaim) { // another call is creating them now
+                const age = Date.now() - (state.siteOppsClaim || 0);
+                if (state.siteOppsClaim && age > CLAIM_STALE_MS) {
+                    return { stage: 'error', message: 'Site Opp creation stopped part way: ' + existing.length + ' of ' + planned + ' exist on BSO ' + bsoId + '. Check them before going on.' };
+                }
+                return { stage: 'waiting_site_opps', message: 'Creating Site Opps (' + existing.length + ' of ' + planned + ')…' };
+            }
+
+            state.siteOppsClaim = Date.now();
+            save(sessionId, state); // claim before the first record save
+            state.siteOpps = siteOpps.createSiteOpps(state.plan, bsoId, state.created.tranId || state.created.oppId);
+            state.fso = { taskId: null, busy: true };
+            save(sessionId, state);
+            log.audit('TDA created Site Opps', state.siteOpps);
+            return null;
+        };
+
         /** One Claude step; a plan that fails validation goes straight back to Claude to fix */
         const runStep = (state, cfg) => {
             const r = claude.step(state, cfg, lookups.runTool);
@@ -191,13 +230,11 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
 
                 // BZN-852: Main Opp -> DSO -> BSO is done; now the Site Opps (once) and their FSOs
                 const sites = (state.plan && state.plan.site_opps) || [];
-                if (s.stage === 'done' && sites.length) {
-                    if (!state.siteOpps) {
-                        state.siteOpps = siteOpps.createSiteOpps(state.plan, s.bsoId, state.created.tranId || s.oppId);
-                        state.fso = { taskId: null, busy: true };
-                        save(body.sessionId, state);
-                        log.audit('TDA created Site Opps', state.siteOpps);
-                    }
+                const pending = (s.stage === 'done' && sites.length) ? ensureSiteOpps(body.sessionId, state, s.bsoId) : null;
+                if (pending) {
+                    s.stage = pending.stage;
+                    s.message = pending.message;
+                } else if (s.stage === 'done' && sites.length) {
                     // Start the tool FSO deployment the same way create starts the DSO one; retry on later polls if it was busy
                     if (state.fso && state.fso.busy && !state.siteOpps.some((x) => x.error)) {
                         const started = runner.startDso(siteOpps.FSO_SCRIPT, siteOpps.FSO_DEPLOY);

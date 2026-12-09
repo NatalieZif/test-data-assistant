@@ -13,6 +13,7 @@
  *  8 December 2026     Natalie Zifcak          Short names: ALLOC TDA <HHMMSS>-<n> / AllocReq-TDA<HHMMSS>-<n> (adds MMDD only if that is already taken)
  *  8 December 2026     Natalie Zifcak          Dates set last as text, lines before dates (same order as the dev bridge)
  *  8 December 2026     Natalie Zifcak          Delivery contact per Site Opp from the plan; shared phone/email/days/hours; tick TDA box for the FSO tool deployment
+ *  9 December 2026     Gracie Fogarty          existingSiteOpps: find a run's Site Opps by BSO so overlapping status calls never create a second set
  */
 define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, format) => {
 
@@ -139,6 +140,25 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         return out;
     };
 
+    /**
+     * Tool Site Opps already saved against this BSO (one BSO per run), in the same shape createSiteOpps returns.
+     * Labels come from the plan by sequence number.
+     */
+    const existingSiteOpps = (plan, bsoId) => {
+        const sites = plan.site_opps || [];
+        return query.runSuiteQL({
+            query: "SELECT id, tranid, custbody_siteopp_request_id AS request_id, custbody_siteopp_seqnum AS seq FROM transaction " +
+                "WHERE type = 'Opprtnty' AND custbody_rsm_blank_ord_created = ? AND custbody_siteopp_request_id LIKE 'AllocReq-TDA%' ORDER BY id",
+            params: [bsoId]
+        }).asMappedResults().map((r) => ({
+            label: (sites[Number(r.seq) - 1] || {}).label || r.tranid,
+            requestId: r.request_id,
+            id: r.id,
+            tranid: r.tranid,
+            error: null
+        }));
+    };
+
     /** FSOs created from the Site Opps (matched by Request ID), plus how many license lines landed on them (AC: should be 0) */
     const fsoStatus = (requestIds, licenseItemIds) => {
         if (!requestIds.length) return { fsos: [], licenseLinesOnFsos: 0 };
@@ -158,5 +178,5 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         return { fsos: fsos, licenseLinesOnFsos: licenseLinesOnFsos };
     };
 
-    return { createSiteOpps, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
+    return { createSiteOpps, existingSiteOpps, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
 });

@@ -488,7 +488,7 @@ tr.detail td{background:#fbfbfd}
     $('stSub').textContent = S.ticket + ' · started ' + S.started.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     var pill = $('statusPill'); pill.className = 'pill proc'; pill.textContent = 'In process';
     $('stMsg').textContent = 'Picking up where this request left off. Keep this page open while we build.';
-    renderReqs(); go('status'); poll();
+    renderReqs(); go('status'); startPolling();
   }
   // ---- Super Minion: the header logo, reused for the walking minions
   var MINION = document.querySelector('.brand-logo').innerHTML;
@@ -643,7 +643,7 @@ tr.detail td{background:#fbfbfd}
       $('stSub').textContent = S.ticket + ' · started ' + S.started.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       side('Building', 'proc', 'In process');
       go('status');
-      poll();
+      startPolling();
     }).catch(function (e) { showErr('errTicket', e); $('createBtn').disabled = false; });
   };
 
@@ -666,8 +666,13 @@ tr.detail td{background:#fbfbfd}
   function finished(s) { return s.stage === 'error' || (s.stage === 'done' && (!(S.plan.site_opps || []).length || (s.fsos && s.fsos.length >= S.plan.site_opps.length))); }
   var SAY = { waiting_dso: 'Waiting for NetSuite to make the deal sales order…', waiting_bso: 'Deal sales order is in. Waiting for the blanket sales order…', waiting_fso: 'Site Opps are in. Waiting for the FSO script to make the fulfillment sales orders…', done: 'All done. Checking your acceptance criteria…' };
 
-  function poll() {
+  // One polling loop at a time: resume() or a new request stops the old loop (two loops could create Site Opps twice)
+  var pollGen = 0;
+  function startPolling() { pollGen++; poll(pollGen); }
+  function poll(gen) {
+    if (gen !== pollGen) return;
     call({ action: 'status', sessionId: S.sessionId }).then(function (s) {
+      if (gen !== pollGen) return;
       S.last = s;
       var list = steps(s), done = list.filter(function (x) { return x.ok; }).length, nowIdx = list.findIndex(function (x) { return !x.ok; });
       $('progBar').style.width = Math.max(5, Math.round(done / list.length * 100)) + '%';
@@ -684,8 +689,8 @@ tr.detail td{background:#fbfbfd}
       }
       $('minionSay').textContent = SAY[s.stage] || s.message;
       if (finished(s)) { results(s); return; }
-      setTimeout(poll, POLL_MS);
-    }).catch(function (e) { $('stMsg').textContent = 'Could not reach NetSuite (' + (e.message || e) + '). Trying again.'; setTimeout(poll, POLL_MS); });
+      setTimeout(function () { poll(gen); }, POLL_MS);
+    }).catch(function (e) { if (gen !== pollGen) return; $('stMsg').textContent = 'Could not reach NetSuite (' + (e.message || e) + '). Trying again.'; setTimeout(function () { poll(gen); }, POLL_MS); });
   }
 
   // ---- 4. results
