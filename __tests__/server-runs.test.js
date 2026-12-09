@@ -292,3 +292,24 @@ describe('Claude to records', () => {
         expect(l.requests[0].runs.map((x) => x.scenario)).toEqual(['DSO and BSO only', 'With licenses']);
     });
 });
+
+describe('TDA record definitions', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const xml = ['customrecord_tda_request.xml', 'customrecord_tda_run.xml'].map((f) => fs.readFileSync(path.join(__dirname, '../src/Objects', f), 'utf8')).join('\n');
+    const src = fs.readFileSync(path.join(__dirname, '../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store.js'), 'utf8');
+
+    test('every field the store writes is defined in the record objects', () => {
+        const used = [...new Set(src.match(/custrecord_tda_[a-z_]+/g))];
+        expect(used.length).toBeGreaterThan(5);
+        used.forEach((id) => expect(xml).toContain('scriptid="' + id + '"'));
+    });
+
+    test('Opportunity and BSO ids are plain integers (a Transaction list field rejected Opportunity ids)', () => {
+        ['custrecord_tda_run_opp_id', 'custrecord_tda_run_bso_id'].forEach((id) => {
+            const block = xml.split('scriptid="' + id + '"')[1].split('</customrecordcustomfield>')[0];
+            expect(block).toContain('<fieldtype>INTEGER</fieldtype>');
+        });
+        expect(xml).not.toContain('<selectrecordtype>-30</selectrecordtype>');
+    });
+});

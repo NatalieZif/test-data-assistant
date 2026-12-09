@@ -10,6 +10,7 @@
  *
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - TDA Request (chat + plan) and TDA Run (one per scenario) records replace N/cache
+ *  9 December 2026     Gracie Fogarty          Run Opp/BSO stored in plain ID fields: the Transaction list fields rejected Opportunity ids (INVALID_FLD_VALUE)
  */
 define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
 
@@ -27,8 +28,8 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
         runScenario: 'custrecord_tda_run_scenario',
         runStage: 'custrecord_tda_run_stage',
         runMessage: 'custrecord_tda_run_message',
-        runOpp: 'custrecord_tda_run_opp',
-        runBso: 'custrecord_tda_run_bso',
+        runOpp: 'custrecord_tda_run_opp_id', // plain ids: a Transaction list field rejects Opportunities
+        runBso: 'custrecord_tda_run_bso_id',
         runOpen: 'custrecord_tda_run_open',
         runState: 'custrecord_tda_run_state'
     };
