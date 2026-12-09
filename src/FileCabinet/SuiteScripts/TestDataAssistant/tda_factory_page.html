@@ -1948,15 +1948,6 @@ input::placeholder { color: var(--muted-2); }
 .acmap-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 12px; }
 .acmap-top h3 { margin: 0; }
 .acmap-top .card-sub { margin: 4px 0 0; }
-.acmap-score { text-align: right; flex-shrink: 0; }
-.acmap-score-num { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
-.acmap-score-num b { color: var(--ink); font-size: 15px; }
-.acmap-bar { display: flex; gap: 3px; width: 160px; margin-left: auto; }
-.acmap-seg { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
-.acmap-seg.is-covered  { background: var(--good); }
-.acmap-seg.is-check    { background: var(--netsuite); }
-.acmap-seg.is-building { background: var(--orange); }
-.acmap-seg.is-flag     { background: #f1d48a; }
 .acmap-row { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
 .acmap-code {
   flex-shrink: 0;
@@ -2007,8 +1998,6 @@ input::placeholder { color: var(--muted-2); }
 .acmap-arrow { color: var(--muted); font-size: 11px; }
 @media (max-width: 720px) {
   .acmap-top { flex-direction: column; align-items: flex-start; }
-  .acmap-score { text-align: left; }
-  .acmap-bar { margin-left: 0; }
 }
 
 /* "Posted to Jira" heading: same look as the other section titles, with a rule above to set it apart from the records */
@@ -4161,8 +4150,6 @@ function renderAcCoverage(acs) {
     missing:  { pill: "",             label: () => "No records" },
   };
   const count = (a) => (a.groups || []).reduce((n, g) => n + g.records.length, 0);
-  const testable = acs.filter((a) => a.state !== "flag");
-  const covered = testable.filter((a) => count(a) > 0 || a.state === "check").length;
   const chip = (r) => {
     const ns = /netsuite/i.test(r.system || "");
     return `
@@ -4177,12 +4164,6 @@ function renderAcCoverage(acs) {
     <section class="acmap card">
       <div class="acmap-top">
         <h3>Acceptance criteria → test records</h3>
-        <div class="acmap-score">
-          <div class="acmap-score-num"><b>${covered}</b> of ${testable.length} covered</div>
-          <div class="acmap-bar" aria-hidden="true">
-            ${acs.map((a) => `<span class="acmap-seg is-${a.state === "covered" && !count(a) ? "missing" : a.state}"></span>`).join("")}
-          </div>
-        </div>
       </div>
       ${acs.map((a) => {
         const n = count(a);
