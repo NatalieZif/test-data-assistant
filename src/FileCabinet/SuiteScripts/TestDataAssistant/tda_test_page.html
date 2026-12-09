@@ -262,6 +262,35 @@ tr.detail td{background:#fbfbfd}
 .jira{font-size:13px;color:var(--muted);white-space:nowrap}
 .rec{padding:10px 14px}
 .nowcard .say{font-size:13.5px;color:var(--ink-2)}
+
+/* green checkboxes for the AC review */
+.cb{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid #cfd4de;background:#fff;display:inline-flex;align-items:center;justify-content:center;margin-top:2px;transition:all .25s var(--ease)}
+.cb svg{width:12px;height:12px;opacity:0;transform:scale(.4);transition:all .3s var(--ease)}
+.ac.done .cb.yes{background:var(--good);border-color:var(--good);box-shadow:0 0 0 4px var(--good-soft)}
+.ac.done .cb.yes svg{opacity:1;transform:scale(1)}
+.ac.done .cb.no{border-color:#e7c55c;background:var(--warn-soft)}
+.ac .t{transition:opacity .3s}
+.ac.pending .t{opacity:.5}
+.ac .reveal{display:none}
+.ac.done .reveal{display:block;animation:fadeUp .4s var(--ease)}
+
+/* walking minion */
+#acList{position:relative;padding-left:40px}
+.walker{position:absolute;left:0;top:0;width:28px;height:33px;transition:top .9s cubic-bezier(.45,0,.55,1),opacity .4s;z-index:2;pointer-events:none}
+.walker svg{width:28px;height:33px;display:block;transform-origin:50% 100%}
+.walking svg{animation:waddle .3s ease-in-out infinite alternate}
+.hop svg{animation:hop .5s ease-out 2}
+@keyframes waddle{from{transform:rotate(-9deg) translateY(0)}to{transform:rotate(9deg) translateY(-3px)}}
+@keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-9px)}}
+.track{position:relative;height:40px;border-bottom:2px dashed var(--line);margin:14px 0 6px;overflow:hidden}
+.track .stroll{position:absolute;bottom:2px;left:0;animation:stroll 7s linear infinite}
+.track .stroll .flip{animation:flip 7s steps(1) infinite}
+.track .stroll svg{width:28px;height:33px;display:block;transform-origin:50% 100%;animation:waddle .3s ease-in-out infinite alternate}
+@keyframes stroll{0%{left:0}50%{left:calc(100% - 28px)}100%{left:0}}
+@keyframes flip{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
+.stepl .dot.done{background:var(--good);color:#fff}
+.mini{font-size:12.5px;color:var(--muted);margin:4px 0 0;padding-left:16px}
+.mini li{margin:2px 0}
 </style>
 </head>
 <body>
@@ -305,6 +334,18 @@ tr.detail td{background:#fbfbfd}
       <div class="card" id="tab-clone" style="display:none">
         <h3>Point to an existing record</h3>
         <p class="card-sub" style="margin:6px 0 0">Coming soon. In this SB2 prototype, start from a Jira ticket.</p>
+      </div>
+    </section>
+
+    <!-- ANALYZE: live steps while we read the ticket and plan -->
+    <section class="page narrow-page" id="p-analyze">
+      <div class="crumb" id="anCrumb">New request</div>
+      <div class="card">
+        <h2 id="anTitle">Analyzing your ticket</h2>
+        <p class="sub" style="margin:4px 0 0">The Super Minions are on it. This takes a few seconds.</p>
+        <div class="track"><div class="stroll"><div class="flip" id="anMinion"></div></div></div>
+        <div id="anSteps"></div>
+        <div class="err" id="errAnalyze"></div>
       </div>
     </section>
 
@@ -359,6 +400,7 @@ tr.detail td{background:#fbfbfd}
         <div>
           <div class="card nowcard">
             <h3>Right now</h3>
+            <div class="track" style="margin-top:6px"><div class="stroll"><div class="flip" id="stMinion"></div></div></div>
             <div class="say" id="minionSay">Creating the Main Opportunity…</div>
           </div>
           <div class="card">
@@ -393,7 +435,7 @@ tr.detail td{background:#fbfbfd}
   var S = { sessionId: null, items: {}, plan: null, ticket: '', acs: [], started: null, last: null };
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  function go(p) { ['home', 'ticket', 'status', 'results'].forEach(function (k) { $('p-' + k).classList.toggle('on', k === p); }); window.scrollTo(0, 0); }
+  function go(p) { ['home', 'analyze', 'ticket', 'status', 'results'].forEach(function (k) { $('p-' + k).classList.toggle('on', k === p); }); window.scrollTo(0, 0); }
   function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('on'); setTimeout(function () { el.classList.remove('on'); }, 2200); }
   function showErr(id, e) { var el = $(id); el.textContent = e.message || String(e); el.style.display = 'block'; }
   function call(body) {
@@ -439,6 +481,13 @@ tr.detail td{background:#fbfbfd}
     $('stMsg').textContent = 'Picking up where this request left off. Keep this page open while we build.';
     renderReqs(); go('status'); poll();
   }
+  // ---- Super Minion: the header logo, reused for the walking minions
+  var MINION = document.querySelector('.brand-logo').innerHTML;
+  $('anMinion').innerHTML = MINION; $('stMinion').innerHTML = MINION;
+  var CHECK = '<svg viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function atLeast(ms, p) { return Promise.all([p, sleep(ms)]).then(function (r) { return r[0]; }); } // real work, but on screen long enough to read
+  var norm = function (a) { return (a || []).map(function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]/g, ''); }).join('|'); };
   var VERDICT = { build: ['ready', 'We build it'], verify: ['ns', 'We check it'], flag: ['bad', 'Not testable'] };
 
   renderReqs();
@@ -455,44 +504,108 @@ tr.detail td{background:#fbfbfd}
   });
   $('tkInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('readBtn').click(); });
 
-  // ---- 1. read ticket -> load Claude's plan
+  // ---- 1. read the ticket live from Jira -> load the plan -> walk the ACs
+  function anSteps(list) {
+    $('anSteps').innerHTML = list.map(function (x, i) {
+      return '<div class="stepl"><span class="dot ' + x.st + '">' + (x.st === 'done' ? '✓' : i + 1) + '</span><div class="b"><b>' + esc(x.t) + '</b>' + (x.note ? '<div class="note">' + x.note + '</div>' : '') + '</div></div>';
+    }).join('');
+  }
   $('readBtn').onclick = function () {
-    $('errHome').style.display = 'none';
+    $('errHome').style.display = 'none'; $('errAnalyze').style.display = 'none';
     S.ticket = $('tkInput').value.trim().toUpperCase();
     if (!S.ticket) { $('tkInput').focus(); return; }
     $('readBtn').disabled = true;
-    call({ action: 'load_plan', file: S.ticket.toLowerCase() + '-plan.json' }).then(function (r) {
-      S.sessionId = r.sessionId; S.items = r.items || {}; S.plan = r.plan;
-      var p = r.plan, src = r.planSource || {};
-      $('tkCrumb').textContent = 'New request › ' + S.ticket;
-      var acs = p.ac_review || [];
-      $('tkKey').textContent = S.ticket + (src.ticketType ? ' · ' + src.ticketType : '');
-      $('tkJira').href = 'https://amplify-education.atlassian.net/browse/' + encodeURIComponent(S.ticket);
-      $('tkTitle').textContent = src.ticketSummary || 'Acceptance criteria review';
-      $('tkText').textContent = 'From Jira. We found ' + acs.length + ' acceptance criteria and checked the ones we can build data for.';
-      $('acList').innerHTML = acs.map(function (a, i) {
-        var flag = a.verdict === 'flag';
-        return '<div class="ac"><input type="checkbox" disabled' + (flag ? '' : ' checked') + '><div class="t"><b class="k">AC' + (i + 1) + '.</b>' + esc(a.ac) +
-          (flag ? '<div class="qwarn">' + esc(a.note) + '</div>' : '<div class="need">' + (a.verdict === 'verify' ? "We'll check: " : "We'll build: ") + '<b>' + esc(a.note) + '</b></div>') + '</div></div>';
-      }).join('');
-      $('planSummary').textContent = p.summary;
-      $('custName').textContent = r.customer ? r.customer.entityid : ('customer ' + p.customer_id);
-      $('lineList').innerHTML = p.lines.map(function (l) {
-        var kind = l.term_months ? '<span class="pill auto">License · ' + l.term_months + ' mo</span>' : (S.items[l.item_id] && S.items[l.item_id].itemtype === 'InvtPart' ? '<span class="pill ns">Physical</span>' : '<span class="pill muted">Other</span>');
-        return '<div class="rec"><div class="nm"><b>' + esc(itemName(l.item_id)) + '</b><span class="stamp">' + esc(itemCode(l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + ' · ' + esc(l.start_date) + ' to ' + esc(l.end_date) + '</span></div>' + kind + '</div>';
-      }).join('');
-      $('siteList').innerHTML = (p.site_opps || []).map(function (s) {
-        return '<div class="rec"><div class="nm"><b>' + esc(s.label) + '</b><span class="stamp">Delivery: ' + esc(s.delivery_contact) + ' · ' + s.lines.map(function (l) { return esc(itemCode(l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</span></div><span class="pill ns">NetSuite</span></div>';
-      }).join('') || '<p class="sub">None: this ticket stops at the DSO and BSO.</p>';
-      var n = (p.site_opps || []).length;
-      $('cartList').innerHTML = '<li><span>Main SFDC Opportunity</span><b>1</b></li><li><span>Deal + blanket sales order <span class="pill auto">script</span></span><b>2</b></li>' +
-        (n ? '<li><span>Site Opportunities</span><b>' + n + '</b></li><li><span>Fulfillment sales orders <span class="pill auto">script</span></span><b>' + n + '</b></li>' : '');
-      $('planSource').textContent = 'Plan by ' + (src.generatedBy || 'Claude') + (src.generatedAt ? ', ' + src.generatedAt : '') + '.';
-      $('askedList').innerHTML = '<li>' + esc($('custName').textContent) + '</li><li>' + p.lines.length + ' Main Opp lines (' + p.lines.filter(function (l) { return l.term_months; }).length + ' licenses)</li>' + (n ? '<li>' + n + ' schools · ' + n + ' FSOs from one BSO</li>' : '') + '<li>Term ' + esc(p.start_date) + ' to ' + esc(p.end_date) + '</li>';
-      side('Plan ready', 'muted', 'Draft');
-      go('ticket');
-    }).catch(function (e) { showErr('errHome', e); }).then(function () { $('readBtn').disabled = false; });
+    $('anCrumb').textContent = 'New request › ' + S.ticket;
+    $('anTitle').textContent = 'Analyzing ' + S.ticket;
+    var st = [
+      { t: 'Reading ' + S.ticket + ' from Jira', st: 'proc' },
+      { t: 'Finding the acceptance criteria', st: 'next' },
+      { t: 'Reviewing each acceptance criterion', st: 'next' },
+      { t: 'Planning the test records you need', st: 'next' }
+    ];
+    anSteps(st); go('analyze');
+    var jira = null, jiraErr = null, r;
+    atLeast(1400, call({ action: 'load_ticket', ticket: S.ticket }).catch(function (e) { jiraErr = e; return null; })).then(function (j) {
+      jira = j;
+      st[0].st = 'done';
+      st[0].note = j ? esc(j.type) + ' · ' + esc(j.status) + ' · ' + esc(j.summary) : 'Jira is not connected yet, so we are using the copy saved with the plan.';
+      st[1].st = 'proc'; anSteps(st);
+      return atLeast(900, call({ action: 'load_plan', file: S.ticket.toLowerCase() + '-plan.json' }));
+    }).then(function (res) {
+      r = res;
+      var acs = (jira ? jira.acceptanceCriteria : r.acceptanceCriteria) || [];
+      st[1].st = 'done'; st[1].t = 'Found ' + acs.length + ' acceptance criteria';
+      st[1].note = '<ul class="mini">' + acs.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+      st[2].st = 'proc'; anSteps(st);
+      return sleep(1800);
+    }).then(function () {
+      var rv = r.plan.ac_review || [];
+      st[2].st = 'done'; st[2].note = rv.filter(function (a) { return a.verdict === 'build'; }).length + ' to build, ' + rv.filter(function (a) { return a.verdict === 'verify'; }).length + ' to check, ' + rv.filter(function (a) { return a.verdict === 'flag'; }).length + ' flagged';
+      st[3].st = 'proc'; anSteps(st);
+      return sleep(1200);
+    }).then(function () {
+      var n = (r.plan.site_opps || []).length;
+      st[3].st = 'done'; st[3].note = '1 Main Opportunity, DSO + BSO' + (n ? ', ' + n + ' Site Opportunities, ' + n + ' FSOs' : ''); anSteps(st);
+      return sleep(700);
+    }).then(function () { showPlan(r, jira); })
+      .catch(function (e) { showErr('errAnalyze', e); })
+      .then(function () { $('readBtn').disabled = false; });
   };
+
+  function showPlan(r, jira) {
+    S.sessionId = r.sessionId; S.items = r.items || {}; S.plan = r.plan;
+    var p = r.plan, src = r.planSource || {};
+    var acs = p.ac_review || [];
+    var drift = jira && norm(jira.acceptanceCriteria) !== norm(r.acceptanceCriteria);
+    $('tkCrumb').textContent = 'New request › ' + S.ticket;
+    $('tkKey').textContent = [S.ticket, (jira && jira.type) || src.ticketType, jira && jira.status].filter(Boolean).join(' · ');
+    $('tkJira').href = 'https://amplify-education.atlassian.net/browse/' + encodeURIComponent(S.ticket);
+    $('tkTitle').textContent = (jira && jira.summary) || src.ticketSummary || 'Acceptance criteria review';
+    $('tkText').textContent = (jira ? 'Read from Jira just now. ' : 'From the copy saved with the plan. ') + 'We found ' + acs.length + ' acceptance criteria and checked the ones we can build data for.';
+    $('acList').innerHTML = (drift ? '<div class="qwarn" style="margin:0 0 8px">The acceptance criteria in Jira changed since this plan was made. The review below is from the saved plan.</div>' : '') +
+      '<div class="walker" id="walker">' + MINION + '</div>' +
+      acs.map(function (a, i) {
+        var flag = a.verdict === 'flag';
+        return '<div class="ac pending"><span class="cb ' + (flag ? 'no' : 'yes') + '">' + CHECK + '</span><div class="t"><b class="k">AC' + (i + 1) + '.</b>' + esc(a.ac) +
+          (flag ? '<div class="qwarn reveal">' + esc(a.note) + '</div>' : '<div class="need reveal">' + (a.verdict === 'verify' ? "We'll check: " : "We'll build: ") + '<b>' + esc(a.note) + '</b></div>') + '</div></div>';
+      }).join('');
+    $('planSummary').textContent = p.summary;
+    $('custName').textContent = r.customer ? r.customer.entityid : ('customer ' + p.customer_id);
+    $('lineList').innerHTML = p.lines.map(function (l) {
+      var kind = l.term_months ? '<span class="pill auto">License · ' + l.term_months + ' mo</span>' : (S.items[l.item_id] && S.items[l.item_id].itemtype === 'InvtPart' ? '<span class="pill ns">Physical</span>' : '<span class="pill muted">Other</span>');
+      return '<div class="rec"><div class="nm"><b>' + esc(itemName(l.item_id)) + '</b><span class="stamp">' + esc(itemCode(l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + ' · ' + esc(l.start_date) + ' to ' + esc(l.end_date) + '</span></div>' + kind + '</div>';
+    }).join('');
+    $('siteList').innerHTML = (p.site_opps || []).map(function (s) {
+      return '<div class="rec"><div class="nm"><b>' + esc(s.label) + '</b><span class="stamp">Delivery: ' + esc(s.delivery_contact) + ' · ' + s.lines.map(function (l) { return esc(itemCode(l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</span></div><span class="pill ns">NetSuite</span></div>';
+    }).join('') || '<p class="sub">None: this ticket stops at the DSO and BSO.</p>';
+    var n = (p.site_opps || []).length;
+    $('cartList').innerHTML = '<li><span>Main SFDC Opportunity</span><b>1</b></li><li><span>Deal + blanket sales order <span class="pill auto">script</span></span><b>2</b></li>' +
+      (n ? '<li><span>Site Opportunities</span><b>' + n + '</b></li><li><span>Fulfillment sales orders <span class="pill auto">script</span></span><b>' + n + '</b></li>' : '');
+    $('planSource').textContent = 'Planned by the Super Minions' + (src.generatedAt ? ', ' + src.generatedAt : '') + '.';
+    $('askedList').innerHTML = '<li>' + esc($('custName').textContent) + '</li><li>' + p.lines.length + ' Main Opp lines (' + p.lines.filter(function (l) { return l.term_months; }).length + ' licenses)</li>' + (n ? '<li>' + n + ' schools · ' + n + ' FSOs from one BSO</li>' : '') + '<li>Term ' + esc(p.start_date) + ' to ' + esc(p.end_date) + '</li>';
+    side('Plan ready', 'muted', 'Draft');
+    go('ticket');
+    walkAcs();
+  }
+
+  // The minion walks down the AC list; each box turns green (or shows the warning) as it arrives
+  function walkAcs() {
+    var w = $('walker'), rows = document.querySelectorAll('#acList .ac'), i = 0;
+    if (!w || !rows.length) return;
+    w.style.transition = 'none'; w.style.top = (rows[0].offsetTop - 14) + 'px'; void w.offsetWidth; w.style.transition = '';
+    (function next() {
+      if (i >= rows.length) { w.className = 'walker hop'; return; }
+      var row = rows[i];
+      w.className = 'walker walking';
+      w.style.top = (row.offsetTop + 6) + 'px';
+      setTimeout(function () {
+        w.className = 'walker';
+        row.classList.remove('pending'); row.classList.add('done');
+        i++;
+        setTimeout(next, row.querySelector('.qwarn') ? 1100 : 550);
+      }, i === 0 ? 500 : 900);
+    })();
+  }
 
   // ---- 2. place order
   $('createBtn').onclick = function () {

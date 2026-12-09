@@ -6,6 +6,7 @@
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_opportunity.js</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_runner.js</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_site_opps.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_jira.js</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_test_page.html</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/opp-defaults.json</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/plans/bzn-852-plan.json</path>

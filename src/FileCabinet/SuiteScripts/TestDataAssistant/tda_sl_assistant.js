@@ -12,11 +12,12 @@
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - chat page: Claude (with the team skill) plans a test Opportunity, tool creates it and runs DSO -> BSO
  *  8 December 2026     Gracie Fogarty          Page HTML served from a File Cabinet file set by custscript_tda_page_file
+ *  8 December 2026     Natalie Zifcak          load_ticket: read the ticket live from Jira (summary, type, status, acceptance criteria)
  *  8 December 2026     Natalie Zifcak          Prototype: load_plan reads Claude's plan from plans/<file>.json (until the API key is set); blank settings fall back to defaults
  *  8 December 2026     Natalie Zifcak          BZN-852: status creates the plan's Site Opps once the BSO exists, then tracks FSOs; returns a documents list + AC checks
  */
-define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_site_opps'],
-    (runtime, cache, url, error, log, file, claude, lookups, opportunity, runner, siteOpps) => {
+define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_site_opps', './tda_jira'],
+    (runtime, cache, url, error, log, file, claude, lookups, opportunity, runner, siteOpps, jira) => {
 
         const URL_PLACEHOLDER = /\{\{TDA_SUITELET_URL\}\}/g;
 
@@ -124,6 +125,8 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
 
         // ---- actions ----
         const actions = {
+            /** Live read of the Jira ticket, so the page shows the real acceptance criteria */
+            load_ticket: (body) => jira.readTicket(body.ticket),
             /** Prototype: Claude's plan was written to plans/<file>.json; check it exactly like a plan Claude returns live */
             load_plan: (body) => {
                 const name = String(body.file || '').trim();
@@ -256,7 +259,7 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                 const fn = actions[body.action];
                 if (!fn) throw error.create({ name: 'TDA_BAD_ACTION', message: 'Unknown action.' });
                 const needsClaude = body.action === 'ask' || body.action === 'continue';
-                context.response.write(JSON.stringify(fn(body, body.action === 'load_plan' ? null : getConfig(needsClaude))));
+                context.response.write(JSON.stringify(fn(body, (body.action === 'load_plan' || body.action === 'load_ticket') ? null : getConfig(needsClaude))));
             } catch (e) {
                 log.error('TDA ' + (e.name || 'error'), e);
                 context.response.write(JSON.stringify({ error: (e.name || 'ERROR') + ': ' + (e.message || String(e)) }));
