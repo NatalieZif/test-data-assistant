@@ -42,8 +42,9 @@ jest.mock('N/record', () => ({
     create: ({ type }) => {
         const v = {};
         return {
-            setValue: ({ fieldId, value }) => { v[fieldId] = value; }, setText: jest.fn(), selectNewLine: jest.fn(),
-            setCurrentSublistValue: jest.fn(), setCurrentSublistText: jest.fn(), commitLine: jest.fn(),
+            setValue: ({ fieldId, value }) => { v[fieldId] = value; }, getValue: ({ fieldId }) => v[fieldId], setText: jest.fn(), selectNewLine: jest.fn(),
+            setCurrentSublistValue: ({ fieldId, value }) => { v['line_' + fieldId] = value; }, getCurrentSublistValue: ({ fieldId }) => v['line_' + fieldId],
+            setCurrentSublistText: jest.fn(), commitLine: jest.fn(),
             save: () => {
                 if (type === 'purchaseorder') { const id = 7000 + mockDb.pos.length; mockDb.pos.push({ id, memo: v.memo }); return id; }
                 if (mockDb.failOpp && mockDb.failOpp.test(v.tranid)) throw Object.assign(new Error('Invalid field value'), { name: 'INVALID_FLD_VALUE' });

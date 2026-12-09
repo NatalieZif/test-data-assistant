@@ -2,7 +2,7 @@
  * BZN-854: purchase orders. Header copied from SB2 PO #30268, received in full when the plan asks,
  * and every problem after the PO exists is reported on the run instead of thrown.
  */
-const mockNs = { pos: [], receipts: [], approval: 2, failReceive: null, lines: { ordered: 60, received: 0 }, items: null };
+const mockNs = { pos: [], receipts: [], approval: 2, failReceive: null, lines: { ordered: 60, received: 0 }, items: null, order: [], clearClass: null };
 
 jest.mock('N/record', () => ({
     Type: { OPPORTUNITY: 'opportunity', PURCHASE_ORDER: 'purchaseorder', ITEM_RECEIPT: 'itemreceipt' },
@@ -10,9 +10,19 @@ jest.mock('N/record', () => ({
         const v = { lines: [] };
         let cur = null;
         return {
-            setValue: ({ fieldId, value }) => { v[fieldId] = value; },
+            setValue: ({ fieldId, value }) => {
+                mockNs.order.push(fieldId);
+                v[fieldId] = value;
+                if (fieldId === 'employee' && mockNs.clearClass === 'employee') v['class'] = ''; // like NetSuite re-sourcing from the employee
+            },
+            getValue: ({ fieldId }) => (mockNs.clearClass === 'header' ? '' : v[fieldId]),
             selectNewLine: () => { cur = {}; },
             setCurrentSublistValue: ({ fieldId, value }) => { cur[fieldId] = value; },
+            getCurrentSublistValue: ({ fieldId }) => {
+                if (fieldId === 'class' && mockNs.clearClass === 'lineOnce') { mockNs.clearClass = null; return ''; } // cleared once, then sticks
+                if (fieldId === 'class' && mockNs.clearClass === 'line') return '';
+                return cur[fieldId];
+            },
             setCurrentSublistText: ({ fieldId, text }) => { cur[fieldId] = text; },
             commitLine: () => { v.lines.push(cur); },
             save: () => { const id = 7000 + mockNs.pos.length; mockNs.pos.push(Object.assign({ id, type }, v)); return id; }
@@ -45,6 +55,7 @@ jest.mock('N/query', () => ({
 }), { virtual: true });
 jest.mock('N/format', () => ({ Type: { DATE: 'date' }, format: ({ value }) => (value.getMonth() + 1) + '/' + value.getDate() + '/' + value.getFullYear() }), { virtual: true });
 jest.mock('N/url', () => ({ resolveRecord: ({ recordType, recordId }) => '/' + recordType + '/' + recordId }), { virtual: true });
+jest.mock('N/error', () => ({ create: ({ name, message }) => Object.assign(new Error(message), { name }) }), { virtual: true });
 
 const po = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_purchase_orders');
 const plans = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_plan');
@@ -58,7 +69,7 @@ const poPlan = (extra) => Object.assign({
     ]
 }, extra);
 
-beforeEach(() => { mockNs.pos = []; mockNs.receipts = []; mockNs.approval = 2; mockNs.failReceive = null; mockNs.lines = { ordered: 60, received: 0 }; mockNs.items = null; });
+beforeEach(() => { mockNs.pos = []; mockNs.receipts = []; mockNs.approval = 2; mockNs.failReceive = null; mockNs.lines = { ordered: 60, received: 0 }; mockNs.items = null; mockNs.order = []; mockNs.clearClass = null; });
 
 describe('checks', () => {
     test('a good PO passes', () => expect(po.validate(poPlan()).errors).toEqual([]));
@@ -89,6 +100,24 @@ describe('build', () => {
         expect(mockNs.receipts[0]).toMatchObject({ fromType: 'purchaseorder', fromId: 7000, toType: 'itemreceipt' });
         expect(mockNs.receipts[0].lines.every((l) => l.itemreceive === true && l.location === 266)).toBe(true);
         expect(out).toEqual({ poId: 7000, tranId: '30400', approval: 2, receiptId: 8000, receiveError: null });
+    });
+    test('Employee is cleared before the header values, so it cannot wipe the Product Line', () => {
+        mockNs.clearClass = 'employee';
+        po.build(poPlan());
+        expect(mockNs.order.indexOf('employee')).toBeLessThan(mockNs.order.indexOf('class'));
+        expect(mockNs.pos[0]['class']).toBe(5);
+    });
+    test('a line Product Line that NetSuite clears is set again before the line is committed', () => {
+        mockNs.clearClass = 'lineOnce';
+        expect(po.build(poPlan()).poId).toBe(7000);
+        expect(mockNs.pos[0].lines.map((l) => l['class'])).toEqual([11, 11, 9]);
+    });
+    test('a Product Line that will not stick stops with where and what, instead of NetSuite\'s generic message', () => {
+        mockNs.clearClass = 'line';
+        expect(() => po.build(poPlan())).toThrow('NetSuite cleared the Product Line on line 1 (ITEM114581) (wanted 11, got "").');
+        mockNs.clearClass = 'header';
+        expect(() => po.build(poPlan())).toThrow('NetSuite cleared the Product Line on the PO header (wanted 5, got "").');
+        expect(mockNs.pos).toHaveLength(0); // nothing saved
     });
     test('receive = false: PO only', () => {
         expect(po.build(poPlan({ receive: false }))).toMatchObject({ poId: 7000, receiptId: null, receiveError: null });

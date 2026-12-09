@@ -11,8 +11,9 @@
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - TDA purchase orders: check the plan, create the PO (header copied from SB2 PO #30268), receive it in full, report status
  *  9 December 2026     Gracie Fogarty          Product Line (class) required: header General, each line the item's own Product Line, as on PO #30268
+ *  9 December 2026     Gracie Fogarty          Employee cleared before the header values (it re-sources Product Line); Product Line set last per line and checked before save
  */
-define(['N/record', 'N/query', 'N/url', './tda_opportunity'], (record, query, url, opportunity) => {
+define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record, query, url, error, opportunity) => {
 
     const MAX_POS = 3;
     const MAX_LINES = 10;
@@ -30,6 +31,15 @@ define(['N/record', 'N/query', 'N/url', './tda_opportunity'], (record, query, ur
         approvalstatus: 2                  // Approved, so the PO is Pending Receipt
     };
     const EXP_RECEIPT_COL = 'custcolcustcol_amp_exp_recvd_date'; // "AMP-OS | UE | Populate Exp Receive Date" copies it to expectedreceiptdate
+
+    // Set a Product Line and read it back; sourcing can clear it, so set it once more, then say where it would not stick
+    const ensureClass = (get, set, value, where) => {
+        if (Number(get()) === Number(value)) return;
+        set(value);
+        if (Number(get()) !== Number(value)) {
+            throw error.create({ name: 'TDA_PO_PRODUCT_LINE', message: 'NetSuite cleared the Product Line on ' + where + ' (wanted ' + value + ', got "' + (get() || '') + '").' });
+        }
+    };
 
     const link = (type, id) => (id ? url.resolveRecord({ recordType: type, recordId: id }) : null);
 
@@ -86,19 +96,24 @@ define(['N/record', 'N/query', 'N/url', './tda_opportunity'], (record, query, ur
         const rec = record.create({ type: record.Type.PURCHASE_ORDER, isDynamic: true });
         rec.setValue({ fieldId: 'customform', value: PO_DEFAULTS.customform });
         rec.setValue({ fieldId: 'entity', value: po.vendor_id });
+        rec.setValue({ fieldId: 'employee', value: '' }); // never a real person; cleared first because Employee re-sources Department and Product Line
         Object.keys(PO_DEFAULTS).filter((k) => k !== 'customform').forEach((k) => rec.setValue({ fieldId: k, value: PO_DEFAULTS[k] }));
-        rec.setValue({ fieldId: 'employee', value: '' }); // never a real person
         rec.setValue({ fieldId: 'memo', value: po.memo });
-        po.lines.forEach((l) => {
+        po.lines.forEach((l, i) => {
             rec.selectNewLine({ sublistId: 'item' });
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'item', value: l.item_id });
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'quantity', value: l.quantity });
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'rate', value: l.rate });
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'location', value: PO_DEFAULTS.location });
-            rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'class', value: Number((items[l.item_id] || {})['class']) || PO_DEFAULTS['class'] });
             rec.setCurrentSublistText({ sublistId: 'item', fieldId: EXP_RECEIPT_COL, text: opportunity.dateText(l.expected_receipt_date) });
+            // Product Line last, after everything that can source it
+            const lineClass = Number((items[l.item_id] || {})['class']) || PO_DEFAULTS['class'];
+            rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'class', value: lineClass });
+            ensureClass(() => rec.getCurrentSublistValue({ sublistId: 'item', fieldId: 'class' }),
+                (v) => rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'class', value: v }), lineClass, 'line ' + (i + 1) + ' (' + ((items[l.item_id] || {}).itemid || l.item_id) + ')');
             rec.commitLine({ sublistId: 'item' });
         });
+        ensureClass(() => rec.getValue({ fieldId: 'class' }), (v) => rec.setValue({ fieldId: 'class', value: v }), PO_DEFAULTS['class'], 'the PO header');
         const poId = rec.save();
         const row = query.runSuiteQL({ query: 'SELECT tranid, approvalstatus FROM transaction WHERE id = ?', params: [poId] }).asMappedResults()[0] || {};
         return { poId: poId, tranId: row.tranid || null, approval: Number(row.approvalstatus) || null };
