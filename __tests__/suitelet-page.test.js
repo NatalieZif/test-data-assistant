@@ -42,9 +42,9 @@ test('accepts a File Cabinet internal ID', () => {
     expect(file.load).toHaveBeenCalledWith({ id: 12345 });
 });
 
-test('blank parameter falls back to the tool folder test page', () => {
+test('blank parameter falls back to the Test Data Factory page (the deployment link opens it)', () => {
     const html = get();
-    expect(file.load).toHaveBeenCalledWith({ id: 'SuiteScripts/TestDataAssistant/tda_test_page.html' });
+    expect(file.load).toHaveBeenCalledWith({ id: 'SuiteScripts/TestDataAssistant/tda_factory_page.html' });
     expect(html).toContain("SUITELET_URL='/app/site/hosting/scriptlet.nl?script=1&deploy=1'");
 });
 
@@ -86,9 +86,14 @@ test('?page=factory serves the Test Data Factory page with its tool scripts inli
     file.load.mockImplementation(() => ({ getContents: () => "<script>var SUITELET_URL='{{TDA_SUITELET_URL}}';</script>" }));
 });
 
+test('?page=classic still serves the old test page', () => {
+    get({ page: 'classic' });
+    expect(file.load).toHaveBeenCalledWith({ id: 'SuiteScripts/TestDataAssistant/tda_test_page.html' });
+});
+
 test('an unknown page key falls back to the configured page', () => {
     get({ page: '../../secret' });
-    expect(file.load).toHaveBeenCalledWith({ id: 'SuiteScripts/TestDataAssistant/tda_test_page.html' });
+    expect(file.load).toHaveBeenCalledWith({ id: 'SuiteScripts/TestDataAssistant/tda_factory_page.html' });
 });
 
 test('a file that cannot load shows the NetSuite error', () => {

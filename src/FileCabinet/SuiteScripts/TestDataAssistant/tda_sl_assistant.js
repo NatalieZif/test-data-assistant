@@ -19,18 +19,19 @@
  *  9 December 2026     Gracie Fogarty          Claude reads the skill from skill/SKILL.md in the tool folder; skill ID / code execution / beta header settings no longer used
  *  9 December 2026     Gracie Fogarty          Requests and runs saved in TDA Request / TDA Run records (not N/cache); one Main Opp per scenario; run steps moved to tda_advance; list_requests / get_request
  *  9 December 2026     Gracie Fogarty          Pages can include tool-folder scripts ({{TDA_INCLUDE:name.js}}); ?page=factory serves the Test Data Factory page
+ *  9 December 2026     Gracie Fogarty          Deployment link opens the Test Data Factory page by default; the old page is ?page=classic
  */
 define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance'],
     (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer) => {
 
         const URL_PLACEHOLDER = /\{\{TDA_SUITELET_URL\}\}/g;
         const INCLUDE = /\{\{TDA_INCLUDE:([\w.-]+\.js)\}\}/g; // tool-folder scripts inlined into the page
-        const PAGES = { factory: 'tda_factory_page.html' };   // ?page=<key> serves another page from the tool folder
+        const PAGES = { factory: 'tda_factory_page.html', classic: 'tda_test_page.html' }; // ?page=<key> serves another page from the tool folder
 
         // Prototype fallbacks: used only when the deployment parameter is blank
         const TOOL_FOLDER = '/SuiteScripts/TestDataAssistant/';
         const FALLBACK = {
-            pageFile: TOOL_FOLDER + 'tda_test_page.html',
+            pageFile: TOOL_FOLDER + 'tda_factory_page.html', // the team's page; the old one is ?page=classic
             oppDefaultsFile: TOOL_FOLDER + 'opp-defaults.json',
             skillFile: TOOL_FOLDER + 'skill/SKILL.md',
             dsoScript: 'customscript_rfs23_cwgp_mr_createdso',
