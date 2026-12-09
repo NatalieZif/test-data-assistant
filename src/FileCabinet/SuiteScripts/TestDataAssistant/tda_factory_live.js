@@ -12,6 +12,7 @@
  *  9 December 2026     Gracie Fogarty          Plan page scenarios use the team's Scenarios-tab card (icon, badges, record pipeline, item and Site Opp rows)
  *  9 December 2026     Gracie Fogarty          Archive on every sidebar pill; archived comes from NetSuite (TDA Request inactive), not the browser
  *  9 December 2026     Gracie Fogarty          Top-right avatar shows the signed-in NetSuite user's initials (window.TDA_USER), not the demo's "SF"
+ *  9 December 2026     Gracie Fogarty          Scenario Site Opps stacked: school + delivery contact + units, then one chip per item
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -349,8 +350,13 @@
                             '<span class="tda-scn-meta">qty ' + l.quantity + ' · ' + money(l.rate, 2) + '</span></li>';
                     })) +
                     rows('Site Opps', (s.site_opps || []).map(function (so) {
-                        return '<li><span><b>' + esc(so.label) + '</b> · ' + esc(so.delivery_contact) + '</span><span class="tda-scn-meta">' +
-                            so.lines.map(function (l) { return esc(itemName(items, l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</span></li>';
+                        var units = so.lines.reduce(function (n, l) { return n + (Number(l.quantity) || 0); }, 0);
+                        return '<li class="tda-so"><div class="tda-so-head"><span><span class="tda-so-name">' + esc(so.label) + '</span>' +
+                            (so.delivery_contact ? '<span class="tda-so-contact">Delivery: ' + esc(so.delivery_contact) + '</span>' : '') + '</span>' +
+                            '<span class="tda-scn-meta">' + units + ' unit' + (units === 1 ? '' : 's') + '</span></div>' +
+                            '<div class="tda-so-items">' + so.lines.map(function (l) {
+                                return '<span class="tda-so-item">' + esc(itemName(items, l.item_id)) + ' <b>× ' + l.quantity + '</b></span>';
+                            }).join('') + '</div></li>';
                     })) +
                     (sample ? '<p class="scenario-desc">NetSuite makes the Site Opp from the BSO, then the FSO script makes its FSO.</p>' : ''));
             }).join('') + '</div>';

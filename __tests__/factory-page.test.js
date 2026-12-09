@@ -174,6 +174,12 @@ test('ticket -> Claude plan with scenarios -> create', async () => {
     expect(d.querySelector('#claudeChatAvatar svg')).not.toBeNull(); // the page's minion avatar
     expect(d.querySelector('.claude-chat-head').textContent).toContain('Super Minion'); // the team's wording is left alone
     expect(d.querySelector('#tdaScenarios .tda-scn-rows li')).not.toBeNull(); // items and Site Opps as rows in the team's card
+    const so = d.querySelectorAll('#tdaScenarios .scenario-card')[1].querySelectorAll('li.tda-so');
+    expect(so).toHaveLength(3); // each Site Opp: school + delivery contact + units, then one chip per item
+    expect(so[0].querySelector('.tda-so-name').textContent).toBe('School 1');
+    expect(so[0].querySelector('.tda-so-contact').textContent).toBe('Delivery: C0');
+    expect(so[0].querySelector('.tda-so-head .tda-scn-meta').textContent).toBe('4 units');
+    expect([...so[0].querySelectorAll('.tda-so-item')].map((c) => c.textContent)).toEqual(['DIBELS Kit K × 4']);
     expect(d.getElementById('claudeChatInput').placeholder).toBe('Answer Super Minion, or ask for a change…');
     expect(page.w.location.hash).toBe('#analyze?id=9&jira=BZN-852');
     const btn = d.getElementById('generateBtn');
