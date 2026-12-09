@@ -14,6 +14,7 @@
  *  9 December 2026     Gracie Fogarty          Employee cleared before the header values (it re-sources Product Line); Product Line set last per line and checked before save
  *  9 December 2026     Gracie Fogarty          Checks carry a key and the real values, so verify ACs about receiving show Pass / Fail
  *  9 December 2026     Gracie Fogarty          PO Remaining set to the line quantity: its default formula {quantity}-{quantityreceived} fails on a new PO saved by script
+ *  9 December 2026     Gracie Fogarty          Item receipt lines get Actual Received Date = today (required on the receipt form)
  */
 define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record, query, url, error, opportunity) => {
 
@@ -33,6 +34,7 @@ define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record
         approvalstatus: 2                  // Approved, so the PO is Pending Receipt
     };
     const EXP_RECEIPT_COL = 'custcolcustcol_amp_exp_recvd_date'; // "AMP-OS | UE | Populate Exp Receive Date" copies it to expectedreceiptdate
+    const ACTUAL_RECEIVED_COL = 'custcol_amp_actual_recvd_date'; // required on the item receipt form; "amplify_ue2_ir_po_update" copies it to the PO line
     const PO_REMAINING_COL = 'custcol_amp_po_remaining'; // formula default {quantity}-{quantityreceived}; quantityreceived doesn't exist before the first save
 
     // Set a Product Line and read it back; sourcing can clear it, so set it once more, then say where it would not stick
@@ -127,9 +129,11 @@ define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record
     const receiveAll = (poId) => {
         const rcpt = record.transform({ fromType: record.Type.PURCHASE_ORDER, fromId: poId, toType: record.Type.ITEM_RECEIPT, isDynamic: false });
         const n = rcpt.getLineCount({ sublistId: 'item' });
+        const today = new Date();
         for (let i = 0; i < n; i++) {
             rcpt.setSublistValue({ sublistId: 'item', fieldId: 'itemreceive', line: i, value: true });
             rcpt.setSublistValue({ sublistId: 'item', fieldId: 'location', line: i, value: PO_DEFAULTS.location });
+            rcpt.setSublistValue({ sublistId: 'item', fieldId: ACTUAL_RECEIVED_COL, line: i, value: today });
         }
         return rcpt.save();
     };

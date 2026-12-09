@@ -484,6 +484,23 @@ test('results: verify ACs show Pass / Fail / Checking from the automatic checks,
     expect(d.getElementById('resultsBySystem').textContent).toContain('Not physical: CKLAMasterBundleSH');
 });
 
+test('results: BZN-854 PO ACs: "Pending Receipt" uses the approval check, receiving uses the receipt check', async () => {
+    const acReview = [
+        { ac: 'The PO is saved in Pending Receipt.', verdict: 'verify', note: 'PO saved Approved -> Pending Receipt' },
+        { ac: "When the PO is received, the received items' quantity on hand goes up by the received amount.", verdict: 'verify', note: 'PO received in full; on hand rises by received qty' }
+    ];
+    const checks = [
+        { key: 'po_approved', check: 'PO approved (Pending Receipt)', pass: true, actual: 'Pending Receipt' },
+        { key: 'po_received', check: 'Every line received in full (0 of 125)', pass: false, actual: 'Received 0 of 125 ordered' }
+    ];
+    page = open('#results?id=9', (b) => (b.action === 'status' ? { runs: [run('A', 'error', false, { checks })], acReview } : base(b)));
+    const { d } = page;
+    await waitFor(() => d.querySelectorAll('.acmap-row').length === 2, 'the AC map');
+    const rows = [...d.querySelectorAll('.acmap-row')];
+    expect(rows.map((r) => r.querySelector('.pill').textContent)).toEqual(['✓ Pass · checked in NetSuite', '✗ Fail']);
+    expect(rows.map((r) => r.querySelector('.acmap-result').textContent)).toEqual(['Pending Receipt', 'Received 0 of 125 ordered']);
+});
+
 test('catalog and clone tabs say they are simulated', async () => {
     page = open('#new?mode=catalog', base);
     const { d } = page;

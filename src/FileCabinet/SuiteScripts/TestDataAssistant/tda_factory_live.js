@@ -18,6 +18,7 @@
  *  9 December 2026     Gracie Fogarty          Request library: sort by Jira, Status or Created; All / My requests filter
  *  9 December 2026     Gracie Fogarty          Post to Jira: Millie's comment (NetSuite + linked Salesforce records) previewed, posted on click, then shown as posted
  *  9 December 2026     Gracie Fogarty          Verify ACs matched to the automatic checks: Pass / Fail / Checking with the real values; Checks list shows the values
+ *  9 December 2026     Gracie Fogarty          "Pending Receipt" / approved ACs match the PO approval check, not the receiving check
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -508,7 +509,8 @@
             ['fso_match', /\bfsos?\b/.test(t) && /items?|quantit|\bqty\b|match/.test(t) && !/license/.test(t)],
             ['fso_count', /\bfsos?\b/.test(t) && /count|number of|one fso|per site opp|each site opp/.test(t)],
             ['license_off_fso', /license/.test(t) && /\bfsos?\b/.test(t)],
-            ['po_received', /receiv|receipt|on hand/.test(t)],
+            ['po_approved', /pending receipt|approv/.test(t)],
+            ['po_received', /receiv|receipt|on hand/.test(t.replace(/pending receipt/g, ''))],
             ['dso_bso', /\bdso\b/.test(t) && /\bbso\b/.test(t) && /creat|made/.test(t)]
         ];
         rules.forEach(function (r) { if (r[1]) keys.push(r[0]); });

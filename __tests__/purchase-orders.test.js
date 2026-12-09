@@ -100,6 +100,7 @@ describe('build', () => {
         expect(rec.lines.map((l) => l.class)).toEqual([11, 11, 9]);
         expect(mockNs.receipts[0]).toMatchObject({ fromType: 'purchaseorder', fromId: 7000, toType: 'itemreceipt' });
         expect(mockNs.receipts[0].lines.every((l) => l.itemreceive === true && l.location === 266)).toBe(true);
+        expect(mockNs.receipts[0].lines.every((l) => l.custcol_amp_actual_recvd_date instanceof Date)).toBe(true); // required on the receipt form
         expect(out).toEqual({ poId: 7000, tranId: '30400', approval: 2, receiptId: 8000, receiveError: null });
     });
     test('Employee is cleared before the header values, so it cannot wipe the Product Line', () => {
