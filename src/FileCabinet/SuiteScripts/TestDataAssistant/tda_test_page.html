@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test Data Assistant - prototype</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 0; background: #f6f6f4; color: #222; }
+  header { background: #1f2a44; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 14px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .tag { background: #f26b21; border-radius: 4px; padding: 2px 8px; font-size: 12px; }
+  main { max-width: 1100px; margin: 20px auto; padding: 0 20px; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 16px 20px; margin-bottom: 16px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  label { font-weight: bold; margin-right: 8px; }
+  input { font-size: 14px; padding: 6px 8px; width: 120px; }
+  button { font-size: 14px; padding: 8px 16px; border: 0; border-radius: 4px; background: #f26b21; color: #fff; cursor: pointer; margin-left: 8px; }
+  button:disabled { background: #bbb; cursor: default; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 6px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { background: #f0f0ee; }
+  .badge { display: inline-block; border-radius: 10px; padding: 2px 9px; font-size: 12px; font-weight: bold; color: #fff; }
+  .build { background: #2e7d32; } .verify { background: #1565c0; } .flag { background: #c62828; }
+  .pass { color: #2e7d32; font-weight: bold; } .fail { color: #c62828; font-weight: bold; } .pending { color: #888; font-weight: bold; }
+  .muted { color: #777; font-size: 12px; }
+  .stage { font-size: 15px; font-weight: bold; margin: 4px 0 8px; }
+  .error { color: #9a1f00; background: #fdecea; padding: 8px 12px; border-radius: 4px; margin-top: 8px; display: none; }
+  .steps { display: flex; gap: 6px; margin: 8px 0; flex-wrap: wrap; }
+  .step { padding: 6px 12px; border-radius: 14px; background: #eee; font-size: 13px; }
+  .step.done { background: #2e7d32; color: #fff; } .step.now { background: #f26b21; color: #fff; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header><h1>Test Data Assistant</h1><span class="tag">Super Minions - prototype</span></header>
+<main>
+  <section>
+    <h2>1. Ticket</h2>
+    <label for="ticket">Jira ticket</label><input id="ticket" value="BZN-852">
+    <button id="loadBtn">Get Claude's plan</button>
+    <div class="muted" id="source"></div>
+    <div class="error" id="err"></div>
+  </section>
+
+  <section id="planSec" class="hidden">
+    <h2>2. Acceptance criteria review</h2>
+    <table id="acTable"><thead><tr><th>Acceptance criterion</th><th>Verdict</th><th>How it is proven</th></tr></thead><tbody></tbody></table>
+    <h2 style="margin-top:18px">3. Test documents Claude will build</h2>
+    <p id="summary"></p>
+    <table id="lineTable"><thead><tr><th>Main Opp line</th><th>Qty</th><th>Rate</th><th>Term</th><th>Why</th></tr></thead><tbody></tbody></table>
+    <table id="siteTable" style="margin-top:12px"><thead><tr><th>Site Opp (school)</th><th>Delivery contact</th><th>Lines</th></tr></thead><tbody></tbody></table>
+    <p><button id="createBtn">Create test data in SB2</button></p>
+  </section>
+
+  <section id="runSec" class="hidden">
+    <h2>4. Progress</h2>
+    <div class="steps" id="steps"></div>
+    <div class="stage" id="stage"></div>
+    <div class="muted" id="polled"></div>
+    <table id="checkTable"><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody></tbody></table>
+    <h2 style="margin-top:18px">5. Test documents created</h2>
+    <table id="docTable"><thead><tr><th>Document</th><th>Number</th><th>Status</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+<script>
+(function () {
+  var URL = '{{TDA_SUITELET_URL}}';
+  var POLL_MS = 20000;
+  var sessionId = null, items = {}, timer = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+
+  function call(body) {
+    return fetch(URL, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.error) throw new Error(j.error); return j; });
+  }
+  function showErr(e) { $('err').textContent = e.message || String(e); $('err').style.display = 'block'; }
+  function clearErr() { $('err').style.display = 'none'; }
+  function itemName(id) { var it = items[id]; return it ? (it.itemid + (it.displayname ? ' - ' + it.displayname : '')) : 'Item ' + id; }
+  function rows(tbody, html) { $(tbody).querySelector('tbody').innerHTML = html; }
+
+  $('loadBtn').onclick = function () {
+    clearErr();
+    var file = $('ticket').value.trim().toLowerCase() + '-plan.json';
+    $('loadBtn').disabled = true;
+    call({ action: 'load_plan', file: file }).then(function (r) {
+      sessionId = r.sessionId; items = r.items || {};
+      var p = r.plan, src = r.planSource || {};
+      $('source').textContent = 'Plan from ' + (src.generatedBy || 'Claude') + ' - ' + (src.generatedAt || '') + ' - file plans/' + src.file;
+      rows('acTable', (p.ac_review || []).map(function (a) {
+        return '<tr><td>' + esc(a.ac) + '</td><td><span class="badge ' + esc(a.verdict) + '">' + esc(a.verdict) + '</span></td><td>' + esc(a.note) + '</td></tr>';
+      }).join(''));
+      $('summary').textContent = p.summary + ' Customer: ' + (r.customer ? r.customer.entityid : p.customer_id) + '.';
+      rows('lineTable', p.lines.map(function (l) {
+        return '<tr><td>' + esc(itemName(l.item_id)) + '</td><td>' + l.quantity + '</td><td>' + Number(l.rate).toFixed(2) + '</td><td>' + esc(l.start_date + ' to ' + l.end_date) + (l.term_months ? ' (' + l.term_months + ' mo)' : '') + '</td><td>' + esc(l.why) + '</td></tr>';
+      }).join(''));
+      rows('siteTable', (p.site_opps || []).map(function (s) {
+        return '<tr><td>' + esc(s.label) + '</td><td>' + esc(s.delivery_contact) + '</td><td>' + s.lines.map(function (l) { return esc(itemName(l.item_id)) + ' x ' + l.quantity; }).join('<br>') + '</td></tr>';
+      }).join(''));
+      $('planSec').classList.remove('hidden');
+    }).catch(showErr).then(function () { $('loadBtn').disabled = false; });
+  };
+
+  $('createBtn').onclick = function () {
+    clearErr();
+    $('createBtn').disabled = true; $('loadBtn').disabled = true;
+    call({ action: 'create', sessionId: sessionId }).then(function () {
+      $('runSec').classList.remove('hidden');
+      poll();
+    }).catch(function (e) { showErr(e); $('createBtn').disabled = false; $('loadBtn').disabled = false; });
+  };
+
+  var ORDER = ['waiting_dso', 'waiting_bso', 'site_opps', 'waiting_fso', 'done'];
+  var LABEL = { waiting_dso: 'Main Opp -> DSO', waiting_bso: 'DSO -> BSO', site_opps: 'Site Opps', waiting_fso: 'FSOs', done: 'Done' };
+  function stepsFor(s) {
+    var at = s.stage === 'done' ? (s.fsos ? 'done' : 'site_opps') : s.stage;
+    var idx = ORDER.indexOf(at);
+    return ORDER.map(function (k, i) {
+      var cls = s.stage === 'done' && s.fsos && i <= 4 ? 'done' : (i < idx ? 'done' : (i === idx ? 'now' : ''));
+      return '<span class="step ' + cls + '">' + LABEL[k] + '</span>';
+    }).join('');
+  }
+
+  function poll() {
+    call({ action: 'status', sessionId: sessionId }).then(function (s) {
+      $('steps').innerHTML = s.stage === 'error' ? '' : stepsFor(s);
+      $('stage').innerHTML = (s.stage === 'error' ? '<span class="fail">Error: </span>' : '') + esc(s.message);
+      $('polled').textContent = 'Last checked ' + new Date().toLocaleTimeString() + (s.stage === 'done' || s.stage === 'error' ? '' : ' - checking again every ' + (POLL_MS / 1000) + ' seconds');
+      rows('checkTable', (s.checks || []).map(function (c) {
+        var res = c.pending ? '<span class="pending">pending</span>' : (c.pass ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>');
+        return '<tr><td>' + esc(c.check) + '</td><td>' + res + '</td></tr>';
+      }).join('') + ((s.acReview || []).filter(function (a) { return a.verdict === 'flag'; }).map(function (a) {
+        return '<tr><td>' + esc(a.ac) + '</td><td><span class="badge flag">flagged</span></td></tr>';
+      }).join('')));
+      rows('docTable', (s.documents || []).map(function (d) {
+        return '<tr><td>' + esc(d.type) + '</td><td>' + (d.url ? '<a href="' + esc(d.url) + '" target="_blank">' + esc(d.tranid || d.id) + '</a>' : esc(d.tranid || d.id)) + '</td><td>' + esc(d.error ? 'Error: ' + d.error : (d.status || '')) + '</td></tr>';
+      }).join(''));
+      var finished = s.stage === 'error' || (s.stage === 'done' && (!s.siteOpps || (s.fsos && s.fsos.length >= s.siteOpps.length)));
+      if (!finished) timer = setTimeout(poll, POLL_MS);
+    }).catch(function (e) { showErr(e); timer = setTimeout(poll, POLL_MS); });
+  }
+})();
+</script>
+</body>
+</html>

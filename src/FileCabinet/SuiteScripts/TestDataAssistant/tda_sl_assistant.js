@@ -12,12 +12,23 @@
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - chat page: Claude (with the team skill) plans a test Opportunity, tool creates it and runs DSO -> BSO
  *  8 December 2026     Gracie Fogarty          Page HTML served from a File Cabinet file set by custscript_tda_page_file
+ *  8 December 2026     Natalie Zifcak          Prototype: load_plan reads Claude's plan from plans/<file>.json (until the API key is set); blank settings fall back to defaults
  *  8 December 2026     Natalie Zifcak          BZN-852: status creates the plan's Site Opps once the BSO exists, then tracks FSOs; returns a documents list + AC checks
  */
 define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_site_opps'],
     (runtime, cache, url, error, log, file, claude, lookups, opportunity, runner, siteOpps) => {
 
         const URL_PLACEHOLDER = /\{\{TDA_SUITELET_URL\}\}/g;
+
+        // Prototype fallbacks: used only when the deployment parameter is blank
+        const TOOL_FOLDER = '/SuiteScripts/TestDataAssistant/';
+        const FALLBACK = {
+            pageFile: TOOL_FOLDER + 'tda_test_page.html',
+            oppDefaultsFile: TOOL_FOLDER + 'opp-defaults.json',
+            dsoScript: 'customscript_rfs23_cwgp_mr_createdso',
+            dsoDeploy: 'customdeploy_amp_mr_createdsofromtool'
+        };
+        const PLAN_FILE = /^[\w.-]+\.json$/; // load_plan only reads files in plans/
 
         const CACHE_NAME = 'tda_sessions';
         const CACHE_TTL = 7200;
@@ -38,15 +49,15 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
         /** Load the page from the File Cabinet (path or internal ID) and point it at this deployment */
         const renderPage = () => {
             const s = runtime.getCurrentScript();
-            const ref = String(s.getParameter({ name: PARAMS.pageFile }) || '').trim();
-            if (!ref) throw error.create({ name: 'TDA_CONFIG', message: 'Set the ' + PARAMS.pageFile + ' deployment parameter to the page HTML file.' });
+            const ref = String(s.getParameter({ name: PARAMS.pageFile }) || '').trim() || FALLBACK.pageFile;
             const id = /^\d+$/.test(ref) ? Number(ref) : ref.replace(/^\//, '');
             const html = file.load({ id: id }).getContents();
             const selfUrl = url.resolveScript({ scriptId: s.id, deploymentId: s.deploymentId });
             return html.replace(URL_PLACEHOLDER, selfUrl);
         };
 
-        const getConfig = () => {
+        /** needsClaude: ask/continue need the skill + code execution settings; load_plan/create/status don't */
+        const getConfig = (needsClaude) => {
             const s = runtime.getCurrentScript();
             const p = (k) => s.getParameter({ name: PARAMS[k] });
             const cfg = {
@@ -55,12 +66,13 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                 model: p('model') || 'claude-opus-5-5',
                 codeExecTool: p('codeExecTool'),
                 betaHeaders: p('betaHeaders'),
-                dsoScript: p('dsoScript'),
-                dsoDeploy: p('dsoDeploy')
+                dsoScript: p('dsoScript') || FALLBACK.dsoScript,
+                dsoDeploy: p('dsoDeploy') || FALLBACK.dsoDeploy
             };
-            const missing = ['skillId', 'codeExecTool', 'oppDefaults', 'dsoScript', 'dsoDeploy'].filter((k) => !(k === 'oppDefaults' ? p(k) : cfg[k]));
+            const missing = needsClaude ? ['skillId', 'codeExecTool'].filter((k) => !cfg[k]) : [];
             if (missing.length) throw error.create({ name: 'TDA_CONFIG', message: 'Set these deployment parameters: ' + missing.map((k) => PARAMS[k]).join(', ') });
-            try { cfg.oppDefaults = JSON.parse(p('oppDefaults')); } catch (e) {
+            const raw = p('oppDefaults') || file.load({ id: FALLBACK.oppDefaultsFile }).getContents();
+            try { cfg.oppDefaults = JSON.parse(raw); } catch (e) {
                 throw error.create({ name: 'TDA_CONFIG', message: PARAMS.oppDefaults + ' is not valid JSON.' });
             }
             return cfg;
@@ -112,6 +124,21 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
 
         // ---- actions ----
         const actions = {
+            /** Prototype: Claude's plan was written to plans/<file>.json; check it exactly like a plan Claude returns live */
+            load_plan: (body) => {
+                const name = String(body.file || '').trim();
+                if (!PLAN_FILE.test(name)) throw error.create({ name: 'TDA_BAD_PLAN_FILE', message: 'Plan file must be a .json file name in ' + TOOL_FOLDER + 'plans/.' });
+                let doc;
+                try { doc = JSON.parse(file.load({ id: TOOL_FOLDER + 'plans/' + name }).getContents()); } catch (e) {
+                    throw error.create({ name: 'TDA_PLAN_FILE', message: 'Could not read plans/' + name + ': ' + (e.message || e) });
+                }
+                const check = opportunity.validatePlan(doc.plan);
+                if (check.errors.length) throw error.create({ name: 'TDA_PLAN_INVALID', message: check.errors.join(' ') });
+                const id = newId();
+                const state = { messages: [], plan: doc.plan, planSource: { file: name, generatedBy: doc.generated_by, generatedAt: doc.generated_at, ticket: doc.ticket } };
+                save(id, state);
+                return { sessionId: id, status: 'plan', text: doc.text || doc.plan.summary, plan: doc.plan, customer: check.customer, items: check.items, planSource: state.planSource, acceptanceCriteria: doc.acceptance_criteria || [] };
+            },
             ask: (body, cfg) => {
                 const id = body.sessionId || newId();
                 const state = body.sessionId ? load(id) : { messages: [] };
@@ -228,7 +255,8 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                 const body = JSON.parse(context.request.body || '{}');
                 const fn = actions[body.action];
                 if (!fn) throw error.create({ name: 'TDA_BAD_ACTION', message: 'Unknown action.' });
-                context.response.write(JSON.stringify(fn(body, getConfig())));
+                const needsClaude = body.action === 'ask' || body.action === 'continue';
+                context.response.write(JSON.stringify(fn(body, body.action === 'load_plan' ? null : getConfig(needsClaude))));
             } catch (e) {
                 log.error('TDA ' + (e.name || 'error'), e);
                 context.response.write(JSON.stringify({ error: (e.name || 'ERROR') + ': ' + (e.message || String(e)) }));
