@@ -2751,11 +2751,16 @@ input::placeholder { color: var(--muted-2); }
 .claude-chat-head {
   display: flex; align-items: center; gap: 12px;
   padding: 14px 16px;
-  background: linear-gradient(135deg, var(--orange) 0%, #f99a4f 100%);
-  color: #fff;
+  background: linear-gradient(135deg, #fff4ea 0%, #fffaf6 100%);
+  border-bottom: 1px solid #f3dccb;
+  color: var(--ink);
+  transition: background .3s var(--ease), color .3s var(--ease);
 }
 .claude-chat-head b { display: block; font-size: 16px; letter-spacing: -0.01em; }
-.claude-chat-head span { font-size: 12.5px; color: rgba(255,255,255,0.88); }
+.claude-chat-head span { font-size: 12.5px; color: var(--muted); }
+/* Question waiting: header turns deep orange */
+.claude-chat.is-asking .claude-chat-head { background: linear-gradient(135deg, var(--orange) 0%, #f99a4f 100%); color: #fff; border-bottom-color: transparent; }
+.claude-chat.is-asking .claude-chat-head span:not(.chat-asking) { color: rgba(255,255,255,0.88); }
 .claude-chat-avatar { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
 .claude-chat-avatar svg { width: 26px; height: 30px; display: block; transform-origin: 50% 100%; animation: minionBob 2.6s ease-in-out infinite; }
 /* Idle: a gentle bob. Waiting for an answer: a happy bounce with a little squash */
@@ -2954,7 +2959,7 @@ input::placeholder { color: var(--muted-2); }
               </div>
               <div class="claude-chat-log" id="catalogChatLog" aria-live="polite"></div>
               <form class="claude-chat-form" id="catalogChatForm">
-                <input type="text" id="catalogChatInput" placeholder="Type your answer…" autocomplete="off" />
+                <input type="text" id="catalogChatInput" placeholder="Message Super Minion…" autocomplete="off" />
                 <button class="btn btn-primary btn-sm" type="submit">Send</button>
               </form>
             </aside>
@@ -5800,8 +5805,7 @@ function renderTopbar(activeKey) {
         }
         function ask() {
           if (q >= questions.length) {
-            add("claude", "Thanks! I've added your answers to this request. Hit Submit request when you're ready.");
-            form.hidden = true;
+            add("claude", "Thanks! I've added your answers to this request. Message me anytime if something else comes up, or hit Submit request when you're ready.");
             return;
           }
           const typing = add("claude typing", "Super Minion is typing…");
@@ -5810,10 +5814,17 @@ function renderTopbar(activeKey) {
         form.onsubmit = (e) => {
           e.preventDefault();
           const text = input.value.trim();
-          if (!text || q >= questions.length) return;
+          if (!text) return;
           add("user", text);
-          chatAnswers.push({ question: questions[q], answer: text });
           input.value = "";
+          if (q >= questions.length) {
+            // questions are done: keep listening, save it as a note on the request
+            chatAnswers.push({ question: "Note", answer: text });
+            const typing = add("claude typing", "Super Minion is typing…");
+            setTimeout(() => { typing.remove(); add("claude", "Noted. I'll include that with the request."); }, 500);
+            return;
+          }
+          chatAnswers.push({ question: questions[q], answer: text });
           q++;
           ask();
         };
