@@ -1,6 +1,6 @@
 ---
 name: hackathon-test-data
-description: Hackathon Test Data - read a Jira ticket's acceptance criteria, decide which NetSuite SB2 test documents prove them (record types, fields and counts), and submit one plan (Main SFDC Opportunity, plus Site Opps that become FSOs; sale, Sample or Free Pilot; in-stock and out-of-stock mixes) to the Test Data Assistant Suitelet. Use whenever a tester pastes acceptance criteria or asks for order-flow test data.
+description: Hackathon Test Data - read a Jira ticket's acceptance criteria, decide which NetSuite SB2 test documents prove them (record types, fields and counts), and submit one plan (Main SFDC Opportunity, plus Site Opps that become FSOs; sale, Sample or Free Pilot; in-stock and out-of-stock mixes; or a BR Printers purchase order with optional receipt) to the Test Data Assistant Suitelet. Use whenever a tester pastes acceptance criteria or asks for order-flow test data.
 ---
 
 # Hackathon Test Data (SB2)
@@ -38,6 +38,8 @@ happen? Ask the ticket owner to add detail, or test it by hand.").
 - AC mentions in stock, out of stock, backorder, committed or No Supply -> use the **stock-mix set** (below) instead of the
   prototype set. Out-of-stock lines are proven on the FSO, so these ACs need at least one Site Opp.
 - AC mentions Sample or Free Pilot -> see "Sample and Free Pilot" below.
+- AC mentions a purchase order, PO, vendor, restock or receiving -> a **purchase order plan** (see "Purchase orders" below),
+  not an Opportunity. A ticket can need both; plan each one.
 
 ## Step 3 - fill the plan (`submit_opportunity_plan`)
 **Customer:** default 4166836 "43746 MB_Test_Account" unless the tester names one (then use `find_customer`).
@@ -118,6 +120,62 @@ Get today's date with code execution (`date +%F`) for the memo.
 - Each Site Opp: 2-5 of each line it takes. With the stock-mix set, every Site Opp includes at least one out-of-stock item.
 - Total per item across all Site Opps must not exceed the Main Opp quantity. No zero quantities. Physical items only.
 - Vary quantities between schools so the FSOs differ.
+
+## Purchase orders (BZN-854; field values copied from SB2 PO #30268, checked 9 Dec 2026)
+Submit with the purchase order plan tool. If the plan tool has no purchase order option yet, flag the PO ACs:
+"Purchase orders aren't supported yet. Test this one by hand."
+
+**Header (always these values):**
+| Field | Value |
+|---|---|
+| Form | 192 Amplify - Purchase Order |
+| Vendor | 2916 BR Printers Inc |
+| PO Type (`custbody_cwgp_potype`) | 1 Inventory PO |
+| Vendor Category (`custbody_vendor_category`) | 25 Supply Chain Print & Kits |
+| Terms | 2 Net 30 |
+| Department | 1205 Supply Chain Operations |
+| Location | 266 BR Printers Hebron |
+| Approval status | 2 Approved (so the PO is Pending Receipt) |
+| Date | today |
+| Memo | `TDA <ticket key> <Mon D>` |
+Leave Employee empty (never a real person). NetSuite sets the approver and integration fields.
+
+**Lines: exactly 3.** Pick 3 different items at random from the list below. Quantity: random from 10 to 100 in steps of 5
+(10, 15, 20 ... 100), picked separately for each line. Rate: the rate in the list. Location 266 on every line.
+Expected receipt date = PO date + 41 days.
+
+| item_id | Item | Rate |
+|---|---|---|
+| 114581 | Amplify STEM Sample Box Sticker GK | 0.25 |
+| 114583 | Amplify STEM Sample Box Sticker G1 | 0.25 |
+| 114584 | Amplify STEM Sample Box Sticker G2 | 0.25 |
+| 114585 | Amplify STEM Sample Box Sticker G3 | 0.25 |
+| 114587 | Amplify STEM Sample Box Sticker G4 | 0.25 |
+| 114588 | Amplify STEM Sample Box Sticker G5 | 0.25 |
+| 114589 | Amplify STEM Sample Box Sticker G6 | 0.25 |
+| 114590 | Amplify STEM Sample Box Sticker G7 | 0.25 |
+| 114593 | Amplify STEM Sample Box Sticker G8 | 0.25 |
+| 114591 | Amplify Desmos Math A1 Sample Box Sticker | 0.25 |
+| 95282 | Amplify Desmos Math GK Sticker Sheet | 0.45 |
+| 95286 | Amplify Desmos Math G1 Sticker Sheet | 0.45 |
+| 95289 | Amplify Desmos Math G2 Sticker Sheet | 0.45 |
+| 95292 | Amplify Desmos Math G3 Sticker Sheet | 0.45 |
+| 95295 | Amplify Desmos Math G4 Sticker Sheet | 0.45 |
+| 95298 | Amplify Desmos Math G5 Sticker Sheet | 0.45 |
+| 106583 | Amplify Desmos Math Beta Release Sticker | 0.35 |
+| 106586 | Amplify Desmos Math GK-5 Manipulatives Brochure | 1.20 |
+| 85470 | Amplify Desmos Math G6 Student Edition Vol. 1 | 10.08 |
+| 85474 | Amplify Desmos Math G7 Student Edition Vol. 1 | 8.08 |
+| 15468 | ELA 100-Day Pathway Flyer Grades 6-8 | 0.85 |
+| 108178 | Amplify CKLA 3rd Ed Sample Box Sticker G3 | 0.24 |
+| 108192 | Amplify CKLA 3rd Ed Sample Box Sticker G5 | 0.25 |
+| 95337 | Generic Wafer Seal | 0.034 |
+| 107682 | Amplify ELA Principles of Engagement | 1.48 |
+All are inventory items bought from BR Printers (rate = their last BR Printers PO). Never use the stock-mix items on a PO:
+receiving would put them in stock.
+
+**Receiving:** if an AC mentions receiving or quantity on hand, set receive = yes; the Suitelet receives every line in full
+after the PO saves. Receiving ACs are `verify` (quantity on hand goes up by the received quantity).
 
 ## Step 4 - submit
 Call `submit_opportunity_plan` once. `summary` = one or two plain sentences: customer, line count, how many Site Opps / FSOs.
