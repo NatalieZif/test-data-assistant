@@ -10,9 +10,12 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Natalie Zifcak          Initial Development - create the plan's Site Opps from the BSO, then find their FSOs
+ *  8 December 2026     Natalie Zifcak          Dates set last as text, lines before dates (same order as the dev bridge)
  *  8 December 2026     Natalie Zifcak          Delivery contact per Site Opp from the plan; shared phone/email/days/hours; tick TDA box for the FSO tool deployment
  */
-define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
+define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, format) => {
+
+    const dateText = (d) => format.format({ value: d, type: format.Type.DATE });
 
     // The tool FSO deployment (same pattern as the DSO/BSO tool deployments): started by the Suitelet, not on a schedule
     const FSO_SCRIPT = 'customscript_amp_mr_createfsofromsiteopp';
@@ -101,10 +104,10 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
                 opp.setValue({ fieldId: 'custbody_siteopp_alloc_displayname', value: so.label });
                 opp.setValue({ fieldId: 'custbody_siteopp_signing_for_delivery', value: so.delivery_contact });
                 opp.setValue({ fieldId: 'memo', value: (plan.memo ? plan.memo + ' - ' : '') + so.label });
-                opp.setValue({ fieldId: 'trandate', value: today });
-                opp.setValue({ fieldId: 'expectedclosedate', value: today });
-                opp.setValue({ fieldId: 'custbody_siteopp_allocation_date', value: today });
-                opp.setValue({ fieldId: 'custbody_siteopp_fiscal_yr_impact', value: fiscalYearEnd(today) });
+                opp.setText({ fieldId: 'trandate', text: dateText(today) });
+                opp.setText({ fieldId: 'expectedclosedate', text: dateText(today) });
+                opp.setText({ fieldId: 'custbody_siteopp_allocation_date', text: dateText(today) });
+                opp.setText({ fieldId: 'custbody_siteopp_fiscal_yr_impact', text: dateText(fiscalYearEnd(today)) });
                 if (head.startdate) opp.setText({ fieldId: 'custbody_rsm_start_date', text: head.startdate });
                 if (head.enddate) opp.setText({ fieldId: 'custbody_rsm_end_date', text: head.enddate });
 

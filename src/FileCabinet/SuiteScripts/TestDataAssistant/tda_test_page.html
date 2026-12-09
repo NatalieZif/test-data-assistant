@@ -5,30 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Test data factory - SB2 prototype</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Copse&family=Open+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --orange:#F37321; --orange-dark:#d35e10; --orange-soft:#fdeee1; --orange-glow:rgba(243,115,33,.30);
-  --grad:linear-gradient(135deg,#F37321 0%,#ff9458 100%);
-  --ink:#1f2433; --ink-2:#4D4D4F; --muted:#77787B; --muted-2:#a3a5a8;
-  --line:#E6E7E8; --line-2:#F1F2F2; --bg:#fafbf9; --card:#fff;
-  --good:#3f8f1f; --good-soft:#eef8e3; --warn:#9a6b00; --warn-soft:#fff6db; --bad:#D83D52; --bad-soft:#fdecef;
-  --sf:#13B5EA; --sf-soft:#e3f6fd; --ns:#2462A7; --ns-soft:#e6eef8; --auto:#9B5BA5; --auto-soft:#f4ebf6;
-  --radius:12px; --radius-lg:18px;
+  --orange:#f47422; --orange-dark:#d35e10; --orange-soft:#fdeee1; --orange-glow:rgba(244,116,34,.35);
+  --grad:linear-gradient(135deg,#f47422 0%,#ff9458 100%);
+  --ink:#0a0f1c; --ink-2:#2c3449; --muted:#6a7389; --muted-2:#9aa2b4;
+  --line:#ebedf3; --line-2:#f0f2f7; --bg:#fafbf9; --card:#fff;
+  --good:#1f9d55; --good-soft:#e6f7ee; --warn:#c58500; --warn-soft:#fff7e0; --bad:#D83D52; --bad-soft:#fdecef;
+  --sf:#00a1e0; --sf-soft:#e6f5fc; --ns:#5c6ac4; --ns-soft:#eef0fb; --auto:#a855f7; --auto-soft:#f3eaff;
+  --radius:12px; --radius-sm:8px; --radius-lg:20px;
+  --shadow-sm:0 1px 2px rgba(15,22,38,.04),0 1px 1px rgba(15,22,38,.03);
   --shadow:0 4px 24px rgba(15,22,38,.06),0 2px 6px rgba(15,22,38,.04);
-  --shadow-lg:0 18px 48px rgba(15,22,38,.12);
-  --font:'Open Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-  --head:'Copse',Georgia,serif;
-  --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --shadow-lg:0 24px 60px rgba(15,22,38,.14),0 10px 24px rgba(15,22,38,.08);
+  --font:"Inter","Helvetica Neue",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --head:var(--font);
+  --mono:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:radial-gradient(1100px 560px at 10% -10%,rgba(243,115,33,.06),transparent 60%),radial-gradient(800px 500px at 110% 0%,rgba(36,98,167,.05),transparent 60%)}
-h1,h2,h3,h4{margin:0;color:var(--ink);letter-spacing:-.015em}
-h1{font-family:var(--head);font-weight:400;font-size:38px;line-height:1.12}
-h2{font-size:22px;font-weight:800}
-h3{font-size:16px;font-weight:700}
+h1,h2,h3,h4{margin:0;color:var(--ink);font-weight:800;letter-spacing:-.02em}
+h1{font-size:42px;line-height:1.1;letter-spacing:-.035em}
+h2{font-size:26px;line-height:1.22;letter-spacing:-.025em}
+h3{font-size:18px;letter-spacing:-.015em}
 p{margin:0 0 10px}
 a{color:var(--orange-dark);text-decoration:none}
 a:hover{text-decoration:underline}
@@ -44,7 +46,14 @@ button{font-family:inherit}
 .demobar .tag{background:#3a2a1e;color:#ffb98a;border-radius:20px;padding:2px 10px}
 
 /* topbar */
-.topbar{background:rgba(255,255,255,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:12px 28px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:5}
+.topbar{background:rgba(255,255,255,.78);backdrop-filter:saturate(160%) blur(16px);-webkit-backdrop-filter:saturate(160%) blur(16px);border-bottom:1px solid rgba(235,237,243,.8);padding:14px 32px;display:flex;align-items:center;gap:22px;position:sticky;top:0;z-index:10}
+.brand-dot{color:var(--orange)}
+.topnav{display:flex;gap:22px;align-items:center}
+.topnav a{color:var(--ink-2);font-weight:500;font-size:14px;cursor:pointer}
+.topnav a.on{color:var(--orange)}
+.topnav a:hover{text-decoration:none;color:var(--orange-dark)}
+.topnav .tgroup{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);margin:0}
+.topnav .tkey{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--orange-dark);background:var(--orange-soft);padding:2px 8px;border-radius:4px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;color:var(--ink)}
 .brand-mark{width:30px;height:30px;border-radius:8px;background:var(--grad);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;box-shadow:0 2px 8px var(--orange-glow)}
 .brand small{font-weight:600;color:var(--muted);font-size:12.5px;margin-left:4px}
@@ -53,7 +62,7 @@ button{font-family:inherit}
 .avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#1f2433,#4D4D4F);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
 
 /* layout */
-.app{display:grid;grid-template-columns:262px 1fr;min-height:calc(100vh - 92px)}
+.app{display:block}
 .side{border-right:1px solid var(--line);background:rgba(255,255,255,.6);padding:18px 14px}
 .newbtn{width:100%;background:var(--grad);color:#fff;border:0;border-radius:10px;padding:10px 12px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px var(--orange-glow);margin-bottom:18px}
 .side h4{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:10px 6px 8px}
@@ -76,19 +85,35 @@ button{font-family:inherit}
 .pill.reuse{background:#e9f6f5;color:#007a71}
 .side .lock{font-size:11.5px;color:var(--muted);padding:12px 6px;border-top:1px solid var(--line);margin-top:14px}
 
-main{padding:30px 40px 60px;max-width:1100px}
+main{padding:32px;max-width:1120px;margin:0 auto}
+.narrow-page{max-width:756px;margin:0 auto}
 .page{display:none;animation:fadeUp .45s cubic-bezier(.22,1,.36,1)}
 .page.on{display:block}
 @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+.crumb{font-size:13px;color:var(--muted);margin-bottom:14px}
+.crumb a{color:var(--muted);cursor:pointer}
+.crumb .sep{margin:0 8px;color:var(--muted-2)}
+.card-sub{color:var(--muted);font-size:13.5px;line-height:1.5}
+.input-with-button{display:flex;gap:8px}
+.input-with-button input{flex:1;font-family:var(--font);font-size:15px;padding:11px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;color:var(--ink);outline:none;transition:border-color .18s,box-shadow .18s}
+.input-with-button input:focus{border-color:var(--orange);box-shadow:0 0 0 4px rgba(244,116,34,.12)}
+.input-with-button input::placeholder{color:var(--muted-2)}
+.rtabs{display:flex;border-bottom:1px solid var(--line);gap:4px;margin-bottom:24px}
+.rtab{padding:12px 16px;color:var(--muted);cursor:pointer;border:0;border-bottom:2px solid transparent;background:none;font-weight:600;font-size:14px;font-family:var(--font)}
+.rtab:hover{color:var(--ink)}
+.rtab.active,.rtab.active:hover{color:var(--orange);border-bottom-color:var(--orange)}
+.trylinks{margin-top:14px;color:var(--muted);font-size:13px}
 .lede{color:var(--ink-2);font-size:16px;max-width:640px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow);padding:22px 24px;margin-bottom:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm);padding:22px 26px;margin-bottom:18px}
 .card h3{margin-bottom:6px}
 .sub{color:var(--muted);font-size:13.5px}
-.btn{border:0;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer;font-size:14.5px}
-.btn.primary{background:var(--grad);color:#fff;box-shadow:0 8px 22px var(--orange-glow)}
-.btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink-2)}
-.btn.big{padding:14px 26px;font-size:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:var(--radius-sm);padding:10px 18px;font-weight:600;cursor:pointer;font-size:14px;letter-spacing:-.005em;transition:all .2s var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--grad);color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08),0 4px 14px var(--orange-glow),inset 0 1px 0 rgba(255,255,255,.2)}
+.btn.primary:hover{transform:translateY(-1px);box-shadow:0 2px 4px rgba(0,0,0,.08),0 10px 28px var(--orange-glow)}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink-2)}
+.btn.ghost:hover{background:#fff;border-color:var(--ink-2)}
+.btn.big{padding:14px 26px;font-size:15px;border-radius:var(--radius)}
 .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .sample{display:inline-flex;gap:6px;align-items:center;background:var(--warn-soft);color:var(--warn);border-radius:20px;padding:3px 11px;font-size:12px;font-weight:700}
 
@@ -230,38 +255,47 @@ tr.detail td{background:#fbfbfd}
 </style>
 </head>
 <body>
-<div class="topbar">
-  <div class="brand"><span class="brand-mark">T</span>Test data factory <small>Super Minions · SB2 prototype</small></div>
-  <div class="sp"></div>
-  <div class="okta">Runs in SB2 with your NetSuite login</div>
-</div>
-<div class="app">
-  <aside class="side">
-    <button class="newbtn" onclick="location.reload()">+ New request</button>
-    <h4>This session</h4>
+<header class="topbar">
+  <a class="brand" onclick="location.reload()" style="cursor:pointer;text-decoration:none"><span class="brand-mark">a</span><span>Test Data Factory<span class="brand-dot">.</span></span></a>
+  <div class="sp" style="flex:1"></div>
+  <nav class="topnav">
     <div class="tgroup" id="sideReq" style="display:none">
-      <div class="tkey" id="sideKey"></div>
-      <div class="req on"><span class="num">now</span><span class="lbl" id="sideLbl">Reading ticket</span><span class="pill proc" id="sidePill">In process</span></div>
+      <span class="tkey" id="sideKey"></span><span id="sideLbl">Reading ticket</span><span class="pill proc" id="sidePill">In process</span>
     </div>
-    <div class="lock">🔒 Records are created in SB2 only. Links open with your own NetSuite login.</div>
-  </aside>
+    <a onclick="location.reload()">Home</a>
+    <a class="on" onclick="location.reload()">New Request</a>
+    <span class="pill ns" title="Records are created in SB2 only. Links open with your own NetSuite login.">🔒 SB2</span>
+  </nav>
+</header>
+<div class="app">
   <main>
-    <!-- HOME -->
-    <section class="page on" id="p-home">
-      <div class="hero">
-        <h1>Order test data for your ticket</h1>
-        <p class="lede">Tell us your Jira ticket. Claude reads the acceptance criteria, works out every record your test needs, and NetSuite builds them. You get links to all of them.</p>
-        <div class="ticketbox">
-          <input id="tkInput" value="BZN-852" aria-label="Jira ticket key" placeholder="Type a Jira key, like BZN-852">
-          <button class="btn primary big" id="readBtn">Read my ticket</button>
+    <!-- HOME: new request -->
+    <section class="page on narrow-page" id="p-home">
+      <div class="crumb"><a onclick="location.reload()">Home</a><span class="sep">›</span><span>New request</span></div>
+      <h1>Create a new test-data request</h1>
+      <p class="card-sub" style="margin:6px 0 24px">Choose how you want to start.</p>
+      <div class="rtabs">
+        <button class="rtab active" data-tab="jira">From a Jira ticket</button>
+        <button class="rtab" data-tab="catalog">From the object catalog</button>
+        <button class="rtab" data-tab="clone">Clone from existing</button>
+      </div>
+      <div class="card" id="tab-jira">
+        <h3>Enter a Jira ticket</h3>
+        <p class="card-sub" style="margin:6px 0 16px">We'll read the acceptance criteria and testing notes, then recommend the NetSuite records you need for UAT.</p>
+        <div class="input-with-button">
+          <input type="text" id="tkInput" aria-label="Jira ticket key" placeholder="e.g. BZN-852" autofocus>
+          <button class="btn primary" id="readBtn">Analyze →</button>
         </div>
-        <div class="hint">Prototype: Claude's plan for the ticket is saved in the tool's plans folder until the live API key is set.</div>
+        <div class="trylinks">Try: <a href="#" data-sample="BZN-852">BZN-852</a></div>
         <div class="err" id="errHome"></div>
       </div>
-      <div class="how">
-        <div class="step"><span class="n">1</span><h3>Type your ticket</h3><p class="sub">Claude reads its acceptance criteria and flags any that can't be tested.</p></div>
-        <div class="step"><span class="n">2</span><h3>Check the plan</h3><p class="sub">See every record it will build: the Main Opp, Site Opps per school, and what the scripts make.</p></div>
-        <div class="step"><span class="n">3</span><h3>Place your order</h3><p class="sub">NetSuite builds the chain to the FSOs and checks your acceptance criteria.</p></div>
+      <div class="card" id="tab-catalog" style="display:none">
+        <h3>Pick from the object catalog</h3>
+        <p class="card-sub" style="margin:6px 0 0">Coming soon. In this SB2 prototype, start from a Jira ticket.</p>
+      </div>
+      <div class="card" id="tab-clone" style="display:none">
+        <h3>Point to an existing record</h3>
+        <p class="card-sub" style="margin:6px 0 0">Coming soon. In this SB2 prototype, start from a Jira ticket.</p>
       </div>
     </section>
 
@@ -359,13 +393,26 @@ tr.detail td{background:#fbfbfd}
   }
   function itemName(id) { var it = S.items[id]; return it ? (it.displayname || it.itemid) : 'Item ' + id; }
   function itemCode(id) { var it = S.items[id]; return it ? it.itemid : ''; }
-  function side(lbl, pillCls, pillTxt) { $('sideReq').style.display = 'block'; $('sideKey').textContent = S.ticket; $('sideLbl').textContent = lbl; var p = $('sidePill'); p.className = 'pill ' + pillCls; p.textContent = pillTxt; }
+  function side(lbl, pillCls, pillTxt) { $('sideReq').style.display = 'flex'; $('sideKey').textContent = S.ticket; $('sideLbl').textContent = lbl; var p = $('sidePill'); p.className = 'pill ' + pillCls; p.textContent = pillTxt; }
   var VERDICT = { build: ['ready', 'We build it'], verify: ['ns', 'We check it'], flag: ['bad', 'Not testable'] };
+
+  // ---- request tabs (design file layout)
+  Array.prototype.forEach.call(document.querySelectorAll('.rtab'), function (t) {
+    t.onclick = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.rtab'), function (x) { x.classList.toggle('active', x === t); });
+      ['jira', 'catalog', 'clone'].forEach(function (k) { $('tab-' + k).style.display = k === t.dataset.tab ? '' : 'none'; });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-sample]'), function (a) {
+    a.onclick = function (e) { e.preventDefault(); $('tkInput').value = a.dataset.sample; $('readBtn').click(); };
+  });
+  $('tkInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('readBtn').click(); });
 
   // ---- 1. read ticket -> load Claude's plan
   $('readBtn').onclick = function () {
     $('errHome').style.display = 'none';
     S.ticket = $('tkInput').value.trim().toUpperCase();
+    if (!S.ticket) { $('tkInput').focus(); return; }
     $('readBtn').disabled = true;
     call({ action: 'load_plan', file: S.ticket.toLowerCase() + '-plan.json' }).then(function (r) {
       S.sessionId = r.sessionId; S.items = r.items || {}; S.plan = r.plan;

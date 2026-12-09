@@ -10,9 +10,10 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - validate Claude's plan and create the test Opportunity
+ *  8 December 2026     Natalie Zifcak          Fix "error while processing item options" on save: set fields in the dev bridge's order (values first, dates last as text)
  *  8 December 2026     Natalie Zifcak          BZN-852: Converted Address, memo, SF order/line ids, license line terms; validate site_opps
  */
-define(['N/record', 'N/query'], (record, query) => {
+define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
 
     const MAX_LINES = 50;
     const MAX_SITE_OPPS = 10;
@@ -26,6 +27,9 @@ define(['N/record', 'N/query'], (record, query) => {
         const dt = new Date(y, m - 1, d);
         return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d ? dt : null;
     };
+
+    /** 'YYYY-MM-DD' -> date text in the user's date format, for setText / setCurrentSublistText */
+    const dateText = (s) => format.format({ value: toDate(s), type: format.Type.DATE });
 
     /** Shape checks that need no NetSuite lookups */
     const checkShape = (plan) => {
@@ -113,29 +117,34 @@ define(['N/record', 'N/query'], (record, query) => {
         opp.setValue({ fieldId: 'entity', value: plan.customer_id });
         Object.keys(defaults).filter((k) => k !== 'customform').forEach((k) => opp.setValue({ fieldId: k, value: defaults[k] }));
 
+        // Same order as the dev bridge, which saves this Opportunity without errors: all values first, dates last as text
         opp.setValue({ fieldId: 'tranid', value: tranId });
-        opp.setValue({ fieldId: 'custbody_rsm_start_date', value: toDate(plan.start_date) });
-        opp.setValue({ fieldId: 'custbody_rsm_end_date', value: toDate(plan.end_date) });
         opp.setValue({ fieldId: 'custbody_so_multi_year', value: !!plan.multi_year });
         opp.setValue({ fieldId: 'custbody_tda_test_record', value: true });
         opp.setValue({ fieldId: 'custbody_opp_converted_address', value: plan.converted_address_id });
         opp.setValue({ fieldId: 'custbody_sf_orderid', value: tranId.replace(/\W/g, '') });
         if (plan.memo) opp.setValue({ fieldId: 'memo', value: plan.memo });
+        opp.setText({ fieldId: 'custbody_rsm_start_date', text: dateText(plan.start_date) });
+        opp.setText({ fieldId: 'custbody_rsm_end_date', text: dateText(plan.end_date) });
 
         plan.lines.forEach((l, i) => {
+            const set = (fieldId, value) => opp.setCurrentSublistValue({ sublistId: 'item', fieldId: fieldId, value: value });
+            const setText = (fieldId, ymd) => opp.setCurrentSublistText({ sublistId: 'item', fieldId: fieldId, text: dateText(ymd) });
             opp.selectNewLine({ sublistId: 'item' });
-            opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'item', value: l.item_id });
-            opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'quantity', value: l.quantity });
-            opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'rate', value: l.rate });
-            opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_rfs23_cwgp_item_start_date', value: toDate(l.start_date) });
-            opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_rfs23_cwgp_item_end_date', value: toDate(l.end_date) });
-            opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_amp_multi_year', value: !!l.multi_year });
-            opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_sf_orderlineid', value: 'orderlineid' + (i + 1) });
-            if (l.term_months > 0) { // license line: flight dates + term drive the FVP lookup
-                opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_atlas_flightstart_d', value: toDate(l.start_date) });
-                opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_atlas_flightend_d', value: toDate(l.end_date) });
-                opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_item_term', value: l.term_months });
-                opp.setCurrentSublistValue({ sublistId: 'item', fieldId: 'custcol_amp_service_years', value: l.service_years });
+            set('item', l.item_id);
+            set('quantity', l.quantity);
+            set('rate', l.rate);
+            set('custcol_amp_multi_year', !!l.multi_year);
+            set('custcol_sf_orderlineid', 'orderlineid' + (i + 1));
+            if (l.term_months > 0) { // license line: term + service years (+ flight dates below) drive the FVP lookup
+                set('custcol_item_term', l.term_months);
+                set('custcol_amp_service_years', l.service_years);
+            }
+            setText('custcol_rfs23_cwgp_item_start_date', l.start_date);
+            setText('custcol_rfs23_cwgp_item_end_date', l.end_date);
+            if (l.term_months > 0) {
+                setText('custcol_atlas_flightstart_d', l.start_date);
+                setText('custcol_atlas_flightend_d', l.end_date);
             }
             opp.commitLine({ sublistId: 'item' });
         });
