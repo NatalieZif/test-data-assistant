@@ -135,7 +135,7 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                 const check = opportunity.validatePlan(doc.plan);
                 if (check.errors.length) throw error.create({ name: 'TDA_PLAN_INVALID', message: check.errors.join(' ') });
                 const id = newId();
-                const state = { messages: [], plan: doc.plan, planSource: { file: name, generatedBy: doc.generated_by, generatedAt: doc.generated_at, ticket: doc.ticket } };
+                const state = { messages: [], plan: doc.plan, planSource: { file: name, generatedBy: doc.generated_by, generatedAt: doc.generated_at, ticket: doc.ticket, ticketSummary: doc.ticket_summary } };
                 save(id, state);
                 return { sessionId: id, status: 'plan', text: doc.text || doc.plan.summary, plan: doc.plan, customer: check.customer, items: check.items, planSource: state.planSource, acceptanceCriteria: doc.acceptance_criteria || [] };
             },
