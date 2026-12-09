@@ -13,6 +13,7 @@
  *  9 December 2026     Gracie Fogarty          Product Line (class) required: header General, each line the item's own Product Line, as on PO #30268
  *  9 December 2026     Gracie Fogarty          Employee cleared before the header values (it re-sources Product Line); Product Line set last per line and checked before save
  *  9 December 2026     Gracie Fogarty          Checks carry a key and the real values, so verify ACs about receiving show Pass / Fail
+ *  9 December 2026     Gracie Fogarty          PO Remaining set to the line quantity: its default formula {quantity}-{quantityreceived} fails on a new PO saved by script
  */
 define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record, query, url, error, opportunity) => {
 
@@ -32,6 +33,7 @@ define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record
         approvalstatus: 2                  // Approved, so the PO is Pending Receipt
     };
     const EXP_RECEIPT_COL = 'custcolcustcol_amp_exp_recvd_date'; // "AMP-OS | UE | Populate Exp Receive Date" copies it to expectedreceiptdate
+    const PO_REMAINING_COL = 'custcol_amp_po_remaining'; // formula default {quantity}-{quantityreceived}; quantityreceived doesn't exist before the first save
 
     // Set a Product Line and read it back; sourcing can clear it, so set it once more, then say where it would not stick
     const ensureClass = (get, set, value, where) => {
@@ -107,6 +109,7 @@ define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'rate', value: l.rate });
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'location', value: PO_DEFAULTS.location });
             rec.setCurrentSublistText({ sublistId: 'item', fieldId: EXP_RECEIPT_COL, text: opportunity.dateText(l.expected_receipt_date) });
+            rec.setCurrentSublistValue({ sublistId: 'item', fieldId: PO_REMAINING_COL, value: l.quantity }); // nothing received yet
             // Product Line last, after everything that can source it
             const lineClass = Number((items[l.item_id] || {})['class']) || PO_DEFAULTS['class'];
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'class', value: lineClass });

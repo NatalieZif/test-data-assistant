@@ -95,7 +95,8 @@ describe('build', () => {
         const out = po.build(poPlan());
         const rec = mockNs.pos[0];
         expect(rec).toMatchObject({ type: 'purchaseorder', customform: 192, entity: 2916, custbody_cwgp_potype: 1, custbody_vendor_category: 25, terms: 2, department: 1205, location: 266, class: 5, approvalstatus: 2, employee: '', memo: 'TDA BZN-854 Dec 9' });
-        expect(rec.lines[0]).toEqual({ item: 114581, quantity: 10, rate: 0.25, location: 266, class: 11, custcolcustcol_amp_exp_recvd_date: '1/19/2027' });
+        expect(rec.lines[0]).toEqual({ item: 114581, quantity: 10, rate: 0.25, location: 266, class: 11, custcolcustcol_amp_exp_recvd_date: '1/19/2027', custcol_amp_po_remaining: 10 });
+        expect(rec.lines.map((l) => l.custcol_amp_po_remaining)).toEqual([10, 25, 25]); // PO Remaining = quantity, so its {quantityreceived} formula never runs on save
         expect(rec.lines.map((l) => l.class)).toEqual([11, 11, 9]);
         expect(mockNs.receipts[0]).toMatchObject({ fromType: 'purchaseorder', fromId: 7000, toType: 'itemreceipt' });
         expect(mockNs.receipts[0].lines.every((l) => l.itemreceive === true && l.location === 266)).toBe(true);
