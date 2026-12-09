@@ -177,17 +177,49 @@ describe('tda_opportunity', () => {
         });
         expect(mockOpp.setValue.mock.calls[0][0].fieldId).toBe('customform');
         // Header dates go in last, as text
+        const now = new Date();
         expect(mockOpp.setText.mock.calls.map(([a]) => [a.fieldId, a.text])).toEqual([
-            ['custbody_rsm_start_date', '7/1/2026'], ['custbody_rsm_end_date', '6/30/2031']
+            ['custbody_rsm_start_date', '7/1/2026'], ['custbody_rsm_end_date', '6/30/2031'],
+            ['custbody_amp_customer_po_date', (now.getMonth() + 1) + '/' + now.getDate() + '/' + now.getFullYear()]
         ]);
         // License line: values first (term + service years), then dates as text, including flight dates
         expect(mockOpp.setCurrentSublistValue.mock.calls.map(([a]) => a.fieldId)).toEqual([
-            'item', 'quantity', 'rate', 'custcol_amp_multi_year', 'custcol_sf_orderlineid', 'custcol_item_term', 'custcol_amp_service_years'
+            'item', 'quantity', 'rate', 'custcol_amp_multi_year', 'custcol_sf_orderlineid', 'custcol_trainingid', 'custcol_item_term', 'custcol_amp_service_years'
         ]);
         expect(mockOpp.setCurrentSublistText.mock.calls.map(([a]) => [a.fieldId, a.text])).toEqual([
             ['custcol_rfs23_cwgp_item_start_date', '7/1/2026'], ['custcol_rfs23_cwgp_item_end_date', '6/30/2031'],
             ['custcol_atlas_flightstart_d', '7/1/2026'], ['custcol_atlas_flightend_d', '6/30/2031']
         ]);
+    });
+});
+
+describe('Main Opp looks like Prod', () => {
+    test('fake Salesforce ids, staging links, PQ, PO number and date, bill-to comments, bundle name and training id, no employee', () => {
+        mockQueryResults.push([{ bill: 'MB Test Account\n301 W 2nd St\nAustin TX 78701\nUnited States' }], [{ id: 140919, itemid: 'MA0541', displayname: 'Desmos Teacher License' }]);
+        opportunity.createOpportunity(Object.assign(goodPlan(), { name: 'DSO and BSO only' }), { custbody_boomi_externalid: 'boomioppid' }, 'TDA 20261209-094455-B', 'BZN-854');
+        const set = Object.fromEntries(mockOpp.setValue.mock.calls.map(([a]) => [a.fieldId, a.value]));
+        expect(set).toMatchObject({
+            employee: '',
+            custbody_boomi_externalid: '006TDB261209094455',
+            custbody_amp_sfdc_opportunity_link: 'https://amplify--staging.sandbox.my.salesforce.com/006TDB261209094455',
+            custbody_sf_orderurl: 'https://amplify--staging.sandbox.my.salesforce.com/801TDB261209094455',
+            custbodyamp_sfdc_opportunity_name: 'TDA BZN-854 - DSO and BSO only',
+            custbody_salesforce_pq_number: 'PQ TDA261209-094455B',
+            custbodycwgp_ponumberopp: 'TDA-BZN-854',
+            custbody_invoice_comments: 'MB Test Account\n301 W 2nd St\nAustin TX 78701\nUnited States'
+        });
+        expect(set.custbody_boomi_externalid).toHaveLength(18);
+        const line = Object.fromEntries(mockOpp.setCurrentSublistValue.mock.calls.map(([a]) => [a.fieldId, a.value]));
+        expect(line).toMatchObject({ custcol_amp_bundlename: 'Desmos Teacher License', custcol_trainingid: 'QL-TDA1' });
+    });
+
+    test('single-scenario ids, ad hoc requests, and a customer with no bill-to', () => {
+        expect(opportunity.fakeSalesforce('TDA 20261209-094455')).toEqual({ key: '261209094455', letter: 'A', oppId: '006TDA261209094455', orderId: '801TDA261209094455', pq: 'PQ TDA261209-094455' });
+        opportunity.createOpportunity(goodPlan(), {}, 'TDA 20261209-094455', '');
+        const set = Object.fromEntries(mockOpp.setValue.mock.calls.map(([a]) => [a.fieldId, a.value]));
+        expect(set).toMatchObject({ custbodycwgp_ponumberopp: 'TDA-AdHoc', custbodyamp_sfdc_opportunity_name: 'TDA Ad hoc - TDA 20261209-094455' });
+        expect(set).not.toHaveProperty('custbody_invoice_comments');
+        expect(mockOpp.setCurrentSublistValue.mock.calls.map(([a]) => a.fieldId)).not.toContain('custcol_amp_bundlename');
     });
 });
 

@@ -16,6 +16,7 @@
  *  9 December 2026     Gracie Fogarty          existingSiteOpps: find a run's Site Opps by BSO so overlapping status calls never create a second set
  *  9 December 2026     Gracie Fogarty          Several scenarios per request: Main Opp "TDA <date>-<time>-B" gives Site Opps "ALLOC TDA <time>B-<n>"
  *  9 December 2026     Gracie Fogarty          BZN-856: Site Opps take the plan's transaction type; FSOs matched on their Opportunity link; find NetSuite's Sample Site Opp
+ *  9 December 2026     Gracie Fogarty          Look like Prod: source TDA, full day names, DSL No/No/No, DDB +14 days with a blackout week, fake Salesforce ids
  */
 define(['N/record', 'N/query', 'N/error', 'N/format', './tda_opportunity'], (record, query, error, format, opportunity) => {
 
@@ -25,7 +26,7 @@ define(['N/record', 'N/query', 'N/error', 'N/format', './tda_opportunity'], (rec
     const FSO_SCRIPT = 'customscript_amp_mr_createfsofromsiteopp';
     const FSO_DEPLOY = 'customdeploy_amp_mr_createfsofromtool';
 
-    // Same header values the site-opp-test-order skill uses in SB2; delivery contact name comes from the plan
+    // Header values shaped like a Prod Site Opp (Natalie, 9 Dec 2026); delivery contact name comes from the plan
     const SITE_OPP_DEFAULTS = {
         customform: 267,                       // Site Allocation form
         custbody_oppty_type: 1,                // Site Opp
@@ -35,9 +36,13 @@ define(['N/record', 'N/query', 'N/error', 'N/format', './tda_opportunity'], (rec
         custbody_amp_ship_ser_tp: 1,
         custbody_dsl_type: 1,
         custbody_siteopp_phone_delivery: '714-654-8976',
-        custbody_siteopp_amp_email_delivery: 'mbtesting@gmail.com',
-        custbody_siteopp_days_of_operation: 'Mon-Fri',
+        custbody_siteopp_amp_email_delivery: 'testing@gmail.com',
+        custbody_siteopp_days_of_operation: 'Monday;Tuesday;Wednesday;Thursday;Friday',
         custbody_siteopp_hours_of_operation: '7am - 3pm',
+        custbody_site_opp_source: 101,         // Test Data Assistant (SB2-only list value)
+        custbody_dsl_dunnageremoval: 2,        // No
+        custbody_dsl_palletbreakdown: 2,       // No
+        custbody_siteopp_room_choice: 'No',
         custbody_tda_test_record: true         // assumed filter on the tool FSO deployment's search (like DSO/BSO) - confirm with Gracie
     };
 
@@ -54,6 +59,9 @@ define(['N/record', 'N/query', 'N/error', 'N/format', './tda_opportunity'], (rec
         const digits = String(tag).replace(/\D/g, '');
         return { short: digits.slice(-6), long: digits.slice(-10) };
     };
+
+    const DDB_DAYS = 14;  // delivery date by = today + 14; blackout = the 6 days after it, like a Prod Site Opp
+    const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
     const fiscalYearEnd = (d) => new Date(d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear(), 5, 30);
 
@@ -104,6 +112,8 @@ define(['N/record', 'N/query', 'N/error', 'N/format', './tda_opportunity'], (rec
         }).asMappedResults()[0].n) > 0;
         if (taken(key)) key = keys.long;
         const today = new Date();
+        const ddb = addDays(today, DDB_DAYS);
+        const sf = opportunity.fakeSalesforce(tag);
         const out = [];
 
         for (let i = 0; i < sites.length; i++) {
@@ -126,10 +136,16 @@ define(['N/record', 'N/query', 'N/error', 'N/format', './tda_opportunity'], (rec
                 opp.setValue({ fieldId: 'custbody_siteopp_alloc_displayname', value: so.label });
                 opp.setValue({ fieldId: 'custbody_siteopp_signing_for_delivery', value: so.delivery_contact });
                 opp.setValue({ fieldId: 'memo', value: (plan.memo ? plan.memo + ' - ' : '') + so.label });
+                opp.setValue({ fieldId: 'custbody_boomi_externalid', value: sf.oppId }); // the parent's Salesforce Opportunity id, as in Prod
+                opp.setValue({ fieldId: 'custbody_siteopp_order_allocation_id', value: 'aFZT' + sf.letter + sf.key + i });
+                opp.setValue({ fieldId: 'custbody_siteopp_salesforce_id_add', value: 'aFYT' + sf.letter + sf.key + i });
                 opp.setText({ fieldId: 'trandate', text: dateText(today) });
                 opp.setText({ fieldId: 'expectedclosedate', text: dateText(today) });
                 opp.setText({ fieldId: 'custbody_siteopp_allocation_date', text: dateText(today) });
                 opp.setText({ fieldId: 'custbody_siteopp_fiscal_yr_impact', text: dateText(fiscalYearEnd(today)) });
+                opp.setText({ fieldId: 'custbody_siteopp_ddb', text: dateText(ddb) });
+                opp.setText({ fieldId: 'custbody_siteopp_blackoutstart', text: dateText(addDays(ddb, 1)) });
+                opp.setText({ fieldId: 'custbody_siteopp_blackoutend', text: dateText(addDays(ddb, 6)) });
                 if (head.startdate) opp.setText({ fieldId: 'custbody_rsm_start_date', text: head.startdate });
                 if (head.enddate) opp.setText({ fieldId: 'custbody_rsm_end_date', text: head.enddate });
 

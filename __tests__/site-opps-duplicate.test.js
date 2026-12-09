@@ -8,7 +8,7 @@
 // ---- fake NetSuite: TDA Run records, Site Opp records, and the queries the run steps make ----
 const mockRuns = new Map();
 const mockSiteOpps = [];          // every Site Opp saved, across all calls
-const mockHooks = { onFirstSave: null };
+const mockHooks = { onFirstSave: null, isoDates: false };
 const mockCopy = (x) => JSON.parse(JSON.stringify(x));
 
 jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => ({
@@ -24,15 +24,16 @@ jest.mock('N/record', () => ({
     Type: { OPPORTUNITY: 'opportunity' },
     create: () => {
         const values = {};
+        const texts = {};
         return {
             setValue: ({ fieldId, value }) => { values[fieldId] = value; },
-            setText: jest.fn(),
+            setText: ({ fieldId, text }) => { texts[fieldId] = text; },
             selectNewLine: jest.fn(),
             setCurrentSublistValue: jest.fn(),
             commitLine: jest.fn(),
             save: () => {
                 const id = 900 + mockSiteOpps.length;
-                mockSiteOpps.push({ id, tranid: values.tranid, request_id: values.custbody_siteopp_request_id, bso: values.custbody_rsm_blank_ord_created });
+                mockSiteOpps.push({ id, tranid: values.tranid, request_id: values.custbody_siteopp_request_id, bso: values.custbody_rsm_blank_ord_created, values, texts });
                 if (mockSiteOpps.length === 1 && mockHooks.onFirstSave) { const hook = mockHooks.onFirstSave; mockHooks.onFirstSave = null; hook(); }
                 return id;
             }
@@ -69,7 +70,8 @@ jest.mock('N/task', () => ({
     checkStatus: () => ({ status: 'PROCESSING' })
 }), { virtual: true });
 
-jest.mock('N/format', () => ({ Type: { DATE: 'date' }, format: () => '12/9/2026' }), { virtual: true });
+const mockIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+jest.mock('N/format', () => ({ Type: { DATE: 'date' }, format: ({ value }) => (mockHooks.isoDates ? mockIso(value) : '12/9/2026') }), { virtual: true });
 jest.mock('N/url', () => ({ resolveRecord: ({ recordId }) => '/rec/' + recordId }), { virtual: true });
 jest.mock('N/log', () => ({ audit: jest.fn(), error: jest.fn(), debug: jest.fn() }), { virtual: true });
 jest.mock('N/error', () => ({ create: ({ name, message }) => Object.assign(new Error(message), { name }) }), { virtual: true });
@@ -98,13 +100,30 @@ const seedRun = () => mockRuns.set(RUN, {
 const advance = () => advancer.advance(mockCopy(mockRuns.get(RUN)));
 const stored = () => mockRuns.get(RUN);
 
-beforeEach(() => { mockRuns.clear(); mockSiteOpps.length = 0; mockHooks.onFirstSave = null; seedRun(); });
+beforeEach(() => { mockRuns.clear(); mockSiteOpps.length = 0; mockHooks.onFirstSave = null; mockHooks.isoDates = false; seedRun(); });
 
 test('one call creates the 3 planned Site Opps and starts the FSO script (baseline)', () => {
     const s = advance();
     expect(mockSiteOpps).toHaveLength(3);
     expect(s.stage).toBe('waiting_fso');
     expect(stored().state.fso).toEqual({ taskId: 'FSO_TASK', busy: false });
+});
+
+test('Site Opps look like Prod: TDA source, full day names, DSL No, DDB +14 with a blackout week, parent Salesforce id, unique allocation ids', () => {
+    mockHooks.isoDates = true;
+    advance();
+    const [a, b] = mockSiteOpps;
+    expect(a.values).toMatchObject({
+        custbody_site_opp_source: 101, custbody_siteopp_days_of_operation: 'Monday;Tuesday;Wednesday;Thursday;Friday',
+        custbody_siteopp_amp_email_delivery: 'testing@gmail.com', custbody_dsl_dunnageremoval: 2, custbody_dsl_palletbreakdown: 2, custbody_siteopp_room_choice: 'No',
+        custbody_boomi_externalid: '006TDA261209101010',
+        custbody_siteopp_order_allocation_id: 'aFZTA2612091010100', custbody_siteopp_salesforce_id_add: 'aFYTA2612091010100'
+    });
+    expect(b.values.custbody_siteopp_order_allocation_id).toBe('aFZTA2612091010101');
+    expect(a.values.custbody_siteopp_order_allocation_id).toHaveLength(18);
+    const t = new Date();
+    const day = (n) => mockIso(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n));
+    expect(a.texts).toMatchObject({ custbody_siteopp_ddb: day(14), custbody_siteopp_blackoutstart: day(15), custbody_siteopp_blackoutend: day(20) });
 });
 
 test('overlapping calls still create only one set of Site Opps', () => {

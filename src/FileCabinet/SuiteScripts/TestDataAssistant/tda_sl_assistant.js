@@ -22,6 +22,7 @@
  *  9 December 2026     Gracie Fogarty          Deployment link opens the Test Data Factory page by default; the old page is ?page=classic
  *  9 December 2026     Gracie Fogarty          list_requests: mine = only the signed-in user's requests; returns me
  *  9 December 2026     Gracie Fogarty          BZN-854: create makes the plan's purchase orders (and receipts) with a closed TDA Run each; DSO only started for Opportunity runs
+ *  9 December 2026     Gracie Fogarty          create passes the request's ticket to the Main Opp (PO number TDA-<ticket>, Salesforce opp name)
  */
 define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance', './tda_purchase_orders'],
     (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer, purchaseOrders) => {
@@ -223,7 +224,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
                 plan.scenarios.forEach((sc, i) => {
                     if (failure) return;
                     try {
-                        const oppId = opportunity.createOpportunity(sc, cfg.oppDefaults, tranIds[i]);
+                        const oppId = opportunity.createOpportunity(sc, cfg.oppDefaults, tranIds[i], req.ticket);
                         const state = { plan: sc, dso: dso, created: { oppId: oppId, tranId: tranIds[i], taskId: null, busy: true } };
                         const id = store.createRun({ requestId: req.id, index: i + 1, scenario: sc.name, name: tranIds[i] + ' ' + sc.name, oppId: oppId, stage: 'waiting_dso', message: 'Waiting for the DSO script.', state: state });
                         runs.push({ id: id, requestId: req.id, index: i + 1, scenario: sc.name, oppId: oppId, stage: 'waiting_dso', message: 'Waiting for the DSO script.', open: true, state: state });
