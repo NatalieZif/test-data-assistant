@@ -893,6 +893,8 @@ input::placeholder { color: var(--muted-2); }
   position: relative;
 }
 .catalog-card:hover { border-color: rgba(244,116,34,0.5); transform: translateY(-2px); box-shadow: var(--shadow); }
+@keyframes chatPicked { 0% { box-shadow: 0 0 0 0 rgba(244,116,34,0.55); transform: scale(1.02); } 100% { box-shadow: 0 0 0 14px rgba(244,116,34,0); transform: scale(1); } }
+.catalog-card.chat-picked { animation: chatPicked 1.1s var(--ease) 2; }
 .catalog-card.selected {
   border-color: var(--orange);
   background: linear-gradient(135deg, var(--orange-soft) 0%, white 100%);
@@ -945,89 +947,6 @@ input::placeholder { color: var(--muted-2); }
   border-radius: 50%;
   font-size: 9px;
   font-weight: 900;
-}
-
-/* Create / Use existing segmented toggle inside a catalog card */
-.catalog-mode-seg {
-  display: inline-flex;
-  margin-top: 10px;
-  padding: 3px;
-  background: var(--line-2);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  gap: 2px;
-}
-.catalog-mode-seg button {
-  padding: 4px 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  background: transparent;
-  color: var(--muted);
-  border: 0;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: all 0.15s var(--ease);
-}
-.catalog-mode-seg button:hover { color: var(--ink); }
-.catalog-mode-seg button.on {
-  background: #fff;
-  color: var(--orange-dark);
-  box-shadow: 0 1px 3px rgba(20,23,31,0.1);
-}
-
-/* Use-existing: Internal ID box */
-.use-existing-input {
-  width: 100%;
-  padding: 7px 10px;
-  font-family: var(--mono);
-  font-size: 13px;
-  border: 1px solid rgba(0,161,224,0.3);
-  border-radius: 6px;
-  background: #fff;
-}
-.use-existing-input:focus { outline: none; border-color: var(--salesforce); box-shadow: 0 0 0 3px rgba(0,161,224,0.15); }
-.use-existing-warn { color: var(--warn); font-weight: 600; }
-
-/* Use-existing picker */
-.use-existing-panel {
-  margin-top: 10px;
-  padding: 10px;
-  background: #f0faff;
-  border: 1px solid rgba(0,161,224,0.2);
-  border-radius: var(--radius-sm);
-}
-.use-existing-label {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--salesforce);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 6px;
-}
-.use-existing-select {
-  width: 100%;
-  padding: 7px 10px;
-  font-size: 13px;
-  font-family: var(--font);
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.use-existing-select:focus {
-  outline: none;
-  border-color: var(--salesforce);
-  box-shadow: 0 0 0 3px rgba(0,161,224,0.12);
-}
-.use-existing-preview {
-  margin-top: 8px;
-  padding: 7px 10px;
-  background: #fff;
-  border-radius: 6px;
-  font-size: 12px;
-  color: var(--ink);
-  border-left: 2px solid var(--salesforce);
 }
 
 /* (?) help icon + popover */
@@ -2029,15 +1948,6 @@ input::placeholder { color: var(--muted-2); }
 .acmap-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 12px; }
 .acmap-top h3 { margin: 0; }
 .acmap-top .card-sub { margin: 4px 0 0; }
-.acmap-score { text-align: right; flex-shrink: 0; }
-.acmap-score-num { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
-.acmap-score-num b { color: var(--ink); font-size: 15px; }
-.acmap-bar { display: flex; gap: 3px; width: 160px; margin-left: auto; }
-.acmap-seg { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
-.acmap-seg.is-covered  { background: var(--good); }
-.acmap-seg.is-check    { background: var(--netsuite); }
-.acmap-seg.is-building { background: var(--orange); }
-.acmap-seg.is-flag     { background: #f1d48a; }
 .acmap-row { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
 .acmap-code {
   flex-shrink: 0;
@@ -2088,8 +1998,6 @@ input::placeholder { color: var(--muted-2); }
 .acmap-arrow { color: var(--muted); font-size: 11px; }
 @media (max-width: 720px) {
   .acmap-top { flex-direction: column; align-items: flex-start; }
-  .acmap-score { text-align: left; }
-  .acmap-bar { margin-left: 0; }
 }
 
 /* "Posted to Jira" heading: same look as the other section titles, with a rule above to set it apart from the records */
@@ -2122,6 +2030,12 @@ input::placeholder { color: var(--muted-2); }
 .detail-pills { display: inline-flex; gap: 8px; }
 .detail-actions { display: flex; gap: 10px; flex-shrink: 0; padding-top: 6px; }
 .detail-actions .btn { white-space: nowrap; }
+
+/* Catalog: Super Minion chat under the intro */
+.catalog-chat .claude-chat-log { min-height: 110px; max-height: 260px; }
+/* Analysis page: chat in the right column. Never squeeze it; the column scrolls instead */
+.cart-col > .claude-chat { flex: none; }
+.cart-col .claude-chat-log { max-height: 280px; }
 
 /* "Request archived · Undo" toast */
 .archive-toast {
@@ -2267,6 +2181,22 @@ input::placeholder { color: var(--muted-2); }
   font-size: 15px;
   padding: 13px 22px;
 }
+
+.hero-sub { margin: 6px 0 18px; font-size: 15px; color: var(--muted); }
+.hero-try { margin-top: 12px; color: var(--muted); font-size: 13px; }
+
+/* White card under the hero (catalog records); same frame as "Pick up where you left off" */
+.tab-detail-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px 24px 20px;
+  box-shadow: var(--shadow-sm);
+}
+.tab-detail-head .seg-system { margin-bottom: 0; }
+.tab-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+.tab-detail-head > span { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.catalog-group-head { margin: 18px 0 10px; color: var(--muted); }
 
 .prior-tickets-card {
   background: #fff;
@@ -2791,10 +2721,6 @@ input::placeholder { color: var(--muted-2); }
 .ac.done .ac-check:not(:checked) ~ .ac-content .ac-need { opacity: .5; }
 .ac-flagged .ac-row { cursor: default; }
 .ac-verify b { background: var(--good-soft); color: var(--good); }
-/* "Read from Jira just now" */
-.jira-read { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--good); }
-.jira-read::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
-.jira-read[hidden] { display: none; }
 /* Analyzing panel */
 .analyze-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 26px 28px; }
 .analyze-card .progress-steps { justify-content: flex-start; flex-wrap: wrap; margin: 14px 0 0; }
@@ -2812,20 +2738,79 @@ input::placeholder { color: var(--muted-2); }
 /* ---- Claude chat box (above "What we'll build") ---- */
 .cart-col { position: sticky; top: 90px; max-height: calc(100vh - 110px); overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-bottom: 4px; }
 .cart-col .cart { position: static; }
-.claude-chat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 16px; }
-.claude-chat-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.claude-chat-head b { display: block; font-size: 14px; }
-.claude-chat-head span { font-size: 12px; color: var(--muted); }
-.claude-chat-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--orange-soft); display: inline-flex; align-items: center; justify-content: center; }
-.claude-chat-avatar svg { width: 22px; height: 26px; display: block; }
-.claude-chat-log { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
-.chat-msg { font-size: 13px; line-height: 1.45; padding: 8px 11px; border-radius: 12px; max-width: 88%; animation: fadeUp .3s var(--ease); }
-.chat-msg.claude { background: var(--line-2); color: var(--ink); border-bottom-left-radius: 4px; align-self: flex-start; }
-.chat-msg.user { background: var(--orange-soft); color: var(--ink); border-bottom-right-radius: 4px; align-self: flex-end; }
-.chat-msg.typing { color: var(--muted); font-style: italic; }
-.claude-chat-form { display: flex; gap: 6px; margin-top: 10px; }
-.claude-chat-form input { flex: 1; min-width: 0; font-size: 13px; padding: 7px 10px; }
+/* Super Minion chat: orange header band, warm log, big input. .is-asking = a question is waiting for the user */
+.claude-chat {
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: box-shadow .3s var(--ease), border-color .3s var(--ease);
+}
+.claude-chat-head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #fff4ea 0%, #fffaf6 100%);
+  border-bottom: 1px solid #f3dccb;
+  color: var(--ink);
+  transition: background .3s var(--ease), color .3s var(--ease);
+}
+.claude-chat-head b { display: block; font-size: 16px; letter-spacing: -0.01em; }
+.claude-chat-head span { font-size: 12.5px; color: var(--muted); }
+/* Question waiting: header turns deep orange */
+.claude-chat.is-asking .claude-chat-head,
+.claude-chat.has-new .claude-chat-head { background: linear-gradient(135deg, var(--orange) 0%, #f99a4f 100%); color: #fff; border-bottom-color: transparent; }
+.claude-chat.is-asking .claude-chat-head span:not(.chat-asking),
+.claude-chat.has-new .claude-chat-head span:not(.chat-asking) { color: rgba(255,255,255,0.88); }
+.claude-chat-avatar { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+.claude-chat-avatar svg { width: 26px; height: 30px; display: block; transform-origin: 50% 100%; animation: minionBob 2.6s ease-in-out infinite; }
+/* Idle: a gentle bob. Waiting for an answer: a happy bounce with a little squash */
+@keyframes minionBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes minionBounce {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  10%      { transform: translateY(0) scale(1.12, 0.88); }
+  35%      { transform: translateY(-9px) scale(0.94, 1.08) rotate(-6deg); }
+  55%      { transform: translateY(0) scale(1.08, 0.92); }
+  68%      { transform: translateY(-3px) scale(1, 1) rotate(4deg); }
+  80%      { transform: translateY(0); }
+}
+@keyframes avatarRing { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.85); } 100% { box-shadow: 0 0 0 12px rgba(255,255,255,0); } }
+.claude-chat.is-asking .claude-chat-avatar { overflow: visible; animation: avatarRing 1.4s ease-out infinite; }
+.claude-chat.is-asking .claude-chat-avatar svg { animation: minionBounce 1.1s ease-in-out infinite; }
+.claude-chat.is-asking.is-typing .claude-chat-avatar { animation: none; }
+.claude-chat.is-asking.is-typing .claude-chat-avatar svg { animation: minionBob 2.6s ease-in-out infinite; }
+.claude-chat-head .chat-asking {
+  margin-left: auto; flex: none;
+  display: none; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: #fff; color: var(--orange-dark);
+  font-size: 11.5px; font-weight: 700;
+}
+.claude-chat-head .chat-asking::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); animation: chatDot 1.2s ease-in-out infinite; }
+.claude-chat.is-asking .chat-asking { display: inline-flex; }
+@keyframes chatDot { 50% { opacity: .25; } }
+.claude-chat-log {
+  max-height: 340px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 16px;
+  background: #fffaf6;
+}
+.chat-msg { font-size: 14.5px; line-height: 1.5; padding: 10px 14px; border-radius: 14px; max-width: 88%; animation: fadeUp .3s var(--ease); }
+.chat-msg.claude { background: #fff; color: var(--ink); border: 1px solid #f3dccb; border-bottom-left-radius: 4px; align-self: flex-start; box-shadow: 0 1px 2px rgba(15,22,38,0.04); }
+.chat-msg.user { background: var(--orange); color: #fff; border-bottom-right-radius: 4px; align-self: flex-end; }
+.chat-msg.typing { color: var(--muted); font-style: italic; background: transparent; border-color: transparent; box-shadow: none; }
+.claude-chat-form { display: flex; gap: 8px; padding: 12px 16px 14px; border-top: 1px solid #f3dccb; background: #fff; }
+.claude-chat-form input { flex: 1; min-width: 0; font-size: 14.5px; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 10px; }
+.claude-chat-form input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px var(--orange-soft); }
+.claude-chat-form .btn { padding-left: 18px; padding-right: 18px; }
 .claude-chat-form[hidden] { display: none; }
+/* Waiting on the user: stronger border + a soft pulsing glow */
+.claude-chat.is-asking { border-color: var(--orange); animation: chatGlow 2.4s ease-in-out infinite; }
+@keyframes chatGlow {
+  0%, 100% { box-shadow: 0 10px 30px rgba(244,116,34,0.16), 0 0 0 0 rgba(244,116,34,0.0); }
+  50%      { box-shadow: 0 10px 30px rgba(244,116,34,0.22), 0 0 0 6px rgba(244,116,34,0.14); }
+}
+@media (prefers-reduced-motion: reduce) { .claude-chat.is-asking, .claude-chat-head .chat-asking::before, .claude-chat-avatar, .claude-chat-avatar svg { animation: none !important; } }
 
 /* Product picker search */
 .picker-search { width: 100%; margin: 0 0 10px; font-size: 13px; padding: 8px 11px; }
@@ -2861,6 +2846,12 @@ input::placeholder { color: var(--muted-2); }
 .sys-group-head:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .sys-chevron { display: inline-block; font-size: 14px; color: var(--muted); transition: transform .2s var(--ease); }
 .sys-group-head.collapsed .sys-chevron { transform: rotate(-90deg); }
+/* <details> version used on the request page */
+.sys-group > summary.sys-group-head { list-style: none; }
+.sys-group > summary.sys-group-head::-webkit-details-marker { display: none; }
+.sys-group:not([open]) > .sys-group-head .sys-chevron { transform: rotate(-90deg); }
+.sys-group-count { color: var(--muted); font-size: 13px; font-weight: 500; margin-left: 4px; }
+.sys-group + .sys-group { margin-top: 8px; }
 [data-live-sys][hidden] { display: none; }
 
 .hero-story { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
@@ -2934,7 +2925,7 @@ input::placeholder { color: var(--muted-2); }
           <div class="jira-hero">
             <span class="hero-eyebrow">Start from Jira</span>
             <h2>Enter a Jira ticket</h2>
-            <p class="card-sub" style="margin: 6px 0 18px; font-size: 15px;">
+            <p class="hero-sub">
               We'll read the acceptance criteria and testing notes, then recommend
               the Salesforce and Netsuite records you need for UAT.
             </p>
@@ -2942,7 +2933,7 @@ input::placeholder { color: var(--muted-2); }
               <input type="text" id="jiraInput" placeholder="e.g. UAT-1024" />
               <button class="btn btn-primary" id="analyzeBtn">Analyze →</button>
             </div>
-            <div style="margin-top: 12px; color: var(--muted); font-size: 13px;">
+            <div class="hero-try">
               Try: <a href="#" data-sample="UAT-1024">UAT-1024</a> ·
               <a href="#" data-sample="UAT-882">UAT-882</a> ·
               <a href="#" data-sample="UAT-1177">UAT-1177</a> ·
@@ -2955,26 +2946,43 @@ input::placeholder { color: var(--muted-2); }
 
         <!-- Tab: Catalog -->
         <section id="tab-catalog" class="tab-panel" style="display:none;">
-          <div class="card">
-            <h3>Pick from the object catalog</h3>
-            <p class="card-sub" style="margin: 6px 0 16px;">
-              Choose which system(s) to target, then click an object to add it.
-              Create new records, or use an existing one by its Internal ID.
+          <div class="jira-hero">
+            <span class="hero-eyebrow">Start from the catalog</span>
+            <h2>Pick from the object catalog</h2>
+            <p class="hero-sub">
+              Click the records you need below. Related records are added for you, and Super Minion will ask a few questions.
             </p>
+            <aside class="claude-chat catalog-chat" id="catalogChat">
+              <div class="claude-chat-head">
+                <span class="claude-chat-avatar" id="catalogChatAvatar"></span>
+                <div><b>Super Minion</b><span>A few questions about your records</span></div>
+                <span class="chat-asking">Your turn</span>
+              </div>
+              <div class="claude-chat-log" id="catalogChatLog" aria-live="polite"></div>
+              <form class="claude-chat-form" id="catalogChatForm">
+                <input type="text" id="catalogChatInput" placeholder="Message Super Minion…" autocomplete="off" />
+                <button class="btn btn-primary btn-sm" type="submit">Send</button>
+              </form>
+            </aside>
+          </div>
 
-            <div class="seg-system" id="catalogSystemSeg" role="tablist" aria-label="Target system">
-              <button type="button" data-cat-sys="sf" role="tab">☁️ Salesforce</button>
-              <button type="button" data-cat-sys="ns" role="tab">🏢 Netsuite</button>
-              <button type="button" data-cat-sys="both" role="tab" class="on">☁️ + 🏢 Both</button>
+          <div class="tab-detail-card">
+            <div class="tab-detail-head">
+              <span>Records</span>
+              <div class="seg-system" id="catalogSystemSeg" role="tablist" aria-label="Target system">
+                <button type="button" data-cat-sys="sf" role="tab">☁️ Salesforce</button>
+                <button type="button" data-cat-sys="ns" role="tab">🏢 Netsuite</button>
+                <button type="button" data-cat-sys="both" role="tab" class="on">☁️ + 🏢 Both</button>
+              </div>
             </div>
 
             <div id="sfSection">
-              <h4 style="margin: 12px 0 10px; color: var(--muted);">Salesforce</h4>
+              <h4 class="catalog-group-head">Salesforce</h4>
               <div class="catalog-grid" id="gridSf"></div>
             </div>
 
             <div id="nsSection">
-              <h4 style="margin: 24px 0 10px; color: var(--muted);">Netsuite</h4>
+              <h4 class="catalog-group-head">Netsuite</h4>
               <div class="catalog-grid" id="gridNs"></div>
             </div>
 
@@ -2993,16 +3001,17 @@ input::placeholder { color: var(--muted-2); }
 
         <!-- Tab: Clone -->
         <section id="tab-clone" class="tab-panel" style="display:none;">
-          <div class="card">
-            <h3>Point to an existing record</h3>
-            <p class="card-sub" style="margin: 6px 0 16px;">
+          <div class="jira-hero">
+            <span class="hero-eyebrow">Start from a record</span>
+            <h2>Point to an existing record</h2>
+            <p class="hero-sub">
               Paste a Salesforce or NetSuite Internal ID. We'll clone the record, plus any related records it needs.
             </p>
-            <div class="input-with-button">
+            <div class="input-with-button jira-hero-input">
               <input type="text" id="cloneInput" placeholder="Paste an Internal ID" />
               <button class="btn btn-primary" id="fetchBtn">Fetch →</button>
             </div>
-            <div style="margin-top: 14px; color: var(--muted); font-size: 13px;">
+            <div class="hero-try">
               Try:
               <a href="#" data-sample-clone="006Rx000001AbcDeYAI">Opportunity 006Rx000001AbcDeYAI</a> ·
               <a href="#" data-sample-clone="0013x000001FgHijKAE">Account 0013x000001FgHijKAE</a> ·
@@ -3010,14 +3019,14 @@ input::placeholder { color: var(--muted-2); }
             </div>
           </div>
 
-          <div id="cloneLoading" style="display:none; margin-top: 20px;">
+          <div id="cloneLoading" style="display:none;">
             <div class="progress">
               <div class="spinner"></div>
               <p style="color: var(--muted); margin: 0;">Fetching source record…</p>
             </div>
           </div>
 
-          <div id="clonePreview" style="display:none; margin-top: 20px;"></div>
+          <div id="clonePreview" style="display:none;"></div>
         </section>
       </section>
 
@@ -3053,20 +3062,9 @@ input::placeholder { color: var(--muted-2); }
           <div class="cart-grid">
             <div>
               <div class="jira-card animate-in animate-in-1" style="margin-bottom: 20px;">
-                <div class="row-between">
-                  <div>
-                    <div class="jira-key" id="jKey"></div>
-                    <h2 id="jTitle" style="margin-top: 6px;"></h2>
-                    <div class="row" style="margin-top: 8px; color: var(--muted); font-size: 13px;">
-                      <span>Status: <strong id="jStatus"></strong></span>
-                      <span>·</span>
-                      <span>Assignee: <strong id="jAssignee"></strong></span>
-                      <span id="jSimNote"></span>
-                    </div>
-                    <div class="jira-read" id="jRead">Read from Jira just now</div>
-                  </div>
-                  <span class="pill pill-orange">Analyzed</span>
-                </div>
+                <div class="jira-key" id="jKey"></div>
+                <h2 id="jTitle" style="margin-top: 6px;"></h2>
+                <div id="jSimNote" style="margin-top: 8px;"></div>
               </div>
 
               <h3 class="animate-in animate-in-2" style="margin-bottom: 4px;">Recommended test data</h3>
@@ -3083,7 +3081,8 @@ input::placeholder { color: var(--muted-2); }
               <div class="claude-chat" id="claudeChat">
                 <div class="claude-chat-head">
                   <span class="claude-chat-avatar" id="claudeChatAvatar"></span>
-                  <div><b>Super Minion</b><span>A few questions about this ticket</span></div>
+                  <div><b>Super Minion</b><span>Questions about this ticket</span></div>
+                  <span class="chat-asking">Your turn</span>
                 </div>
                 <div class="claude-chat-log" id="claudeChatLog" aria-live="polite"></div>
                 <form class="claude-chat-form" id="claudeChatForm">
@@ -3265,9 +3264,11 @@ const OBJECT_CATALOG = [
     help: "Firm Sales Order. The committed, revenue-recognizable order for a specific period, drawn from a BSO. This is what Boomi creates when an SF Opportunity closes won. FRs and IFs attach to this." },
   { key: "ns.fr",          system: "Netsuite",   label: "FR",            desc: "Fulfillment Request — warehouse ask against an FSO.",
     help: "Fulfillment Request. A request against an FSO telling the warehouse what to ship and when. Groups items into a shippable unit; an FR becomes one or more IFs when the warehouse acts on it." },
+  { key: "ns.edi",         system: "Netsuite",   label: "EDI Dispatch",  desc: "Sales Order of type EDI Dispatch — sends an order to a partner over EDI.",
+    help: "A Sales Order with Sales Order Type = EDI Dispatch. Used when an order is passed to a fulfillment partner over EDI." },
   { key: "ns.if",          system: "Netsuite",   label: "IF",            desc: "Item Fulfillment — actual shipment record for an FR.",
     help: "Item Fulfillment. The record of what actually shipped. Drives recognition of delivery milestones and is the typical trigger for invoicing." },
-  { key: "ns.salesorder",  system: "Netsuite",   label: "Sales Order",   desc: "Generic sales order with items, quantities, and totals.",
+  { key: "ns.salesorder",  system: "Netsuite",   label: "Sales Order",   hideInCatalog: true,   desc: "Generic sales order with items, quantities, and totals.",
     help: "A generic Netsuite Sales Order. Covers direct orders that don't flow through the BSO → FSO → FR → IF pipeline. Prefer FSO for Amplify's commercial flow; use this for ad-hoc or one-off orders." },
   { key: "ns.invoice",     system: "Netsuite",   label: "Invoice",       desc: "Invoice with billing address and due date.",
     help: "The billing document sent to the customer. Usually generated from an IF (for Amplify flows) or directly from a Sales Order (for simple flows)." },
@@ -3294,6 +3295,22 @@ function isSelectMode(catalogKey) {
    required: hard dependency (parent lookup); suggested: common
    companion the tester almost always wants.
    ============================================================= */
+/* Order records are built in: each record needs every record before it, so picking one
+   auto-adds the rest of the chain. requiresWithSf: when Salesforce is in scope, the NetSuite
+   Opportunity also comes from the Salesforce Quote. */
+const RECORD_CHAIN = {
+  "sf.opportunity": { requires: [] },
+  "sf.quote":       { requires: ["sf.opportunity"] },
+  "ns.opportunity": { requires: [], requiresWithSf: ["sf.quote"] },
+  "ns.dso":         { requires: ["ns.opportunity"] },
+  "ns.bso":         { requires: ["ns.dso"] },
+  "ns.siteopp":     { requires: ["ns.bso"] },
+  "ns.fso":         { requires: ["ns.siteopp"] },
+  "ns.fr":          { requires: ["ns.fso"] },
+  "ns.edi":         { requires: ["ns.fr"] },
+  "ns.if":          { requires: ["ns.edi"] },
+};
+
 const DEPENDENCIES = {
   "sf.opportunity": [
     { key: "sf.account", required: true,  reason: "Opportunity needs a parent Account" },
@@ -4143,8 +4160,6 @@ function renderAcCoverage(acs) {
     missing:  { pill: "",             label: () => "No records" },
   };
   const count = (a) => (a.groups || []).reduce((n, g) => n + g.records.length, 0);
-  const testable = acs.filter((a) => a.state !== "flag");
-  const covered = testable.filter((a) => count(a) > 0 || a.state === "check").length;
   const chip = (r) => {
     const ns = /netsuite/i.test(r.system || "");
     return `
@@ -4159,12 +4174,6 @@ function renderAcCoverage(acs) {
     <section class="acmap card">
       <div class="acmap-top">
         <h3>Acceptance criteria → test records</h3>
-        <div class="acmap-score">
-          <div class="acmap-score-num"><b>${covered}</b> of ${testable.length} covered</div>
-          <div class="acmap-bar" aria-hidden="true">
-            ${acs.map((a) => `<span class="acmap-seg is-${a.state === "covered" && !count(a) ? "missing" : a.state}"></span>`).join("")}
-          </div>
-        </div>
       </div>
       ${acs.map((a) => {
         const n = count(a);
@@ -4188,6 +4197,24 @@ function renderAcCoverage(acs) {
       }).join("")}
     </section>
   `;
+}
+
+/* Collapsible Salesforce / NetSuite record group on the request page (demo and live).
+   Open by default; a group the user closes stays closed for that request across re-renders. */
+const sysGroupClosed = new Set();
+function sysGroupHtml(reqId, sys, countText, innerHtml) {
+  const ns = /netsuite/i.test(sys);
+  const key = String(reqId) + ":" + (ns ? "ns" : "sf");
+  return `
+    <details class="sys-group" data-sys-group="${escapeAttr(key)}" ${sysGroupClosed.has(key) ? "" : "open"}
+      ontoggle="sysGroupClosed[this.open ? 'delete' : 'add'](this.dataset.sysGroup)">
+      <summary class="sys-group-head" title="Collapse or expand">
+        <span class="sys-chevron" aria-hidden="true">▾</span>
+        <span class="sys-head ${ns ? "sys-head-ns" : "sys-head-sf"}">${ns ? "NetSuite" : "Salesforce"}</span>
+        <span class="sys-group-count">${escapeAttr(countText)}</span>
+      </summary>
+      <div class="sys-group-body">${innerHtml}</div>
+    </details>`;
 }
 
 /* Draft state (what the user is building across pages) */
@@ -4278,6 +4305,8 @@ function generateRecord(catalogKey, index) {
       name = `OPP-${100000 + Math.floor(Math.random() * 899999)}`; break;
     case "ns.dso":
       name = `DSO-${70000 + Math.floor(Math.random() * 29999)}`; break;
+    case "ns.edi":
+      name = `EDI-${80000 + Math.floor(Math.random() * 19999)}`; break;
     case "ns.purchaseorder":
       name = `PO-${10000 + Math.floor(Math.random() * 89999)}`; break;
     case "ns.revarrangement":
@@ -4324,7 +4353,7 @@ function generateFromSelections(selections) {
         const pool = (typeof SEARCH_CANDIDATES !== "undefined" && SEARCH_CANDIDATES[sel.key]) || [];
         if (!meta || !item.productId) return;
         // a typed Internal ID may not be in the sample pool: link it by ID
-        const src = pool.find((c) => c.id === item.productId) || { id: item.productId, name: `${meta.label} ${item.productId}`, fields: null };
+        const src = pool.find((c) => c.id === item.productId) || { id: item.productId, name: item.name || `${meta.label} ${item.productId}`, fields: null };
         const url = sel.key.startsWith("sf.")
           ? `https://amplify.lightning.force.com/lightning/r/${meta.label}/${src.id}/view`
           : `https://system.netsuite.com/app/common/item/item.nl?id=${src.id}`;
@@ -4614,6 +4643,50 @@ function renderJiraMarkup(text) {
 /* ---------- Super Minions kit ----------
    The minion drawing is the logo, and every walking minion reuses it. */
 const MINION_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" width="30" height="35" aria-hidden="true"> <g stroke="#14213d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"> <path d="M70 150 C40 190 30 230 22 262 C60 250 90 255 120 262 C150 255 180 250 218 262 C210 230 200 190 170 150 Z" fill="#e63946"/> <path d="M60 236 C80 230 100 236 120 240" fill="none" stroke="#b3202c" stroke-width="3"/> <path d="M92 222 L88 256 Q88 264 98 264 L112 264 Q116 264 115 256 L113 222 Z" fill="#ffffff"/> <path d="M128 222 L127 256 Q126 264 132 264 L146 264 Q154 264 153 256 L149 222 Z" fill="#ffffff"/> <path d="M78 168 Q52 176 48 200 Q47 210 57 210 Q64 208 66 198 Q70 186 84 182 Z" fill="#ffffff"/> <path d="M162 168 Q188 176 192 200 Q193 210 183 210 Q176 208 174 198 Q170 186 156 182 Z" fill="#ffffff"/> <path d="M78 150 Q120 138 162 150 Q172 190 158 226 Q120 236 82 226 Q68 190 78 150 Z" fill="#ffffff"/> <path d="M104 172 Q120 166 136 172 L134 196 Q120 210 106 196 Z" fill="#ffffff" stroke-width="3.5"/> <line x1="120" y1="40" x2="120" y2="22"/> <circle cx="120" cy="18" r="10" fill="#ffcc00"/> <rect x="30" y="74" width="22" height="46" rx="11" fill="#ffcc00"/> <rect x="188" y="74" width="22" height="46" rx="11" fill="#ffcc00"/> <ellipse cx="120" cy="98" rx="76" ry="62" fill="#ffffff"/> <rect x="62" y="66" width="116" height="62" rx="31" fill="#14213d"/> </g> <path d="M76 82 Q82 72 96 70" fill="none" stroke="#3a4a6b" stroke-width="4" stroke-linecap="round"/> <g fill="none" stroke="#22d3ee" stroke-width="7" stroke-linecap="round"> <path d="M86 104 Q97 88 108 104"/> <path d="M132 104 Q143 88 154 104"/> </g> <g fill="none" stroke="#14213d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M113 179 L107 185 L113 191"/> <path d="M127 179 L133 185 L127 191"/> <path d="M123 177 L117 193"/> </g> </svg>`;
+
+/* Super Minion chats: mark the box "Waiting for your answer" while its last message is a question,
+   and put the cursor in the answer box (without scrolling the page). */
+function watchMinionChats() {
+  document.querySelectorAll(".claude-chat").forEach((box) => {
+    const log = box.querySelector(".claude-chat-log");
+    const input = box.querySelector(".claude-chat-form input");
+    if (!log || box.dataset.watched) return;
+    box.dataset.watched = "1";
+    let wasAsking = false;
+    // Typing: let the minion rest while the user writes an answer
+    const syncTyping = () => box.classList.toggle("is-typing", !!(input && input.value.trim()));
+    if (input) {
+      input.addEventListener("input", syncTyping);
+      input.form && input.form.addEventListener("submit", () => setTimeout(syncTyping, 0));
+    }
+    // New reply from Super Minion: header goes deep orange for a few seconds (questions keep it on via is-asking)
+    let seenReplies = 0, newTimer = null;
+    const update = () => {
+      syncTyping();
+      const replies = log.querySelectorAll(".chat-msg.claude:not(.typing)").length;
+      if (replies > seenReplies) {
+        box.classList.add("has-new");
+        clearTimeout(newTimer);
+        newTimer = setTimeout(() => box.classList.remove("has-new"), 4000);
+      } else if (replies < seenReplies) box.classList.remove("has-new"); // chat restarted
+      seenReplies = replies;
+      const msgs = log.querySelectorAll(".chat-msg:not(.typing)");
+      const last = msgs[msgs.length - 1];
+      const asking = !!last && last.classList.contains("claude") && last.textContent.includes("?")
+        && !box.querySelector(".claude-chat-form[hidden]");
+      box.classList.toggle("is-asking", asking);
+      if (asking && !wasAsking && input && box.offsetParent && document.activeElement !== input
+          && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) {
+        input.focus({ preventScroll: true });
+      }
+      wasAsking = asking;
+    };
+    new MutationObserver(update).observe(log, { childList: true, subtree: true, characterData: true });
+    update();
+  });
+}
+document.addEventListener("DOMContentLoaded", watchMinionChats);
+if (document.readyState !== "loading") watchMinionChats();
 const ANALYZE_MS = 2000; // how long the "Analyzing…" screen shows (ms)
 const JIRA_BASE_URL = "https://amplify.atlassian.net";
 /* Link straight to the bot's comment on the ticket (falls back to the ticket if there's no comment id). */
@@ -4928,88 +5001,53 @@ function renderTopbar(activeKey) {
       });
     }
 
-    /* -------- Catalog tab (New Request) -------- */
+    /* -------- Catalog tab (New Request) --------
+       Tiles with a quantity. Picking a record auto-adds what it needs (DEPENDENCIES + the RECORD_CHAIN order).
+       Super Minion (under the title) picks tiles from what you type and asks follow-up questions, like an existing record to model the new ones after.
+       Demo only: the questions are scripted here. */
     function wireCatalogTab() {
-      const selections = {};
+      const selections = {};      // key -> { qty, autoAddedFor, autoReason, autoRequired }
       let catalogSystem = "both";
+      const modelAfter = {};      // key -> { id } from chat answers
+      const inScope = (k) => catalogSystem === "both" || k.startsWith(catalogSystem + ".");
 
-      function renderCatalog() {
-        const creatable = OBJECT_CATALOG.filter((o) => o.mode !== "select");
-        const sf = creatable.filter((o) => o.system === "Salesforce");
-        const ns = creatable.filter((o) => o.system === "Netsuite");
-        document.getElementById("gridSf").innerHTML = sf.map(catalogCard).join("");
-        document.getElementById("gridNs").innerHTML = ns.map(catalogCard).join("");
-        document.getElementById("sfSection").style.display = catalogSystem === "ns" ? "none" : "";
-        document.getElementById("nsSection").style.display = catalogSystem === "sf" ? "none" : "";
-        Object.keys(selections).forEach((k) => {
-          if (catalogSystem === "sf" && k.startsWith("ns.")) delete selections[k];
-          if (catalogSystem === "ns" && k.startsWith("sf.")) delete selections[k];
-        });
-        wireCatalogCards();
-        refreshCatalogSummary();
-      }
-
-      document.querySelectorAll("[data-cat-sys]").forEach((btn) => {
-        btn.onclick = () => {
-          document.querySelectorAll("[data-cat-sys]").forEach((b) => b.classList.remove("on"));
-          btn.classList.add("on");
-          catalogSystem = btn.dataset.catSys;
-          renderCatalog();
+      /* Everything a key needs: DEPENDENCIES plus every record before it in the chain */
+      function needsFor(key) {
+        const out = resolveDependencies(key).map((d) => ({ ...d }));
+        const seen = new Set(out.map((d) => d.key));
+        const walk = (k) => {
+          const n = RECORD_CHAIN[k];
+          if (!n) return;
+          n.requires.concat(catalogSystem === "both" ? n.requiresWithSf || [] : []).forEach((r) => {
+            if (!seen.has(r)) { seen.add(r); out.push({ key: r, required: true, reason: `${labelFor(k)} needs a ${labelFor(r)} before it` }); }
+            else { const d = out.find((x) => x.key === r); if (d) d.required = true; }
+            resolveDependencies(r).forEach((d) => { if (!seen.has(d.key)) { seen.add(d.key); out.push({ ...d }); } });
+            walk(r);
+          });
         };
-      });
-
-      /* Line under the Internal ID box: what will happen, or a hint when the ID looks wrong */
-      function existingNote(o, id) {
-        id = String(id || "").trim();
-        if (!id) return `Uses an existing ${escapeAttr(o.label)}; no new record is created.`;
-        if (o.system === "Netsuite" && !/^\d+$/.test(id)) return `<span class="use-existing-warn">NetSuite Internal IDs are numbers.</span>`;
-        return `🔗 Will use ${escapeAttr(o.label)} <strong>${escapeAttr(id)}</strong>; no new record is created.`;
+        walk(key);
+        return out;
       }
 
       function catalogCard(o) {
         const sel = selections[o.key];
-        const selected = sel ? "selected" : "";
-        const qty = sel ? sel.qty : "";
-        const selMode = sel && sel.mode === "select" ? "select" : "create";
         const autoChip = sel && sel.autoAddedFor
-          ? `<div class="auto-dep-chip" title="${sel.autoReason || ""}">
+          ? `<div class="auto-dep-chip" title="${escapeAttr(sel.autoReason || "")}">
                <span class="auto-dep-dot">✓</span>
                Auto-added for ${labelFor(sel.autoAddedFor)}${sel.autoRequired ? "" : " (suggested)"}
              </div>`
           : "";
-        // Selected tile: create new records, or use an existing one by Internal ID
-        const modeToggle = sel
-          ? `<div class="catalog-mode-seg" onclick="event.stopPropagation();">
-               <button type="button" data-mode-toggle="${o.key}" data-mode="create" class="${selMode === "create" ? "on" : ""}">+ Create new</button>
-               <button type="button" data-mode-toggle="${o.key}" data-mode="select" class="${selMode === "select" ? "on" : ""}">🔗 Use existing</button>
+        const qtyRegion = sel
+          ? `<div class="quantity" onclick="event.stopPropagation();">
+               <label>Qty:</label>
+               <input type="number" min="1" max="20" value="${sel.qty}" placeholder="0" data-qty="${o.key}" />
              </div>`
           : "";
-
-        let bodyRegion = "";
-        if (sel && selMode === "select") {
-          const existingId = sel.linkedItems && sel.linkedItems[0] ? sel.linkedItems[0].productId : "";
-          bodyRegion = `
-            <div class="use-existing-panel" onclick="event.stopPropagation();">
-              <label class="use-existing-label" for="existing-${o.key}">Internal ID</label>
-              <input type="text" class="use-existing-input" id="existing-${o.key}" data-existing-id="${o.key}"
-                value="${escapeAttr(existingId)}" placeholder="Paste an Internal ID" autocomplete="off" spellcheck="false" />
-              <div class="use-existing-preview" data-existing-note="${o.key}">${existingNote(o, existingId)}</div>
-            </div>
-          `;
-        } else if (sel) {
-          bodyRegion = `
-            <div class="quantity" onclick="event.stopPropagation();">
-              <label>Qty:</label>
-              <input type="number" min="1" max="20" value="${qty}" placeholder="0" data-qty="${o.key}" />
-            </div>
-          `;
-        }
-
         const helpIcon = o.help
           ? `<button type="button" class="help-icon" data-help-key="${o.key}" title="Click for details" aria-label="What is ${o.label}?">?</button>`
           : "";
         return `
-          <div class="catalog-card ${selected}" data-key="${o.key}">
+          <div class="catalog-card ${sel ? "selected" : ""}" data-key="${o.key}">
             <div class="pill ${o.system === "Salesforce" ? "pill-sf" : "pill-ns"}" style="margin-bottom:8px;">${o.system}</div>
             <div class="catalog-head-row">
               <h4>${o.label}</h4>
@@ -5017,34 +5055,24 @@ function renderTopbar(activeKey) {
             </div>
             <p>${o.desc}</p>
             ${autoChip}
-            ${modeToggle}
-            ${bodyRegion}
+            ${qtyRegion}
           </div>
         `;
       }
 
       function applyDependencies(parentKey) {
-        const deps = resolveDependencies(parentKey);
-        const added = [];
-        deps.forEach((d) => {
-          if (catalogSystem === "sf" && !d.key.startsWith("sf.")) return;
-          if (catalogSystem === "ns" && !d.key.startsWith("ns.")) return;
-          if (selections[d.key]) return;
-          selections[d.key] = {
-            qty: 1,
-            autoAddedFor: parentKey,
-            autoReason: d.reason,
-            autoRequired: !!d.required,
-          };
-          added.push(d);
+        needsFor(parentKey).forEach((d) => {
+          if (!inScope(d.key) || selections[d.key]) return;
+          const meta = catalogByKey(d.key);
+          if (!meta || meta.mode === "select") return;
+          selections[d.key] = { qty: 1, autoAddedFor: parentKey, autoReason: d.reason, autoRequired: !!d.required };
         });
-        return added;
       }
 
       function wireCatalogCards() {
-        document.querySelectorAll(".catalog-card").forEach((card) => {
+        document.querySelectorAll(".catalog-card[data-key]").forEach((card) => {
           card.onclick = (e) => {
-            if (e.target.closest(".use-existing-panel, .catalog-mode-seg, .quantity")) return;
+            if (e.target.closest(".quantity, .help-icon")) return;
             const key = card.dataset.key;
             if (selections[key]) delete selections[key];
             else {
@@ -5059,53 +5087,16 @@ function renderTopbar(activeKey) {
             const key = e.target.dataset.qty;
             const v = Math.max(0, Math.min(20, Number(e.target.value) || 0));
             if (v === 0) { delete selections[key]; renderCatalog(); return; }
-            const wasNew = !selections[key];
             selections[key] = { ...(selections[key] || {}), qty: v };
-            if (wasNew) { applyDependencies(key); renderCatalog(); return; }
-            refreshCatalogSummary();
-            const card = e.target.closest(".catalog-card");
-            card.classList.toggle("selected", v > 0);
-          };
-        });
-        document.querySelectorAll("[data-mode-toggle]").forEach((btn) => {
-          btn.onclick = (e) => {
-            e.stopPropagation();
-            const key = btn.dataset.modeToggle;
-            const nextMode = btn.dataset.mode;
-            if (!selections[key]) return;
-            selections[key].mode = nextMode;
-            if (nextMode === "select") {
-              delete selections[key].modelAfter;
-              if (!selections[key].linkedItems) selections[key].linkedItems = [];
-            } else {
-              selections[key].linkedItems = [];
-            }
-            renderCatalog();
-            if (nextMode === "select") document.querySelector(`[data-existing-id="${key}"]`)?.focus();
-          };
-        });
-        // Typing an Internal ID: update in place (no re-render) so the cursor stays put
-        document.querySelectorAll("[data-existing-id]").forEach((input) => {
-          input.oninput = () => {
-            const key = input.dataset.existingId;
-            if (!selections[key]) return;
-            const id = input.value.trim();
-            const valid = id && !(key.startsWith("ns.") && !/^\d+$/.test(id));
-            selections[key].linkedItems = valid ? [{ productId: id, qty: 1 }] : [];
-            const note = document.querySelector(`[data-existing-note="${key}"]`);
-            if (note) note.innerHTML = existingNote(catalogByKey(key), id);
             refreshCatalogSummary();
           };
-          input.onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
         });
         document.querySelectorAll("[data-help-key]").forEach((btn) => {
           btn.onclick = (e) => {
             e.stopPropagation();
             e.preventDefault();
-            const key = btn.dataset.helpKey;
-            const o = catalogByKey(key);
-            if (!o) return;
-            openHelpPopover(btn, o);
+            const o = catalogByKey(btn.dataset.helpKey);
+            if (o) openHelpPopover(btn, o);
           };
         });
       }
@@ -5138,53 +5129,245 @@ function renderTopbar(activeKey) {
         }, 0);
       }
 
+      /* ---- Super Minion chat (top right) ---- */
+      const chat = { asked: new Set(), queue: [], current: null, answers: [], answered: 0, wrapped: false, hold: false };
+      const chatLog = document.getElementById("catalogChatLog");
+      const chatInput = document.getElementById("catalogChatInput");
+      document.getElementById("catalogChatAvatar").innerHTML = MINION_LOGO_SVG;
+      chatLog.innerHTML = "";
+      function chatAdd(who, text) {
+        const el = document.createElement("div");
+        el.className = `chat-msg ${who}`;
+        el.textContent = text;
+        chatLog.appendChild(el);
+        chatLog.scrollTop = chatLog.scrollHeight;
+        return el;
+      }
+      function chatNext() {
+        if (chat.current || chat.hold) return;
+        const q = chat.queue.shift();
+        if (!q) {
+          if (chat.answered && !chat.wrapped) {
+            chat.wrapped = true;
+            chatAdd("claude", "Thanks! I've added your answers to this request. Hit Generate when you're ready.");
+          }
+          return;
+        }
+        chat.current = q;
+        const typing = chatAdd("claude typing", "Super Minion is typing…");
+        setTimeout(() => { typing.remove(); chatAdd("claude", q.text); }, 600);
+      }
+      const saidNo = (t) => /^\s*(no|nope|none|n\/a|skip|not really|nah)\b/i.test(t) && !/\d/.test(t);
+      const findId = (t) => (t.match(/\b(?=[A-Za-z0-9-]*\d)[A-Za-z0-9-]{3,24}\b/) || [])[0];
+      /* Which selected record does an answer talk about? Looks for a record name, else uses fallback */
+      function recordNamedIn(text, fallback) {
+        const t = text.toLowerCase();
+        const keys = Object.keys(selections).sort((a, b) => labelFor(b).length - labelFor(a).length);
+        return keys.find((k) => t.includes(labelFor(k).toLowerCase())) || fallback;
+      }
+      function modelQuestion(key) {
+        const firstOpp = Object.keys(selections).find((k) => /opportunity$/.test(k) && k !== "ns.siteopp");
+        const name = `${catalogByKey(key).system === "Salesforce" ? "Salesforce" : "NetSuite"} ${labelFor(key)}`;
+        const others = Object.keys(selections).filter((k) => k !== key).length;
+        return {
+          text: others && firstOpp
+            ? `You picked ${name}. Is there an existing Opportunity, or another record, you'd like me to model the new records after? Paste its Internal ID, or say no.`
+            : `You picked ${name}. Is there an existing ${labelFor(key)} you'd like me to model it after? Paste its Internal ID, or say no.`,
+          handle: (ans) => {
+            if (saidNo(ans)) return "No problem. I'll build them fresh.";
+            const id = findId(ans);
+            if (!id) return "Got it, I've noted that.";
+            const target = recordNamedIn(ans, firstOpp && others ? firstOpp : key);
+            modelAfter[target] = { id };
+            return `Got it. I'll model the new ${labelFor(target)} after ${id}.`;
+          },
+        };
+      }
+      /* Queue questions for anything newly picked */
+      function chatOnSelection() {
+        const added = [];
+        Object.keys(selections).filter((k) => !selections[k].autoAddedFor).forEach((k) => {
+          if (!chat.asked.has(k)) { chat.asked.add(k); added.push(modelQuestion(k)); }
+        });
+        if (selections["ns.siteopp"] && !chat.asked.has("sites")) {
+          chat.asked.add("sites");
+          added.push({
+            text: "How many Site Opportunities (schools) should I create? I'll make one FSO for each.",
+            handle: (ans) => {
+              if (!/\d/.test(ans)) return "I'll start with one school.";
+              const n = Math.max(1, Math.min(20, parseInt(ans.match(/\d+/)[0], 10)));
+              ["ns.siteopp", "ns.fso"].forEach((k) => { if (selections[k]) selections[k].qty = n; });
+              renderCatalog();
+              return `${n} school${n === 1 ? "" : "s"} it is: ${n} Site Opportunit${n === 1 ? "y" : "ies"}${selections["ns.fso"] ? ` and ${n} FSO${n === 1 ? "" : "s"}` : ""}.`;
+            },
+          });
+        }
+        if (added.length && !chat.asked.has("else")) {
+          chat.asked.add("else");
+          added.push({ last: true, text: "Anything else I should know, like a customer, product or dates?", handle: (ans) => (saidNo(ans) ? "Great, that's everything." : "Thanks, I've noted that.") });
+        }
+        if (!added.length) return;
+        const all = chat.queue.concat(added);
+        chat.queue = all.filter((q) => !q.last).concat(all.filter((q) => q.last)); // keep "anything else" last
+        chat.wrapped = false;
+        chatNext();
+      }
+      /* ---- Pick records from what the user types ("I need FSO", "add 3 FSOs", "remove the BSO") ---- */
+      // [key, pattern]. Short abbreviations are case-sensitive so words like "if" or "for" don't match.
+      const RECORD_WORDS = [
+        ["ns.fso", /\bfulfill?ment sales orders?\b/i], ["ns.fso", /\bFSOs?\b/],
+        ["ns.dso", /\bdeal sales orders?\b/i], ["ns.dso", /\bDSOs?\b/],
+        ["ns.bso", /\bblanket sales orders?\b/i], ["ns.bso", /\bBSOs?\b/],
+        ["ns.siteopp", /\bsite opp(ortunit(y|ies)|s)?\b/i],
+        ["ns.fr", /\bfulfill?ment requests?\b/i], ["ns.fr", /\bFRs?\b/],
+        ["ns.if", /\bitem fulfill?ments?\b/i], ["ns.if", /\bIFs?\b/],
+        ["ns.edi", /\bEDI( dispatch(es)?)?\b/i],
+        ["ns.revarrangement", /\brev(enue)? arrangements?\b/i],
+        ["ns.purchaseorder", /\bpurchase orders?\b/i], ["ns.purchaseorder", /\bPOs?\b/],
+        ["ns.invoice", /\binvoices?\b/i], ["ns.vendor", /\bvendors?\b/i], ["ns.customer", /\bcustomers?\b/i],
+        ["ns.opportunity", /\b(netsuite|ns) opp(ortunit(y|ies)|s)?\b/i],
+        ["sf.opportunity", /\b(salesforce|sf) opp(ortunit(y|ies)|s)?\b/i],
+        ["opportunity", /\bopp(ortunit(y|ies)|s)?\b/i],   // system decided below
+        ["sf.order", /\b(salesforce|sf) orders?\b/i],
+        ["sf.quote", /\bquotes?\b/i], ["sf.contract", /\bcontracts?\b/i], ["sf.case", /\bcases?\b/i],
+        ["sf.lead", /\bleads?\b/i], ["sf.contact", /\bcontacts?\b/i], ["sf.account", /\baccounts?\b/i],
+      ];
+      const PICK_VERB = /\b(need|add|select|pick|want|include|also|give me|create|build|make|plus)\b/i;
+      const DROP_VERB = /\b(remove|drop|unselect|deselect|don'?t need|do not need|no longer need|take out|without)\b/i;
+      /* Returns [{ key, qty }] for records named in text, in the order they appear */
+      function recordsInText(text) {
+        let rest = text;
+        const found = [];
+        RECORD_WORDS.forEach(([key, re]) => {
+          const m = rest.match(re);
+          if (!m) return;
+          const before = rest.slice(0, m.index);
+          const num = before.match(/(\d+)\s*(x\s*)?$/i);
+          rest = before + " ".repeat(m[0].length) + rest.slice(m.index + m[0].length); // consume so "site opp" isn't also "opp"
+          if (key === "opportunity") key = catalogSystem === "ns" || /\bnetsuite\b/i.test(text) ? "ns.opportunity" : "sf.opportunity";
+          const meta = catalogByKey(key);
+          if (!meta || meta.hideInCatalog || !inScope(key) || found.some((f) => f.key === key)) return;
+          found.push({ key, qty: num ? Math.max(1, Math.min(20, Number(num[1]))) : null, at: m.index });
+        });
+        return found.sort((a, b) => a.at - b.at);
+      }
+      // "Salesforce Opportunity" / "NetSuite Opportunity" when two catalog records share a label
+      const chatName = (k) => {
+        const label = labelFor(k);
+        if (OBJECT_CATALOG.filter((o) => o.label === label).length < 2) return label;
+        return `${k.startsWith("sf.") ? "Salesforce" : "NetSuite"} ${label}`;
+      };
+      const listNames = (keys) => {
+        const n = keys.map(chatName);
+        return n.length < 2 ? n.join("") : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
+      };
+      /* Select / deselect the tiles named in text. Returns a reply, or null when no records were named. */
+      function pickFromChat(text) {
+        const found = recordsInText(text);
+        if (!found.length) return null;
+        if (DROP_VERB.test(text)) {
+          const gone = found.filter((f) => selections[f.key]).map((f) => f.key);
+          gone.forEach((k) => delete selections[k]);
+          renderCatalog();
+          return gone.length ? `Removed ${listNames(gone)}.` : `${listNames(found.map((f) => f.key))} wasn't selected.`;
+        }
+        const before = new Set(Object.keys(selections));
+        found.forEach((f) => {
+          if (!selections[f.key]) { selections[f.key] = { qty: f.qty || 1 }; applyDependencies(f.key); }
+          else {
+            if (selections[f.key].autoAddedFor) selections[f.key] = { qty: selections[f.key].qty }; // now picked on purpose
+            if (f.qty) selections[f.key].qty = f.qty;
+          }
+        });
+        renderCatalog();
+        const picked = found.map((f) => f.key);
+        const extra = Object.keys(selections).filter((k) => !before.has(k) && !picked.includes(k));
+        flashTiles(picked);
+        const qtyNote = found.filter((f) => f.qty && f.qty > 1).map((f) => `${f.qty} × ${chatName(f.key)}`);
+        return `Selected ${listNames(picked)} below${qtyNote.length ? ` (${qtyNote.join(", ")})` : ""}.`
+          + (extra.length ? ` I also added ${extra.length} related record${extra.length === 1 ? "" : "s"} it needs: ${listNames(extra)}.` : "");
+      }
+      function flashTiles(keys) {
+        keys.forEach((k) => {
+          const card = document.querySelector(`.catalog-card[data-key="${k}"]`);
+          if (!card) return;
+          card.classList.remove("chat-picked");
+          void card.offsetWidth; // restart the animation
+          card.classList.add("chat-picked");
+        });
+      }
+
+      document.getElementById("catalogChatForm").onsubmit = (e) => {
+        e.preventDefault();
+        const text = chatInput.value.trim();
+        if (!text) return;
+        chatAdd("user", text);
+        chatInput.value = "";
+        const q = chat.current;
+        // With a question pending, record names only pick tiles when the message clearly asks for it
+        // ("yes, opportunity 4471234" is an answer, "also add an invoice" is a pick).
+        const wantsPick = !q || PICK_VERB.test(text) || DROP_VERB.test(text);
+        chat.hold = true; // let our reply land before the next question
+        const picked = wantsPick ? pickFromChat(text) : null;
+        let reply;
+        if (picked && q && !/\d{3,}/.test(text)) reply = picked; // keep the pending question open
+        else {
+          chat.answers.push({ question: q ? q.text : "Note", answer: text });
+          if (q) chat.answered += 1;
+          chat.current = null;
+          reply = q ? (picked ? picked + " " : "") + q.handle(text) : picked || "Noted. I'll include that with the request.";
+        }
+        const typing = chatAdd("claude typing", "Super Minion is typing…");
+        setTimeout(() => {
+          typing.remove();
+          chatAdd("claude", reply);
+          chat.hold = false;
+          if (chat.current && picked) chatAdd("claude", chat.current.text); // re-ask what's still open
+          chatNext();
+        }, 500);
+      };
+      chatAdd("claude", "Hi! Tell me what you need (like \"I need an FSO\"), or click the records below. I'll ask a few quick questions so I build the right test data.");
+
+      /* ---- Summary + Generate ---- */
       function refreshCatalogSummary() {
         const keys = Object.keys(selections);
-        const total = keys.reduce((s, k) => {
-          const sel = selections[k];
-          if (!sel) return s;
-          if (sel.mode === "select") {
-            return s + (sel.linkedItems || []).reduce((a, i) => a + Number(i.qty || 1), 0);
-          }
-          return s + Number(sel.qty || 0);
-        }, 0);
-        const incomplete = keys.some((k) => {
-          const sel = selections[k];
-          return sel && sel.mode === "select" && (!sel.linkedItems || !sel.linkedItems.length);
-        });
         document.getElementById("catalogCount").textContent = keys.length;
-        document.getElementById("catalogTotal").textContent = total;
-        document.getElementById("generateFromCatalog").disabled = !keys.length || incomplete;
+        document.getElementById("catalogTotal").textContent = keys.reduce((s, k) => s + Number(selections[k].qty || 0), 0);
+        document.getElementById("generateFromCatalog").disabled = !keys.length;
       }
+
+      function renderCatalog() {
+        Object.keys(selections).forEach((k) => { if (!inScope(k)) delete selections[k]; });
+        const creatable = OBJECT_CATALOG.filter((o) => o.mode !== "select" && !o.hideInCatalog);
+        document.getElementById("gridSf").innerHTML = creatable.filter((o) => o.system === "Salesforce").map(catalogCard).join("");
+        document.getElementById("gridNs").innerHTML = creatable.filter((o) => o.system === "Netsuite").map(catalogCard).join("");
+        document.getElementById("sfSection").style.display = catalogSystem === "ns" ? "none" : "";
+        document.getElementById("nsSection").style.display = catalogSystem === "sf" ? "none" : "";
+        wireCatalogCards();
+        refreshCatalogSummary();
+        chatOnSelection();
+      }
+
+      document.querySelectorAll("[data-cat-sys]").forEach((btn) => {
+        btn.onclick = () => {
+          document.querySelectorAll("[data-cat-sys]").forEach((b) => b.classList.remove("on"));
+          btn.classList.add("on");
+          catalogSystem = btn.dataset.catSys;
+          renderCatalog();
+        };
+      });
 
       document.getElementById("generateFromCatalog").onclick = () => {
         const sels = Object.keys(selections).map((k) => {
           const s = selections[k];
-          let why;
-          if (s.mode === "select") {
-            const pool = SEARCH_CANDIDATES[k] || [];
-            const linked = (s.linkedItems || []).map((li) => (pool.find((c) => c.id === li.productId) || {}).name || `Internal ID ${li.productId}`).join(", ");
-            const forPart = s.autoAddedFor ? ` (for ${labelFor(s.autoAddedFor)})` : "";
-            why = `Linked existing ${labelFor(k)}${forPart}${linked ? " — " + linked : ""}`;
-          } else if (s.modelAfter) {
-            why = `Added from catalog — modeled after ${s.modelAfter.label} ${s.modelAfter.id}`;
-          } else if (s.autoAddedFor) {
-            why = `Auto-added for ${labelFor(s.autoAddedFor)} — ${s.autoReason}`;
-          } else {
-            why = "Added from catalog";
-          }
-          const payload = { key: k, qty: s.qty, why, modelAfter: s.modelAfter || null };
-          if (s.mode === "select") {
-            payload.mode = "select";
-            payload.linkedItems = s.linkedItems || [];
-          }
-          return payload;
+          return {
+            key: k,
+            qty: s.qty,
+            why: s.autoAddedFor ? `Auto-added for ${labelFor(s.autoAddedFor)} — ${s.autoReason}` : "Added from catalog",
+            modelAfter: modelAfter[k] ? { id: modelAfter[k].id, name: `${labelFor(k)} ${modelAfter[k].id}`, label: labelFor(k), url: "#" } : null,
+          };
         });
-        saveDraft({
-          jiraKey: null,
-          jiraTitle: "Ad-hoc request",
-          selections: sels,
-        });
+        saveDraft({ jiraKey: null, jiraTitle: "Ad-hoc request", selections: sels, chatAnswers: chat.answers });
         location.hash = "#results";
       };
 
@@ -5431,7 +5614,7 @@ function renderTopbar(activeKey) {
           if (runId !== analyzeRunId) return;
           showComingSoon(
             `${ticket.key} · ${ticket.title}`,
-            `Read from Jira just now. We found ${ticket.acceptanceCriteria.length} acceptance criteria, but building test data for this ticket is coming soon.`
+            `We found ${ticket.acceptanceCriteria.length} acceptance criteria, but building test data for this ticket is coming soon.`
           );
         }, ANALYZE_MS);
         return;
@@ -5458,11 +5641,8 @@ function renderTopbar(activeKey) {
 
         document.getElementById("jKey").textContent = ticket.key;
         document.getElementById("jTitle").textContent = ticket.title;
-        document.getElementById("jStatus").textContent = ticket.status;
-        document.getElementById("jAssignee").textContent = ticket.assignee;
         document.getElementById("jSimNote").innerHTML = ticket.simulated
-          ? ' · <span class="pill pill-warn">Simulated for demo</span>' : "";
-        document.getElementById("jRead").hidden = !!ticket.simulated;
+          ? '<span class="pill pill-warn">Simulated for demo</span>' : "";
         const acCount = ticket.acceptanceCriteria.length;
         document.getElementById("acSub").textContent =
           `We found ${acCount} acceptance criteri${acCount === 1 ? "on" : "a"} and checked the ones we can build data for.`;
@@ -5627,8 +5807,7 @@ function renderTopbar(activeKey) {
         }
         function ask() {
           if (q >= questions.length) {
-            add("claude", "Thanks! I've added your answers to this request. Hit Submit request when you're ready.");
-            form.hidden = true;
+            add("claude", "Thanks! I've added your answers to this request. Message me anytime if something else comes up, or hit Submit request when you're ready.");
             return;
           }
           const typing = add("claude typing", "Super Minion is typing…");
@@ -5637,10 +5816,17 @@ function renderTopbar(activeKey) {
         form.onsubmit = (e) => {
           e.preventDefault();
           const text = input.value.trim();
-          if (!text || q >= questions.length) return;
+          if (!text) return;
           add("user", text);
-          chatAnswers.push({ question: questions[q], answer: text });
           input.value = "";
+          if (q >= questions.length) {
+            // questions are done: keep listening, save it as a note on the request
+            chatAnswers.push({ question: "Note", answer: text });
+            const typing = add("claude typing", "Super Minion is typing…");
+            setTimeout(() => { typing.remove(); add("claude", "Noted. I'll include that with the request."); }, 500);
+            return;
+          }
+          chatAnswers.push({ question: questions[q], answer: text });
           q++;
           ask();
         };
@@ -6664,7 +6850,7 @@ function renderTopbar(activeKey) {
         document.getElementById("heroTitle").textContent = "All records created";
         document.getElementById("heroSub").textContent = "Done — open any record below to jump into Salesforce or Netsuite.";
         const pill = document.getElementById("heroPill");
-        pill.textContent = "Success";
+        pill.textContent = "Completed";
         pill.className = "pill pill-good";
         const bubble = document.getElementById("minionSay");
         if (bubble) bubble.textContent = "All done! Your test records are ready.";
@@ -6921,13 +7107,8 @@ function renderTopbar(activeKey) {
       const recHost = document.getElementById("records");
       recHost.innerHTML = Object.keys(bySystem).map((sys) => {
         const items = bySystem[sys];
-        return `
-          <h4 style="margin: 16px 0 10px; color: var(--muted);">
-            <span class="sys-head ${sys === "Salesforce" ? "sys-head-sf" : "sys-head-ns"}">${sys === "Salesforce" ? "Salesforce" : "NetSuite"}</span>
-            <span style="margin-left: 8px;">${items.length} record${items.length === 1 ? "" : "s"}</span>
-          </h4>
-          ${items.map((rec) => renderResultCard(rec, sys)).join("")}
-        `;
+        return sysGroupHtml(r.id, sys, `${items.length} record${items.length === 1 ? "" : "s"}`,
+          items.map((rec) => renderResultCard(rec, sys)).join(""));
       }).join("");
 
       document.getElementById("requestMore").onclick = () => {

@@ -265,7 +265,7 @@ test('every run finished: success, request link, nothing simulated', async () =>
     page = open('#results?id=9', (b) => (b.action === 'status' ? { runs: [run('A', 'done', false), run('B', 'done', false)] } : base(b)));
     const { d } = page;
     await waitFor(() => d.getElementById('heroTitle').textContent === 'All records created', 'the finished state');
-    expect(d.getElementById('heroPill').textContent).toBe('Success');
+    expect(d.getElementById('heroPill').textContent).toBe('Completed');
     expect(d.getElementById('viewRequestBtn').getAttribute('href')).toBe('#detail?id=9');
     expect(d.getElementById('createdCount').textContent).toBe('6');
     expect(d.querySelector('.tda-sim-note')).toBeNull();
