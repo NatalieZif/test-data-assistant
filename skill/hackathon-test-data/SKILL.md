@@ -37,6 +37,9 @@ happen? Ask the ticket owner to add detail, or test it by hand.").
 - AC mentions license lines -> include the license lines on the Main Opp (they must NOT appear on any Site Opp).
 - AC mentions in stock, out of stock, backorder, committed or No Supply -> use the **stock-mix set** (below) instead of the
   prototype set. Out-of-stock lines are proven on the FSO, so these ACs need at least one Site Opp.
+- Every AC is Salesforce-only (Salesforce records, no NetSuite document) -> plan no NetSuite records. Mark those ACs
+  `verify` with the note "Salesforce records are on the page." Then offer the NetSuite side in one short question:
+  "Build the NetSuite Opportunity too? (yes/no)". If yes, plan the Main Opp as usual.
 - AC mentions kit, assembly, item group, item types or FR (fulfillment request) -> use the **item-type set** (below).
 - AC mentions Sample or Free Pilot -> see "Sample and Free Pilot" below.
 - AC mentions a purchase order, PO, vendor, restock or receiving -> a **purchase order plan** (see "Purchase orders" below),
