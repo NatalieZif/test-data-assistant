@@ -958,7 +958,8 @@ input::placeholder { color: var(--muted-2); }
   gap: 2px;
 }
 .catalog-mode-seg button {
-  padding: 4px 10px;
+  padding: 4px 8px;
+  white-space: nowrap;
   font-size: 11.5px;
   font-weight: 600;
   background: transparent;
@@ -2223,6 +2224,17 @@ input::placeholder { color: var(--muted-2); }
 /* states */
 .rp-node.is-target { border-color: var(--orange); background: #fff8f2; box-shadow: 0 8px 24px rgba(244,116,34,0.22); }
 .rp-node.is-required { border-style: dashed; border-color: var(--orange); background: #fffaf6; }
+.rp-node.is-default { border-style: solid; border-color: #c8cfdc; background: #f8f9fb; box-shadow: none; }
+.rp-tag-default { background: #eef0f5; color: var(--ink-2); text-transform: none; letter-spacing: 0; font-size: 10px; }
+.rp-row-default { font-size: 12.5px; margin-top: 0; }
+/* On catalog tiles the three choices are listed top to bottom */
+.catalog-card .catalog-mode-seg { display: flex; flex-direction: column; width: 100%; border-radius: 12px; gap: 2px; }
+.catalog-card .catalog-mode-seg button { text-align: left; border-radius: 9px; padding: 6px 10px; font-size: 12px; }
+.use-default-panel {
+  margin-top: 10px; padding: 10px;
+  background: #f6f7fa; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  font-size: 12.5px; color: var(--ink-2);
+}
 .rp-node.is-existing { border-style: solid; border-color: #7cc4e6; background: #f5fbfe; box-shadow: none; }
 .rp-node.is-dim { opacity: 0.45; }
 .rp-node.is-dim:hover { opacity: 0.9; }
@@ -3433,6 +3445,26 @@ function isSelectMode(catalogKey) {
    required: hard dependency (parent lookup); suggested: common
    companion the tester almost always wants.
    ============================================================= */
+/* "Default value": the standard sandbox test record used for an object when the tester doesn't need a specific one.
+   Fill in the Internal ID per object; blank means the team's standard record is chosen when the request runs. */
+const DEFAULT_RECORDS = {
+  // "ns.customer": { id: "", name: "Standard test Customer" },
+};
+function defaultRecordFor(key) {
+  const meta = catalogByKey(key) || {};
+  const d = DEFAULT_RECORDS[key] || {};
+  return { id: d.id || "", name: d.name || `Standard test ${meta.label || key}` };
+}
+function defaultNote(key) {
+  const d = defaultRecordFor(key);
+  return `⭐ Uses the <strong>${escapeAttr(d.name)}</strong>${d.id ? ` (${escapeAttr(d.id)})` : ""}; nothing is created.`;
+}
+/* Default value / Use existing / Create new buttons. attr = data attribute that carries the record key */
+function recordModeSeg(attr, key, mode) {
+  const b = (m, label) => `<button type="button" ${attr}="${key}" data-mode="${m}" class="${mode === m ? "on" : ""}">${label}</button>`;
+  return `<div class="catalog-mode-seg" onclick="event.stopPropagation();">${b("default", "⭐ Default value")}${b("select", "🔗 Use existing")}${b("create", "+ Create new")}</div>`;
+}
+
 /* Record path shown on the object catalog: lanes of record types in flow order.
    requires: records that must exist before this one can be created (direct only; resolved transitively).
    requiresWithSf: extra requirements when Salesforce is in scope (the NetSuite Opportunity comes from the SF Quote). */
@@ -4506,7 +4538,7 @@ function generateFromSelections(selections) {
         const pool = (typeof SEARCH_CANDIDATES !== "undefined" && SEARCH_CANDIDATES[sel.key]) || [];
         if (!meta || !item.productId) return;
         // a typed Internal ID may not be in the sample pool: link it by ID
-        const src = pool.find((c) => c.id === item.productId) || { id: item.productId, name: `${meta.label} ${item.productId}`, fields: null };
+        const src = pool.find((c) => c.id === item.productId) || { id: item.productId, name: item.name || `${meta.label} ${item.productId}`, fields: null };
         const url = sel.key.startsWith("sf.")
           ? `https://amplify.lightning.force.com/lightning/r/${meta.label}/${src.id}/view`
           : `https://system.netsuite.com/app/common/item/item.nl?id=${src.id}`;
@@ -5136,9 +5168,9 @@ function renderTopbar(activeKey) {
         const walk = (k) => pathRequires(k).forEach((r) => {
           if (out.has(r)) return;
           out.add(r);
-          if (!(honorExisting && pathMode(r) === "select")) walk(r);
+          if (!(honorExisting && pathMode(r) !== "create")) walk(r);
         });
-        if (!(honorExisting && pathMode(key) === "select")) walk(key);
+        if (!(honorExisting && pathMode(key) !== "create")) walk(key);
         return out;
       }
       /* Map key -> { role: "target" | "required", for: [target keys] } */
@@ -5163,7 +5195,10 @@ function renderTopbar(activeKey) {
           if (!info) return;
           const rec = pathRec[k] || {};
           const sel = { qty: Math.max(1, Number(rec.qty) || 1), fromPath: true };
-          if (pathMode(k) === "select") {
+          if (pathMode(k) === "default") {
+            sel.mode = "default";
+            sel.qty = 1;
+          } else if (pathMode(k) === "select") {
             sel.mode = "select";
             sel.linkedItems = validExistingId(k, (rec.existingId || "").trim()) ? [{ productId: rec.existingId.trim(), qty: 1 }] : [];
           }
@@ -5210,10 +5245,12 @@ function renderTopbar(activeKey) {
                   n += 1;
                   const info = inc.get(k);
                   const existing = info && pathMode(k) === "select";
-                  const state = (!info ? (any ? "is-dim" : "") : info.role === "target" ? "is-target" : "is-required") + (existing ? " is-existing" : "");
+                  const isDefault = info && pathMode(k) === "default";
+                  const state = (!info ? (any ? "is-dim" : "") : info.role === "target" ? "is-target" : "is-required") + (existing ? " is-existing" : "") + (isDefault ? " is-default" : "");
                   const next = keys[keys.indexOf(k) + 1];
                   const arrowOn = info && next && inc.has(next);
-                  const tag = existing ? '<span class="rp-tag rp-tag-existing">🔗 Existing</span>'
+                  const tag = isDefault ? '<span class="rp-tag rp-tag-default">⭐ Default</span>'
+                    : existing ? '<span class="rp-tag rp-tag-existing">🔗 Existing</span>'
                     : info && info.role === "required" ? `<span class="rp-tag rp-tag-req" title="Required to create ${info.for.map(pathName).join(", ")}">Required</span>` : "";
                   const flag = k === first ? '<span class="rp-flag rp-flag-start">Start</span>'
                     : k === ends ? `<span class="rp-flag rp-flag-end">${any ? "Ends here" : "Could end here"}</span>` : "";
@@ -5274,12 +5311,11 @@ function renderTopbar(activeKey) {
                     <div class="rp-row-name">${pathSys(k)} ${pathName(k)}</div>
                     <div class="rp-row-role">${info.role === "target" ? "Selected" : `Required to create ${info.for.map(pathName).join(", ")}`}</div>
                   </div>
-                  <div class="catalog-mode-seg" style="margin-top:0">
-                    <button type="button" data-path-mode="${k}" data-mode="create" class="${mode === "create" ? "on" : ""}">+ Create new</button>
-                    <button type="button" data-path-mode="${k}" data-mode="select" class="${mode === "select" ? "on" : ""}">🔗 Use existing</button>
-                  </div>
+                  ${recordModeSeg("data-path-mode", k, mode)}
                   <div class="rp-row-input">
-                    ${mode === "select"
+                    ${mode === "default"
+                      ? `<div class="rp-row-note rp-row-default">${defaultNote(k)}</div>`
+                      : mode === "select"
                       ? `<input type="text" class="use-existing-input" data-path-id="${k}" value="${escapeAttr(rec.existingId || "")}" placeholder="Paste an Internal ID" autocomplete="off" spellcheck="false" aria-label="${escapeAttr(o.label)} Internal ID" />
                          <div class="rp-row-note" data-path-note="${k}">${existingNote(o, rec.existingId)}</div>`
                       : `<label class="rp-qty">Qty <input type="number" min="1" max="20" value="${Math.max(1, Number(rec.qty) || 1)}" data-path-qty="${k}" /></label>`}
@@ -5365,23 +5401,20 @@ function renderTopbar(activeKey) {
         const sel = selections[o.key];
         const selected = sel ? "selected" : "";
         const qty = sel ? sel.qty : "";
-        const selMode = sel && sel.mode === "select" ? "select" : "create";
+        const selMode = sel && (sel.mode === "select" || sel.mode === "default") ? sel.mode : "create";
         const autoChip = sel && sel.autoAddedFor
           ? `<div class="auto-dep-chip" title="${sel.autoReason || ""}">
                <span class="auto-dep-dot">✓</span>
                Auto-added for ${labelFor(sel.autoAddedFor)}${sel.autoRequired ? "" : " (suggested)"}
              </div>`
           : "";
-        // Selected tile: create new records, or use an existing one by Internal ID
-        const modeToggle = sel
-          ? `<div class="catalog-mode-seg" onclick="event.stopPropagation();">
-               <button type="button" data-mode-toggle="${o.key}" data-mode="create" class="${selMode === "create" ? "on" : ""}">+ Create new</button>
-               <button type="button" data-mode-toggle="${o.key}" data-mode="select" class="${selMode === "select" ? "on" : ""}">🔗 Use existing</button>
-             </div>`
-          : "";
+        // Selected tile: default value, an existing record by Internal ID, or create new
+        const modeToggle = sel ? recordModeSeg("data-mode-toggle", o.key, selMode) : "";
 
         let bodyRegion = "";
-        if (sel && selMode === "select") {
+        if (sel && selMode === "default") {
+          bodyRegion = `<div class="use-default-panel" onclick="event.stopPropagation();">${defaultNote(o.key)}</div>`;
+        } else if (sel && selMode === "select") {
           const existingId = sel.linkedItems && sel.linkedItems[0] ? sel.linkedItems[0].productId : "";
           bodyRegion = `
             <div class="use-existing-panel" onclick="event.stopPropagation();">
@@ -5476,6 +5509,7 @@ function renderTopbar(activeKey) {
             } else {
               selections[key].linkedItems = [];
             }
+            if (nextMode === "default") { delete selections[key].modelAfter; selections[key].qty = 1; }
             renderCatalog();
             if (nextMode === "select") document.querySelector(`[data-existing-id="${key}"]`)?.focus();
           };
@@ -5557,7 +5591,10 @@ function renderTopbar(activeKey) {
         const sels = Object.keys(selections).map((k) => {
           const s = selections[k];
           let why;
-          if (s.mode === "select") {
+          if (s.mode === "default") {
+            const forPart = s.autoAddedFor ? ` (for ${labelFor(s.autoAddedFor)})` : "";
+            why = `Default value — ${defaultRecordFor(k).name}${forPart}`;
+          } else if (s.mode === "select") {
             const pool = SEARCH_CANDIDATES[k] || [];
             const linked = (s.linkedItems || []).map((li) => (pool.find((c) => c.id === li.productId) || {}).name || `Internal ID ${li.productId}`).join(", ");
             const forPart = s.autoAddedFor ? ` (for ${labelFor(s.autoAddedFor)})` : "";
@@ -5573,6 +5610,11 @@ function renderTopbar(activeKey) {
           if (s.mode === "select") {
             payload.mode = "select";
             payload.linkedItems = s.linkedItems || [];
+          } else if (s.mode === "default") {
+            const d = defaultRecordFor(k);
+            payload.mode = "select";
+            payload.qty = 1;
+            payload.linkedItems = [{ productId: d.id || "default", qty: 1, name: d.name }];
           }
           return payload;
         });
