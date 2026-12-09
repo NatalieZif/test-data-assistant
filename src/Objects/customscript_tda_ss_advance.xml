@@ -1,0 +1,25 @@
+<scheduledscript scriptid="customscript_tda_ss_advance">
+  <description>Test Data Assistant: every 15 minutes, moves open TDA Runs forward (DSO retry, Site Opps, FSO script, checks) so a run finishes with the page closed. Sandbox only.</description>
+  <isinactive>F</isinactive>
+  <name>TDA | SS | Advance Runs</name>
+  <notifyadmins>F</notifyadmins>
+  <notifyemails></notifyemails>
+  <notifyowner>T</notifyowner>
+  <scriptfile>[/SuiteScripts/TestDataAssistant/tda_ss_advance.js]</scriptfile>
+  <scriptdeployments>
+    <scriptdeployment scriptid="customdeploy_tda_ss_advance">
+      <isdeployed>T</isdeployed>
+      <loglevel>AUDIT</loglevel>
+      <status>SCHEDULED</status>
+      <title>TDA | SS | Advance Runs (every 15 min)</title>
+      <recurrence>
+        <daily>
+          <everyxdays>1</everyxdays>
+          <repeat>PT15M</repeat>
+          <startdate>2026-12-09</startdate>
+          <starttime>00:00:00Z</starttime>
+        </daily>
+      </recurrence>
+    </scriptdeployment>
+  </scriptdeployments>
+</scheduledscript>

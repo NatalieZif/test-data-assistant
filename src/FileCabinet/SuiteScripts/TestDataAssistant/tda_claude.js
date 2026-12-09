@@ -13,6 +13,7 @@
  *  8 December 2026     Natalie Zifcak          BZN-852: find_addresses tool; plan adds AC review, Converted Address, memo, license terms, site_opps
  *  9 December 2026     Gracie Fogarty          API secret ID matches the SB2 secret: custsecrettda_anthropic_key
  *  9 December 2026     Gracie Fogarty          Skill text comes from the File Cabinet (no uploaded skill, container or code execution); today's date in the prompt
+ *  9 December 2026     Gracie Fogarty          Plan tool takes scenarios: one Main Opp per scenario, each naming the ACs it covers
  */
 define(['N/https', 'N/error'], (https, error) => {
 
@@ -26,6 +27,7 @@ define(['N/https', 'N/error'], (https, error) => {
         'Follow the skill below for the rules about which records, fields and values the test data needs.',
         'Only use customer, item and address IDs returned by the find_customer, find_items and find_addresses tools; never guess an ID.',
         'If the tester pastes Jira acceptance criteria, review every AC in ac_review and plan the test records that prove them (Main Opp, plus site_opps when the AC needs Site Opps / FSOs).',
+        'A plan has one or more scenarios; each scenario is one Main Opp (with its own Site Opps) and lists the ACs it covers. Use one scenario unless the ACs need different set-ups, at most 5.',
         'When the plan is ready, call submit_opportunity_plan once. If the request is missing something you cannot sensibly default, ask the tester a short question instead.'
     ].join('\n');
 
@@ -63,62 +65,11 @@ define(['N/https', 'N/error'], (https, error) => {
         },
         {
             name: PLAN_TOOL,
-            description: 'Submit the finished Opportunity plan for the tester to review. Dates are YYYY-MM-DD.',
+            description: 'Submit the finished test plan for the tester to review: one scenario per Main Opportunity. Dates are YYYY-MM-DD.',
             strict: true,
             input_schema: {
                 type: 'object',
                 properties: {
-                    customer_id: { type: 'integer' },
-                    converted_address_id: { type: 'integer', description: 'Address-book entry for the Main Opp (the default shipping entry unless asked)' },
-                    memo: { type: 'string' },
-                    start_date: { type: 'string' },
-                    end_date: { type: 'string' },
-                    multi_year: { type: 'boolean' },
-                    lines: {
-                        type: 'array',
-                        items: {
-                            type: 'object',
-                            properties: {
-                                item_id: { type: 'integer' },
-                                quantity: { type: 'integer' },
-                                rate: { type: 'number' },
-                                start_date: { type: 'string' },
-                                end_date: { type: 'string' },
-                                multi_year: { type: 'boolean' },
-                                term_months: { type: 'integer', description: 'License lines: term in months (e.g. 36). Physical lines: 0' },
-                                service_years: { type: 'integer', description: 'License lines: service years (e.g. 3). Physical lines: 0' },
-                                why: { type: 'string' }
-                            },
-                            required: ['item_id', 'quantity', 'rate', 'start_date', 'end_date', 'multi_year', 'term_months', 'service_years', 'why'],
-                            additionalProperties: false
-                        }
-                    },
-                    site_opps: {
-                        type: 'array',
-                        description: 'Site Opps to create from the BSO once it exists, one per school/FSO. Empty when the AC needs no FSOs.',
-                        items: {
-                            type: 'object',
-                            properties: {
-                                label: { type: 'string', description: 'School name, e.g. Elem School' },
-                                converted_address_id: { type: 'integer' },
-                                delivery_contact: { type: 'string', description: 'Person signing for delivery at this school' },
-                                lines: {
-                                    type: 'array',
-                                    items: {
-                                        type: 'object',
-                                        properties: {
-                                            item_id: { type: 'integer', description: 'A physical item_id from the Main Opp lines' },
-                                            quantity: { type: 'integer' }
-                                        },
-                                        required: ['item_id', 'quantity'],
-                                        additionalProperties: false
-                                    }
-                                }
-                            },
-                            required: ['label', 'converted_address_id', 'delivery_contact', 'lines'],
-                            additionalProperties: false
-                        }
-                    },
                     ac_review: {
                         type: 'array',
                         description: 'One entry per acceptance criterion',
@@ -133,9 +84,74 @@ define(['N/https', 'N/error'], (https, error) => {
                             additionalProperties: false
                         }
                     },
-                    summary: { type: 'string', description: 'One or two sentences describing the Opportunity for the tester' }
+                    scenarios: {
+                        type: 'array',
+                        description: 'One entry per Main Opportunity to build. Usually one; add more only when the ACs need different set-ups (e.g. with and without Site Opps).',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                name: { type: 'string', description: 'Short name the tester sees, e.g. "3 schools, licenses off the FSOs"' },
+                                covers_acs: { type: 'array', items: { type: 'integer' }, description: 'AC numbers (1-based, as in ac_review) this scenario proves' },
+                                summary: { type: 'string', description: 'One sentence: customer, lines, Site Opps / FSOs' },
+                                customer_id: { type: 'integer' },
+                                converted_address_id: { type: 'integer', description: 'Address-book entry for the Main Opp (the default shipping entry unless asked)' },
+                                memo: { type: 'string' },
+                                start_date: { type: 'string' },
+                                end_date: { type: 'string' },
+                                multi_year: { type: 'boolean' },
+                                lines: {
+                                    type: 'array',
+                                    items: {
+                                        type: 'object',
+                                        properties: {
+                                            item_id: { type: 'integer' },
+                                            quantity: { type: 'integer' },
+                                            rate: { type: 'number' },
+                                            start_date: { type: 'string' },
+                                            end_date: { type: 'string' },
+                                            multi_year: { type: 'boolean' },
+                                            term_months: { type: 'integer', description: 'License lines: term in months (e.g. 36). Physical lines: 0' },
+                                            service_years: { type: 'integer', description: 'License lines: service years (e.g. 3). Physical lines: 0' },
+                                            why: { type: 'string' }
+                                        },
+                                        required: ['item_id', 'quantity', 'rate', 'start_date', 'end_date', 'multi_year', 'term_months', 'service_years', 'why'],
+                                        additionalProperties: false
+                                    }
+                                },
+                                site_opps: {
+                                    type: 'array',
+                                    description: 'Site Opps to create from the BSO once it exists, one per school/FSO. Empty when the AC needs no FSOs.',
+                                    items: {
+                                        type: 'object',
+                                        properties: {
+                                            label: { type: 'string', description: 'School name, e.g. Elem School' },
+                                            converted_address_id: { type: 'integer' },
+                                            delivery_contact: { type: 'string', description: 'Person signing for delivery at this school' },
+                                            lines: {
+                                                type: 'array',
+                                                items: {
+                                                    type: 'object',
+                                                    properties: {
+                                                        item_id: { type: 'integer', description: 'A physical item_id from the Main Opp lines' },
+                                                        quantity: { type: 'integer' }
+                                                    },
+                                                    required: ['item_id', 'quantity'],
+                                                    additionalProperties: false
+                                                }
+                                            }
+                                        },
+                                        required: ['label', 'converted_address_id', 'delivery_contact', 'lines'],
+                                        additionalProperties: false
+                                    }
+                                },
+                            },
+                            required: ['name', 'covers_acs', 'summary', 'customer_id', 'converted_address_id', 'memo', 'start_date', 'end_date', 'multi_year', 'lines', 'site_opps'],
+                            additionalProperties: false
+                        }
+                    },
+                    summary: { type: 'string', description: 'One or two sentences describing the whole plan for the tester' }
                 },
-                required: ['customer_id', 'converted_address_id', 'memo', 'start_date', 'end_date', 'multi_year', 'lines', 'site_opps', 'ac_review', 'summary'],
+                required: ['ac_review', 'scenarios', 'summary'],
                 additionalProperties: false
             }
         }

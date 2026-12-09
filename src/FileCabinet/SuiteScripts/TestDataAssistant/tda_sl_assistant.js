@@ -17,9 +17,10 @@
  *  8 December 2026     Natalie Zifcak          BZN-852: status creates the plan's Site Opps once the BSO exists, then tracks FSOs; returns a documents list + AC checks
  *  9 December 2026     Gracie Fogarty          Site Opps created once per run: claim in the run state + check NetSuite first, so overlapping status calls never make a second set
  *  9 December 2026     Gracie Fogarty          Claude reads the skill from skill/SKILL.md in the tool folder; skill ID / code execution / beta header settings no longer used
+ *  9 December 2026     Gracie Fogarty          Requests and runs saved in TDA Request / TDA Run records (not N/cache); one Main Opp per scenario; run steps moved to tda_advance; list_requests / get_request
  */
-define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_site_opps', './tda_jira'],
-    (runtime, cache, url, error, log, file, encode, claude, lookups, opportunity, runner, siteOpps, jira) => {
+define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance'],
+    (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer) => {
 
         const URL_PLACEHOLDER = /\{\{TDA_SUITELET_URL\}\}/g;
 
@@ -33,10 +34,8 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode
             dsoDeploy: 'customdeploy_amp_mr_createdsofromtool'
         };
         const PLAN_FILE = /^[\w.-]+\.json$/; // load_plan only reads files in plans/
-
-        const CACHE_NAME = 'tda_sessions';
-        const CACHE_TTL = 7200;
-        const MAX_SESSION_CHARS = 450000; // N/cache values must stay under 500 KB
+        const CREATE_STALE_MS = 5 * 60 * 1000;
+        const NO_CONFIG = ['load_plan', 'load_ticket', 'list_requests', 'get_request', 'status'];
 
         const PARAMS = {
             model: 'custscript_tda_model',
@@ -71,7 +70,7 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode
             return text;
         };
 
-        /** needsClaude: ask/continue need the skill file; load_plan/create/status don't */
+        /** needsClaude: ask/continue need the skill file; create needs the Opportunity defaults */
         const getConfig = (needsClaude) => {
             const s = runtime.getCurrentScript();
             const p = (k) => s.getParameter({ name: PARAMS[k] });
@@ -88,22 +87,6 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode
             return cfg;
         };
 
-        // ---- session state (N/cache) ----
-        const store = () => cache.getCache({ name: CACHE_NAME, scope: cache.Scope.PRIVATE });
-        const newId = () => 'tda' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-
-        const load = (id) => {
-            const raw = id && store().get({ key: id });
-            if (!raw) throw error.create({ name: 'TDA_SESSION_EXPIRED', message: 'This chat has expired. Start a new one.' });
-            return JSON.parse(raw);
-        };
-
-        const save = (id, state) => {
-            const raw = JSON.stringify(state);
-            if (raw.length > MAX_SESSION_CHARS) throw error.create({ name: 'TDA_SESSION_TOO_LARGE', message: 'This chat is too long to keep. Start a new one.' });
-            store().put({ key: id, value: raw, ttl: CACHE_TTL });
-        };
-
         // ---- helpers ----
         const pad = (n) => String(n).padStart(2, '0');
         const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -111,63 +94,52 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode
             const d = new Date();
             return 'TDA ' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
         };
-
         const link = (type, id) => (id ? url.resolveRecord({ recordType: type, recordId: id }) : null);
+        const fail = (name, message) => { throw error.create({ name: name, message: message }); };
 
-        const CLAIM_STALE_MS = 5 * 60 * 1000; // a claim this old with Site Opps missing means creation was cut off
-
-        /**
-         * Make sure this run's Site Opps exist exactly once. Another status call may be creating them right now
-         * (second poll loop, second tab), so: reuse what NetSuite already has, and claim the run before creating.
-         * Returns null when state.siteOpps is set, or { stage, message } to report instead.
-         */
-        const ensureSiteOpps = (sessionId, state, bsoId) => {
-            if (state.siteOpps) return null;
-            const planned = state.plan.site_opps.length;
-            const existing = siteOpps.existingSiteOpps(state.plan, bsoId);
-
-            if (existing.length > planned) {
-                return { stage: 'error', message: 'Found ' + existing.length + ' Site Opps on BSO ' + bsoId + ' but the plan has ' + planned + '. Check them before going on.' };
-            }
-            if (existing.length === planned) { // already made (by another call): adopt them
-                state.siteOpps = existing;
-                state.fso = { taskId: null, busy: true };
-                save(sessionId, state);
-                return null;
-            }
-            if (existing.length || state.siteOppsClaim) { // another call is creating them now
-                const age = Date.now() - (state.siteOppsClaim || 0);
-                if (state.siteOppsClaim && age > CLAIM_STALE_MS) {
-                    return { stage: 'error', message: 'Site Opp creation stopped part way: ' + existing.length + ' of ' + planned + ' exist on BSO ' + bsoId + '. Check them before going on.' };
-                }
-                return { stage: 'waiting_site_opps', message: 'Creating Site Opps (' + existing.length + ' of ' + planned + ')…' };
-            }
-
-            state.siteOppsClaim = Date.now();
-            save(sessionId, state); // claim before the first record save
-            state.siteOpps = siteOpps.createSiteOpps(state.plan, bsoId, state.created.tranId || state.created.oppId);
-            state.fso = { taskId: null, busy: true };
-            save(sessionId, state);
-            log.audit('TDA created Site Opps', state.siteOpps);
-            return null;
-        };
+        /** Plan reply for the page: the first scenario at the top (the current page reads that), plus every scenario */
+        const planReply = (plan, check, text) => ({
+            status: 'plan',
+            text: text,
+            plan: plans.firstScenarioView(plan),
+            scenarios: plan.scenarios,
+            acReview: plan.ac_review,
+            summary: plan.summary,
+            customer: check.checks[0] && check.checks[0].customer,
+            customers: check.checks.map((c) => c.customer),
+            items: plans.allItems(check.checks)
+        });
 
         /** One Claude step; a plan that fails validation goes straight back to Claude to fix */
-        const runStep = (state, cfg) => {
-            const r = claude.step(state, cfg, lookups.runTool);
+        const runStep = (req, cfg) => {
+            const r = claude.step(req.state, cfg, lookups.runTool);
             if (r.status !== 'plan') return r;
-            const check = opportunity.validatePlan(r.plan);
+            const plan = plans.normalize(r.plan);
+            const check = plans.validate(plan);
             if (check.errors.length) {
-                claude.rejectPlan(state, check.errors);
+                claude.rejectPlan(req.state, check.errors);
                 return { status: 'working', text: 'Fixing the plan: ' + check.errors.join(' ') };
             }
-            state.plan = r.plan;
+            req.state.plan = plan;
+            req.stage = 'plan';
+            req.title = plan.summary || (plan.scenarios[0] || {}).name || '';
+            return planReply(plan, check, r.text);
+        };
+
+        /** Tester-visible chat text (no tool calls or results), to reopen a request */
+        const chatHistory = (messages) => [].concat(...(messages || []).map((m) =>
+            (Array.isArray(m.content) ? m.content : [{ type: 'text', text: m.content }])
+                .filter((b) => b.type === 'text' && String(b.text || '').trim())
+                .map((b) => ({ role: m.role, text: b.text }))));
+
+        const createdReply = (req, runs) => {
+            const first = runs[0] || {};
             return {
-                status: 'plan',
-                text: r.text,
-                plan: r.plan,
-                customer: check.customer,
-                items: check.items
+                sessionId: String(req.id),
+                created: first.state && first.state.created,
+                oppUrl: link('opportunity', first.oppId),
+                runs: runs.map((r) => ({ runId: r.id, index: r.index, scenario: r.scenario, oppId: r.oppId, tranId: r.state && r.state.created && r.state.created.tranId, oppUrl: link('opportunity', r.oppId) })),
+                warning: (req.state && req.state.createError) || null
             };
         };
 
@@ -175,113 +147,131 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode
         const actions = {
             /** Live read of the Jira ticket, so the page shows the real acceptance criteria */
             load_ticket: (body) => jira.readTicket(body.ticket),
+
             /** Prototype: Claude's plan was written to plans/<file>.json; check it exactly like a plan Claude returns live */
             load_plan: (body) => {
                 const name = String(body.file || '').trim();
-                if (!PLAN_FILE.test(name)) throw error.create({ name: 'TDA_BAD_PLAN_FILE', message: 'Plan file must be a .json file name in ' + TOOL_FOLDER + 'plans/.' });
+                if (!PLAN_FILE.test(name)) fail('TDA_BAD_PLAN_FILE', 'Plan file must be a .json file name in ' + TOOL_FOLDER + 'plans/.');
                 let doc;
                 try { doc = JSON.parse(file.load({ id: TOOL_FOLDER + 'plans/' + name }).getContents()); } catch (e) {
-                    if (e.name === 'RCRD_DSNT_EXIST' || /does not exist/i.test(e.message)) throw error.create({ name: 'TDA_NO_PLAN', message: 'No plan for this ticket yet.' });
-                    throw error.create({ name: 'TDA_PLAN_FILE', message: 'Could not read plans/' + name + ': ' + (e.message || e) });
+                    if (e.name === 'RCRD_DSNT_EXIST' || /does not exist/i.test(e.message)) fail('TDA_NO_PLAN', 'No plan for this ticket yet.');
+                    fail('TDA_PLAN_FILE', 'Could not read plans/' + name + ': ' + (e.message || e));
                 }
-                const check = opportunity.validatePlan(doc.plan);
-                if (check.errors.length) throw error.create({ name: 'TDA_PLAN_INVALID', message: check.errors.join(' ') });
-                const id = newId();
-                const state = { messages: [], plan: doc.plan, planSource: { file: name, generatedBy: doc.generated_by, generatedAt: doc.generated_at, ticket: doc.ticket, ticketSummary: doc.ticket_summary, ticketType: doc.ticket_type } };
-                save(id, state);
-                return { sessionId: id, status: 'plan', text: doc.text || doc.plan.summary, plan: doc.plan, customer: check.customer, items: check.items, planSource: state.planSource, acceptanceCriteria: doc.acceptance_criteria || [] };
+                const plan = plans.normalize(doc.plan);
+                const check = plans.validate(plan);
+                if (check.errors.length) fail('TDA_PLAN_INVALID', check.errors.join(' '));
+                const planSource = { file: name, generatedBy: doc.generated_by, generatedAt: doc.generated_at, ticket: doc.ticket, ticketSummary: doc.ticket_summary, ticketType: doc.ticket_type };
+                const acs = doc.acceptance_criteria || [];
+                const id = store.createRequest({
+                    ticket: doc.ticket || name.replace(/-plan\.json$/i, '').toUpperCase(), stage: 'plan', title: plan.summary || doc.ticket_summary,
+                    state: { messages: [], plan: plan, planSource: planSource, acceptanceCriteria: acs }
+                });
+                return Object.assign({ sessionId: String(id) }, planReply(plan, check, doc.text || plan.summary), { planSource: planSource, acceptanceCriteria: acs });
             },
+
+            /** Tester message to Claude: starts a request (body.ticket) or continues one (body.sessionId) */
             ask: (body, cfg) => {
-                const id = body.sessionId || newId();
-                const state = body.sessionId ? load(id) : { messages: [] };
-                if (state.created) throw error.create({ name: 'TDA_ALREADY_CREATED', message: 'This chat already created its Opportunity. Start a new one.' });
-                claude.addUserMessage(state, String(body.text || '').slice(0, 4000));
-                state.plan = null;
-                const r = runStep(state, cfg);
-                save(id, state);
-                return Object.assign({ sessionId: id }, r);
+                const req = body.sessionId ? store.loadRequest(body.sessionId)
+                    : { id: null, ticket: String(body.ticket || '').trim().toUpperCase(), stage: 'planning', title: '', state: { messages: [] } };
+                if (req.stage === 'creating' || req.stage === 'created') fail('TDA_ALREADY_CREATED', 'This request already created its records. Start a new one.');
+                claude.addUserMessage(req.state, String(body.text || '').slice(0, 4000));
+                req.state.plan = null;
+                req.stage = 'planning';
+                if (!req.id) req.id = store.createRequest(req); // saved before Claude answers, so the request survives a failed call
+                const r = runStep(req, cfg);
+                store.saveRequest(req);
+                return Object.assign({ sessionId: String(req.id) }, r);
             },
+
+            /** Next Claude step while the last reply was 'working' */
             continue: (body, cfg) => {
-                const state = load(body.sessionId);
-                const r = runStep(state, cfg);
-                save(body.sessionId, state);
-                return Object.assign({ sessionId: body.sessionId }, r);
+                const req = store.loadRequest(body.sessionId);
+                if (req.stage !== 'planning') fail('TDA_NOT_PLANNING', 'Claude is not working on this request.');
+                const r = runStep(req, cfg);
+                store.saveRequest(req);
+                return Object.assign({ sessionId: String(req.id) }, r);
             },
+
+            /** Approve the plan: one Main Opp and one TDA Run per scenario, then one DSO run picks them all up */
             create: (body, cfg) => {
-                const state = load(body.sessionId);
-                if (state.created) return { sessionId: body.sessionId, created: state.created };
-                if (!state.plan) throw error.create({ name: 'TDA_NO_PLAN', message: 'There is no approved plan to create yet.' });
-                const check = opportunity.validatePlan(state.plan); // re-check: data may have changed since the preview
-                if (check.errors.length) throw error.create({ name: 'TDA_PLAN_INVALID', message: check.errors.join(' ') });
+                const req = store.loadRequest(body.sessionId);
+                if (req.stage === 'creating' || req.stage === 'created') {
+                    const made = store.runsFor(req.id);
+                    const stale = req.stage === 'creating' && !made.length && Date.now() - (req.state.creatingAt || 0) > CREATE_STALE_MS;
+                    if (!stale) return createdReply(req, made); // a create that died before its first run may be retried
+                }
+                if (!req.state.plan) fail('TDA_NO_PLAN', 'There is no approved plan to create yet.');
+                const plan = plans.normalize(req.state.plan);
+                const check = plans.validate(plan); // re-check: data may have changed since the preview
+                if (check.errors.length) fail('TDA_PLAN_INVALID', check.errors.join(' '));
 
-                const tranId = tranIdNow();
-                const oppId = opportunity.createOpportunity(state.plan, cfg.oppDefaults, tranId);
-                const started = runner.startDso(cfg.dsoScript, cfg.dsoDeploy);
-                state.created = { oppId: oppId, tranId: tranId, taskId: started.taskId || null, busy: !!started.busy };
-                save(body.sessionId, state);
-                log.audit('TDA created Opportunity', { oppId: oppId, taskId: started.taskId, busy: !!started.busy });
-                return { sessionId: body.sessionId, created: state.created, oppUrl: link('opportunity', oppId) };
-            },
-            status: (body, cfg) => {
-                const state = load(body.sessionId);
-                if (!state.created) throw error.create({ name: 'TDA_NOT_CREATED', message: 'Nothing has been created in this chat yet.' });
-                if (state.created.busy) { // deployment was busy at create time: try again
+                req.stage = 'creating';
+                req.state.creatingAt = Date.now();
+                store.saveRequest(req); // claim: a second create click returns the runs instead of making more
+                const tranIds = plans.tranIds(tranIdNow(), plan.scenarios.length);
+                const dso = { script: cfg.dsoScript, deploy: cfg.dsoDeploy };
+                const runs = [];
+                let failure = null;
+                plan.scenarios.forEach((sc, i) => {
+                    if (failure) return;
+                    try {
+                        const oppId = opportunity.createOpportunity(sc, cfg.oppDefaults, tranIds[i]);
+                        const state = { plan: sc, dso: dso, created: { oppId: oppId, tranId: tranIds[i], taskId: null, busy: true } };
+                        const id = store.createRun({ requestId: req.id, index: i + 1, scenario: sc.name, name: tranIds[i] + ' ' + sc.name, oppId: oppId, stage: 'waiting_dso', message: 'Waiting for the DSO script.', state: state });
+                        runs.push({ id: id, requestId: req.id, index: i + 1, scenario: sc.name, oppId: oppId, stage: 'waiting_dso', message: 'Waiting for the DSO script.', open: true, state: state });
+                    } catch (e) {
+                        failure = (plan.scenarios.length > 1 ? 'Scenario ' + (i + 1) + ' (' + sc.name + '): ' : '') + (e.name || 'ERROR') + ': ' + (e.message || String(e));
+                        log.error('TDA create scenario ' + (i + 1), e);
+                    }
+                });
+
+                // One DSO run takes every flagged Opportunity; a busy deployment is retried by status / the background script
+                if (runs.length) {
                     const started = runner.startDso(cfg.dsoScript, cfg.dsoDeploy);
-                    if (started.taskId) { state.created.taskId = started.taskId; state.created.busy = false; save(body.sessionId, state); }
+                    if (started.taskId) runs.forEach((r) => { r.state.created.taskId = started.taskId; r.state.created.busy = false; store.saveRun(r); });
                 }
-                const s = runner.chainStatus(state.created.oppId, state.created.taskId);
-                if (state.created.busy) { s.stage = 'waiting_dso'; s.message = 'The DSO deployment is busy; trying again.'; }
-                s.links = {
-                    opp: link('opportunity', s.oppId),
-                    dso: link('salesorder', s.dsoId),
-                    bso: link('customsale_rsm_blanket_order_bso', s.bsoId)
+                req.stage = runs.length ? 'created' : 'plan';
+                req.state.createError = failure;
+                store.saveRequest(req);
+                log.audit('TDA created Opportunities', { request: req.id, runs: runs.map((r) => ({ run: r.id, opp: r.oppId })), failure: failure });
+                if (!runs.length) fail('TDA_CREATE_FAILED', failure || 'Nothing was created.');
+                return createdReply(req, runs);
+            },
+
+            /** Move every run of the request forward and report. Top level = first scenario (the current page reads that); runs = all */
+            status: (body) => {
+                const req = store.loadRequest(body.sessionId);
+                const runs = store.runsFor(req.id);
+                if (!runs.length) fail('TDA_NOT_CREATED', 'Nothing has been created for this request yet.');
+                const list = runs.map((run) => {
+                    try { return advancer.advance(run); } catch (e) {
+                        log.error('TDA status run ' + run.id, e);
+                        return { runId: run.id, scenario: run.scenario, stage: run.stage || 'error', message: 'Could not check this run just now (' + (e.name || 'ERROR') + ': ' + (e.message || e) + ').', documents: [], open: run.open };
+                    }
+                });
+                const acReview = (req.state.plan && req.state.plan.ac_review) || [];
+                return Object.assign({}, list[0], { sessionId: String(req.id), acReview: acReview, runs: list, warning: req.state.createError || null });
+            },
+
+            /** Newest requests with each run's stage, for the sidebar in any tab or browser */
+            list_requests: (body) => ({
+                requests: store.listRequests(Math.min(Number(body.limit) || 30, 100)).map((r) => Object.assign({ sessionId: String(r.id) }, r))
+            }),
+
+            /** Everything needed to reopen a request: ticket, chat, plan, runs */
+            get_request: (body) => {
+                const req = store.loadRequest(body.sessionId);
+                const plan = req.state.plan ? plans.normalize(req.state.plan) : null;
+                const out = {
+                    sessionId: String(req.id), ticket: req.ticket, stage: req.stage, title: req.title,
+                    chat: chatHistory(req.state.messages),
+                    planSource: req.state.planSource || null,
+                    acceptanceCriteria: req.state.acceptanceCriteria || [],
+                    warning: req.state.createError || null,
+                    runs: store.runsFor(req.id).map((r) => ({ runId: r.id, index: r.index, scenario: r.scenario, stage: r.stage, message: r.message, open: r.open, oppId: r.oppId, oppUrl: link('opportunity', r.oppId) }))
                 };
-
-                // BZN-852: Main Opp -> DSO -> BSO is done; now the Site Opps (once) and their FSOs
-                const sites = (state.plan && state.plan.site_opps) || [];
-                const pending = (s.stage === 'done' && sites.length) ? ensureSiteOpps(body.sessionId, state, s.bsoId) : null;
-                if (pending) {
-                    s.stage = pending.stage;
-                    s.message = pending.message;
-                } else if (s.stage === 'done' && sites.length) {
-                    // Start the tool FSO deployment the same way create starts the DSO one; retry on later polls if it was busy
-                    if (state.fso && state.fso.busy && !state.siteOpps.some((x) => x.error)) {
-                        const started = runner.startDso(siteOpps.FSO_SCRIPT, siteOpps.FSO_DEPLOY);
-                        if (started.taskId) { state.fso = { taskId: started.taskId, busy: false }; log.audit('TDA started FSO deployment', started.taskId); }
-                        save(body.sessionId, state);
-                    }
-                    const failed = state.siteOpps.find((x) => x.error);
-                    const licenseIds = state.plan.lines.filter((l) => l.term_months > 0).map((l) => l.item_id);
-                    const f = siteOpps.fsoStatus(state.siteOpps.filter((x) => x.id).map((x) => x.requestId), licenseIds);
-                    s.siteOpps = state.siteOpps;
-                    s.fsos = f.fsos;
-                    if (failed) { s.stage = 'error'; s.message = 'Site Opp "' + failed.label + '" failed: ' + failed.error; }
-                    else if (f.fsos.length < sites.length) {
-                        const fts = state.fso && state.fso.taskId ? runner.taskStatus(state.fso.taskId) : null;
-                        s.fsoTaskStatus = fts;
-                        if (fts === 'FAILED') { s.stage = 'error'; s.message = 'The FSO script run failed. Check its execution log.'; }
-                        else if (fts === 'COMPLETE') { s.stage = 'error'; s.message = 'The FSO script finished with ' + f.fsos.length + ' of ' + sites.length + ' FSOs. Check the Site Opps match the tool FSO search.'; }
-                        else { s.stage = 'waiting_fso'; s.message = f.fsos.length + ' of ' + sites.length + ' FSOs created; ' + (state.fso && state.fso.busy ? 'the FSO deployment is busy, trying again.' : 'waiting for the FSO script (' + (fts || 'queued') + ').'); }
-                    }
-                    else { s.message = 'DSO, BSO, ' + sites.length + ' Site Opps and ' + f.fsos.length + ' FSOs created.'; }
-                    s.checks = [
-                        { check: 'DSO and BSO created from the Main Opp', pass: !!(s.dsoId && s.bsoId) },
-                        { check: sites.length + ' Site Opps -> ' + sites.length + ' FSOs from the same BSO', pass: f.fsos.length === sites.length, pending: s.stage === 'waiting_fso' }
-                    ];
-                    if (licenseIds.length) s.checks.push({ check: 'License lines stay off the FSOs', pass: f.fsos.length > 0 && f.licenseLinesOnFsos === 0, pending: !f.fsos.length });
-                }
-
-                // One list of every test document, for the page's results panel
-                const n = s.names || {};
-                s.documents = [
-                    { type: 'Main Opportunity', tranid: n.opp_tranid, id: s.oppId, url: s.links.opp },
-                    { type: 'Deal Sales Order (DSO)', tranid: n.dso_tranid, id: s.dsoId, url: s.links.dso },
-                    { type: 'Blanket Sales Order (BSO)', tranid: n.bso_tranid, id: s.bsoId, url: s.links.bso }
-                ].concat((s.siteOpps || []).map((x) => ({ type: 'Site Opportunity - ' + x.label, tranid: x.tranid, id: x.id, url: link('opportunity', x.id), error: x.error })))
-                    .concat((s.fsos || []).map((x) => ({ type: 'Fulfillment Sales Order (FSO) - ' + ((s.siteOpps || []).find((so) => so.requestId === x.request_id) || {}).label, tranid: x.tranid, id: x.id, url: link('salesorder', x.id), status: x.status })))
-                    .filter((d) => d.id);
-                s.acReview = (state.plan && state.plan.ac_review) || [];
-                return s;
+                if (plan) Object.assign(out, planReply(plan, plans.validate(plan), ''), { status: req.stage });
+                return out;
             }
         };
 
@@ -304,15 +294,14 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode
             try {
                 const body = JSON.parse(context.request.body || '{}');
                 const fn = actions[body.action];
-                if (!fn) throw error.create({ name: 'TDA_BAD_ACTION', message: 'Unknown action.' });
+                if (!fn) fail('TDA_BAD_ACTION', 'Unknown action.');
                 const needsClaude = body.action === 'ask' || body.action === 'continue';
-                context.response.write(JSON.stringify(fn(body, (body.action === 'load_plan' || body.action === 'load_ticket') ? null : getConfig(needsClaude))));
+                context.response.write(JSON.stringify(fn(body, NO_CONFIG.indexOf(body.action) >= 0 ? null : getConfig(needsClaude))));
             } catch (e) {
                 log.error('TDA ' + (e.name || 'error'), e);
                 context.response.write(JSON.stringify({ error: (e.name || 'ERROR') + ': ' + (e.message || String(e)) }));
             }
         };
-
 
         return { onRequest };
     });

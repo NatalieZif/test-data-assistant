@@ -1,22 +1,24 @@
 /**
- * Duplicate Site Opp bug (review finding #1).
- * Two status requests for the same run overlap (two poll loops after resume(), or two tabs).
- * The first is still saving Site Opps when the second reads the cached run state, so the second creates its own set.
- * Expected: one set of Site Opps per run, however the requests overlap.
+ * Duplicate Site Opp bug (review finding #1), now on TDA Run records.
+ * Two calls advance the same run at once (page poll + background script, or two tabs).
+ * The first is still saving Site Opps when the second reads the run, so the second must not create its own set.
+ * Expected: one set of Site Opps per run, however the calls overlap.
  */
 
-// ---- fake NetSuite: cache, Site Opp records, and the queries the Suitelet runs ----
-const mockCache = new Map();
-const mockSiteOpps = [];          // every Site Opp saved, across both requests
+// ---- fake NetSuite: TDA Run records, Site Opp records, and the queries the run steps make ----
+const mockRuns = new Map();
+const mockSiteOpps = [];          // every Site Opp saved, across all calls
 const mockHooks = { onFirstSave: null };
+const mockCopy = (x) => JSON.parse(JSON.stringify(x));
 
-jest.mock('N/cache', () => ({
-    Scope: { PRIVATE: 'PRIVATE' },
-    getCache: () => ({
-        get: ({ key }) => mockCache.get(key) || null,
-        put: ({ key, value }) => { mockCache.set(key, value); }
-    })
-}), { virtual: true });
+jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => ({
+    loadRun: (id) => mockCopy(mockRuns.get(id)),
+    saveRun: (r, withState) => {
+        const next = mockCopy(r);
+        if (withState === false) next.state = mockRuns.get(r.id).state; // keep what another call saved
+        mockRuns.set(r.id, next);
+    }
+}));
 
 jest.mock('N/record', () => ({
     Type: { OPPORTUNITY: 'opportunity' },
@@ -52,8 +54,8 @@ jest.mock('N/query', () => ({
                 return [{ n: mockSiteOpps.filter((s) => s.tranid.indexOf(prefix) === 0).length }];
             }
             if (/'SalesOrd'/.test(sql)) return [];         // no FSOs yet
-            if (/custbody_siteopp_request_id|custbody_rsm_blank_ord_created/.test(sql)) {  // any lookup of existing Site Opps
-                return mockSiteOpps.map((s) => ({ id: s.id, tranid: s.tranid, request_id: s.request_id, custbody_siteopp_request_id: s.request_id }));
+            if (/custbody_siteopp_request_id|custbody_rsm_blank_ord_created/.test(sql)) {  // existing Site Opps on the BSO
+                return mockSiteOpps.map((s) => ({ id: s.id, tranid: s.tranid, request_id: s.request_id, seq: Number(String(s.request_id).split('-').pop()) }));
             }
             return [];
         })();
@@ -64,115 +66,106 @@ jest.mock('N/query', () => ({
 jest.mock('N/task', () => ({
     TaskType: { MAP_REDUCE: 'MAP_REDUCE' },
     create: () => ({ submit: () => 'FSO_TASK' }),
-    checkStatus: () => ({ status: 'COMPLETE' })
-}), { virtual: true });
-
-jest.mock('N/runtime', () => ({
-    envType: 'SANDBOX', EnvType: { PRODUCTION: 'PRODUCTION' },
-    getCurrentScript: () => ({
-        id: 'customscript_tda_sl_assistant', deploymentId: 'customdeploy_tda_sl_assistant',
-        getParameter: ({ name }) => (name === 'custscript_tda_opp_defaults' ? '{}' : null)
-    })
+    checkStatus: () => ({ status: 'PROCESSING' })
 }), { virtual: true });
 
 jest.mock('N/format', () => ({ Type: { DATE: 'date' }, format: () => '12/9/2026' }), { virtual: true });
-jest.mock('N/url', () => ({ resolveRecord: ({ recordId }) => '/rec/' + recordId, resolveScript: () => '/sl' }), { virtual: true });
-jest.mock('N/file', () => ({ load: jest.fn() }), { virtual: true });
+jest.mock('N/url', () => ({ resolveRecord: ({ recordId }) => '/rec/' + recordId }), { virtual: true });
 jest.mock('N/log', () => ({ audit: jest.fn(), error: jest.fn(), debug: jest.fn() }), { virtual: true });
 jest.mock('N/error', () => ({ create: ({ name, message }) => Object.assign(new Error(message), { name }) }), { virtual: true });
-jest.mock('N/https', () => ({}), { virtual: true });
-jest.mock('N/encode', () => ({ Encoding: {} }), { virtual: true });
 
-const sl = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_sl_assistant');
+const advancer = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_advance');
 
-// ---- a run whose DSO and BSO are done; its plan has 3 Site Opps ----
-const SESSION = 'tdaTEST';
-const seedRun = () => mockCache.set(SESSION, JSON.stringify({
-    messages: [],
-    plan: {
-        lines: [{ item_id: 6399, quantity: 12, term_months: 0 }, { item_id: 6400, quantity: 15, term_months: 0 }],
-        site_opps: [
-            { label: 'School A', converted_address_id: 1, delivery_contact: 'A', lines: [{ item_id: 6399, quantity: 4 }, { item_id: 6400, quantity: 5 }] },
-            { label: 'School B', converted_address_id: 2, delivery_contact: 'B', lines: [{ item_id: 6399, quantity: 3 }, { item_id: 6400, quantity: 6 }] },
-            { label: 'School C', converted_address_id: 3, delivery_contact: 'C', lines: [{ item_id: 6399, quantity: 5 }, { item_id: 6400, quantity: 4 }] }
-        ]
-    },
-    created: { oppId: 1, tranId: 'TDA 20261209-101010', taskId: 'DSO_TASK', busy: false }
-}));
+// ---- a run whose DSO and BSO are done; its scenario has 3 Site Opps ----
+const RUN = 1;
+const seedRun = () => mockRuns.set(RUN, {
+    id: RUN, requestId: 5, index: 1, scenario: 'Three schools', stage: 'waiting_bso', message: '', oppId: 1, bsoId: null, open: true,
+    state: {
+        plan: {
+            lines: [{ item_id: 6399, quantity: 12, term_months: 0 }, { item_id: 6400, quantity: 15, term_months: 0 }],
+            site_opps: [
+                { label: 'School A', converted_address_id: 1, delivery_contact: 'A', lines: [{ item_id: 6399, quantity: 4 }, { item_id: 6400, quantity: 5 }] },
+                { label: 'School B', converted_address_id: 2, delivery_contact: 'B', lines: [{ item_id: 6399, quantity: 3 }, { item_id: 6400, quantity: 6 }] },
+                { label: 'School C', converted_address_id: 3, delivery_contact: 'C', lines: [{ item_id: 6399, quantity: 5 }, { item_id: 6400, quantity: 4 }] }
+            ]
+        },
+        dso: { script: 'customscript_dso', deploy: 'customdeploy_dso' },
+        created: { oppId: 1, tranId: 'TDA 20261209-101010', taskId: 'DSO_TASK', busy: false }
+    }
+});
 
-/** One POST to the Suitelet, as the page sends it */
-const status = () => {
-    let out = '';
-    sl.onRequest({
-        request: { method: 'POST', body: JSON.stringify({ action: 'status', sessionId: SESSION }) },
-        response: { write: (s) => { out += s; }, setHeader: jest.fn() }
-    });
-    return JSON.parse(out);
-};
+/** One call that moves the run forward: a page status poll or the background script */
+const advance = () => advancer.advance(mockCopy(mockRuns.get(RUN)));
+const stored = () => mockRuns.get(RUN);
 
-beforeEach(() => { mockCache.clear(); mockSiteOpps.length = 0; mockHooks.onFirstSave = null; seedRun(); });
+beforeEach(() => { mockRuns.clear(); mockSiteOpps.length = 0; mockHooks.onFirstSave = null; seedRun(); });
 
-test('one status request creates the 3 planned Site Opps (baseline)', () => {
-    const r = status();
-    expect(r.error).toBeUndefined();
+test('one call creates the 3 planned Site Opps and starts the FSO script (baseline)', () => {
+    const s = advance();
+    expect(mockSiteOpps).toHaveLength(3);
+    expect(s.stage).toBe('waiting_fso');
+    expect(stored().state.fso).toEqual({ taskId: 'FSO_TASK', busy: false });
+});
+
+test('overlapping calls still create only one set of Site Opps', () => {
+    let second;
+    // The second call lands while the first has saved only its first Site Opp
+    mockHooks.onFirstSave = () => { second = advance(); };
+    const first = advance();
+
+    expect(first.stage).toBe('waiting_fso');
+    expect(second.stage).toBe('waiting_site_opps');
+    expect(second.message).toContain('1 of 3');
+    expect(mockSiteOpps).toHaveLength(3);
+    expect(new Set(mockSiteOpps.map((s) => s.request_id)).size).toBe(3);
+    // The waiting call did not wipe the Site Opps the first call saved
+    expect(stored().state.siteOpps.map((x) => x.id)).toEqual([900, 901, 902]);
+    // A later call carries on from there without creating more
+    expect(advance().stage).toBe('waiting_fso');
     expect(mockSiteOpps).toHaveLength(3);
 });
 
-test('overlapping status requests still create only one set of Site Opps', () => {
-    let second;
-    // The second poll lands while the first request has saved only its first Site Opp
-    mockHooks.onFirstSave = () => { second = status(); };
-    const first = status();
-
-    expect(first.error).toBeUndefined();
-    expect(second && second.error).toBeUndefined();
-    expect(mockSiteOpps.map((s) => s.tranid)).toHaveLength(3);
-    // Every Site Opp the run reports is one that exists, and the BSO was drawn on once
-    expect(new Set(mockSiteOpps.map((s) => s.request_id)).size).toBe(3);
+test('the run record keeps its stage and stays open until the FSOs exist', () => {
+    advance();
+    expect(stored()).toMatchObject({ stage: 'waiting_fso', open: true, bsoId: 11 });
 });
 
-test('the overlapping request reports it is waiting, not an error', () => {
-    let second;
-    mockHooks.onFirstSave = () => { second = status(); };
-    status();
-    expect(second.stage).toBe('waiting_site_opps');
-    expect(second.message).toContain('1 of 3');
-});
-
-describe('when the cached run has no Site Opps but NetSuite does', () => {
+describe('when the run has no Site Opps saved but NetSuite does', () => {
     const preSave = (n) => {
         for (let i = 1; i <= n; i++) mockSiteOpps.push({ id: 800 + i, tranid: 'ALLOC TDA 101010-' + i, request_id: 'AllocReq-TDA101010-' + i, bso: 11 });
     };
-    const runState = () => JSON.parse(mockCache.get(SESSION));
+    const setClaim = (ms) => { stored().state.siteOppsClaim = ms; };
 
     test('all of them exist: adopts them instead of creating more', () => {
         preSave(3);
-        const r = status();
-        expect(r.error).toBeUndefined();
+        advance();
         expect(mockSiteOpps).toHaveLength(3);
-        expect(runState().siteOpps.map((x) => x.id)).toEqual([801, 802, 803]);
+        expect(stored().state.siteOpps.map((x) => x.id)).toEqual([801, 802, 803]);
+        expect(stored().state.siteOpps.map((x) => x.label)).toEqual(['School A', 'School B', 'School C']);
     });
 
-    test('some exist and the claim is fresh: waits for the other request', () => {
+    test('some exist and the claim is fresh: waits for the other call', () => {
         preSave(1);
-        const st = runState(); st.siteOppsClaim = Date.now(); mockCache.set(SESSION, JSON.stringify(st));
-        expect(status().stage).toBe('waiting_site_opps');
+        setClaim(Date.now());
+        expect(advance().stage).toBe('waiting_site_opps');
         expect(mockSiteOpps).toHaveLength(1);
+        expect(stored().open).toBe(true);
     });
 
-    test('some exist and the claim is stale: stops with a visible error, creates nothing', () => {
+    test('some exist and the claim is stale: stops with a visible error, creates nothing, closes the run', () => {
         preSave(2);
-        const st = runState(); st.siteOppsClaim = Date.now() - 10 * 60 * 1000; mockCache.set(SESSION, JSON.stringify(st));
-        const r = status();
-        expect(r.stage).toBe('error');
-        expect(r.message).toContain('2 of 3');
+        setClaim(Date.now() - 10 * 60 * 1000);
+        const s = advance();
+        expect(s.stage).toBe('error');
+        expect(s.message).toContain('2 of 3');
         expect(mockSiteOpps).toHaveLength(2);
+        expect(stored().open).toBe(false); // the background script stops retrying it
     });
 
     test('more than planned (an old duplicate run): stops with a visible error', () => {
         preSave(6);
-        const r = status();
-        expect(r.stage).toBe('error');
-        expect(r.message).toContain('Found 6 Site Opps');
+        const s = advance();
+        expect(s.stage).toBe('error');
+        expect(s.message).toContain('Found 6 Site Opps');
     });
 });

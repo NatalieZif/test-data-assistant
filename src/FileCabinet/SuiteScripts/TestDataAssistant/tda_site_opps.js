@@ -14,6 +14,7 @@
  *  8 December 2026     Natalie Zifcak          Dates set last as text, lines before dates (same order as the dev bridge)
  *  8 December 2026     Natalie Zifcak          Delivery contact per Site Opp from the plan; shared phone/email/days/hours; tick TDA box for the FSO tool deployment
  *  9 December 2026     Gracie Fogarty          existingSiteOpps: find a run's Site Opps by BSO so overlapping status calls never create a second set
+ *  9 December 2026     Gracie Fogarty          Several scenarios per request: Main Opp "TDA <date>-<time>-B" gives Site Opps "ALLOC TDA <time>B-<n>"
  */
 define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, format) => {
 
@@ -41,6 +42,17 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
 
     // BSO items carry a suffix (-NI, -NIA, -NIK); the Site Opp uses the base item
     const baseItemId = (itemid) => String(itemid || '').replace(/-NI[A-Z]*$/, '');
+
+    /**
+     * Site Opp name key from the Main Opp tranid: "TDA 20261208-162221" -> "162221" (or "1208162221" if taken);
+     * a scenario letter carries over: "TDA 20261208-162221-B" -> "162221B" / "1208162221B".
+     */
+    const siteOppKeys = (tag) => {
+        const m = /(\d{4})(\d{4})-(\d{6})(?:-([A-Z]))?$/.exec(String(tag));
+        if (m) return { short: m[3] + (m[4] || ''), long: m[2] + m[3] + (m[4] || '') };
+        const digits = String(tag).replace(/\D/g, '');
+        return { short: digits.slice(-6), long: digits.slice(-10) };
+    };
 
     const fiscalYearEnd = (d) => new Date(d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear(), 5, 30);
 
@@ -83,14 +95,13 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         if (!head) throw error.create({ name: 'TDA_NO_BSO', message: 'BSO ' + bsoId + ' was not found.' });
         const lines = bsoLines(bsoId);
         const names = itemNames(Array.from(new Set([].concat(...sites.map((so) => so.lines.map((l) => l.item_id))))));
-        // Short key from the Main Opp tranid "TDA 20261208-162221" -> "162221"; add MMDD if a record already uses it
-        const digits = String(tag).replace(/\D/g, '');
-        let key = digits.slice(-6);
+        const keys = siteOppKeys(tag);
+        let key = keys.short;
         const taken = (k) => Number(query.runSuiteQL({
             query: "SELECT COUNT(*) AS n FROM transaction WHERE tranid LIKE ? OR custbody_siteopp_request_id LIKE ?",
             params: ['ALLOC TDA ' + k + '-%', 'AllocReq-TDA' + k + '-%']
         }).asMappedResults()[0].n) > 0;
-        if (taken(key)) key = digits.slice(-10);
+        if (taken(key)) key = keys.long;
         const today = new Date();
         const out = [];
 
@@ -178,5 +189,5 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         return { fsos: fsos, licenseLinesOnFsos: licenseLinesOnFsos };
     };
 
-    return { createSiteOpps, existingSiteOpps, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
+    return { createSiteOpps, existingSiteOpps, siteOppKeys, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
 });

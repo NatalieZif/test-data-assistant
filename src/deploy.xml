@@ -10,5 +10,14 @@
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_test_page.html</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/opp-defaults.json</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/plans/bzn-852-plan.json</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_store.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_plan.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_advance.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_ss_advance.js</path>
     </files>
+    <objects>
+        <path>~/Objects/customrecord_tda_request.xml</path>
+        <path>~/Objects/customrecord_tda_run.xml</path>
+        <path>~/Objects/customscript_tda_ss_advance.xml</path>
+    </objects>
 </deploy>

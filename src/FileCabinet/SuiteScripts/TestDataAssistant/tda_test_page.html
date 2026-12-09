@@ -456,7 +456,9 @@ tr.detail td{background:#fbfbfd}
   function itemCode(id) { var it = S.items[id]; return it ? it.itemid : ''; }
   // ---- sidebar: requests remembered in this browser, so a request can be reopened and resumed
   var STORE = 'tda_requests_v1';
-  function loadReqs() { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch (e) { return []; } }
+  // One Draft per ticket: re-reading a ticket (or clicking its Draft) replaces the Draft, so older duplicates are dropped here
+  function oneDraftPerTicket(list) { var seen = {}; return list.filter(function (r) { if (r.cls !== 'muted') return true; if (seen[r.ticket]) return false; seen[r.ticket] = true; return true; }); }
+  function loadReqs() { try { return oneDraftPerTicket(JSON.parse(localStorage.getItem(STORE) || '[]')); } catch (e) { return []; } }
   function saveReqs(list) { try { localStorage.setItem(STORE, JSON.stringify(list.slice(0, 12))); } catch (e) { /* storage full or blocked */ } }
   function renderReqs() {
     var list = loadReqs(), groups = {}, order = [];
@@ -471,6 +473,10 @@ tr.detail td{background:#fbfbfd}
   function side(lbl, pillCls, pillTxt) {
     if (!S.sessionId) return;
     var list = loadReqs(), r = list.filter(function (x) { return x.sessionId === S.sessionId; })[0];
+    if (!r && pillCls === 'muted') { // new plan for a ticket that already has a Draft: replace that Draft
+      r = list.filter(function (x) { return x.cls === 'muted' && x.ticket === S.ticket; })[0];
+      if (r) { r.sessionId = S.sessionId; r.plan = S.plan; r.time = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+    }
     if (!r) {
       var n = (S.plan && S.plan.site_opps || []).length;
       r = { sessionId: S.sessionId, ticket: S.ticket, plan: S.plan, label: n ? n + ' schools, ' + n + ' FSOs' : 'DSO + BSO', time: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), started: null };

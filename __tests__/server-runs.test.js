@@ -1,0 +1,294 @@
+/**
+ * Server side for the three goals:
+ *  1. requests and runs live in TDA Request / TDA Run records, and a background script moves open runs forward
+ *  2. Claude's plan reaches the records (ask -> plan -> create)
+ *  3. a plan can hold several scenarios, one Main Opp each
+ */
+
+// ---- fake NetSuite ----
+const mockDb = { requests: new Map(), runs: new Map(), nextId: 100, opps: [], tasks: [], usage: 10000, failOpp: null, busy: false };
+const mockCopy = (x) => JSON.parse(JSON.stringify(x));
+
+jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => ({
+    createRequest: (r) => { const id = mockDb.nextId++; mockDb.requests.set(id, mockCopy(Object.assign({}, r, { id }))); return id; },
+    loadRequest: (id) => {
+        const r = mockDb.requests.get(Number(id));
+        if (!r) throw Object.assign(new Error('Request ' + id + ' was not found.'), { name: 'TDA_NO_REQUEST' });
+        return mockCopy(r);
+    },
+    saveRequest: (r) => { mockDb.requests.set(r.id, mockCopy(r)); },
+    createRun: (r) => { const id = mockDb.nextId++; mockDb.runs.set(id, mockCopy(Object.assign({ open: true }, r, { id }))); return id; },
+    loadRun: (id) => mockCopy(mockDb.runs.get(Number(id))),
+    saveRun: (r, withState) => { // like the real one: updates the run's fields, keeps the rest (request link, index)
+        const next = Object.assign({}, mockDb.runs.get(r.id), mockCopy(r));
+        if (withState === false) next.state = mockDb.runs.get(r.id).state;
+        mockDb.runs.set(r.id, next);
+    },
+    runsFor: (reqId) => [...mockDb.runs.values()].filter((r) => r.requestId === Number(reqId)).sort((a, b) => a.index - b.index).map(mockCopy),
+    openRunIds: () => [...mockDb.runs.values()].filter((r) => r.open).map((r) => r.id),
+    listRequests: () => [...mockDb.requests.values()].reverse().map((r) => ({
+        id: r.id, ticket: r.ticket, stage: r.stage, title: r.title,
+        runs: [...mockDb.runs.values()].filter((x) => x.requestId === r.id).map((x) => ({ id: x.id, scenario: x.scenario, stage: x.stage, open: x.open }))
+    }))
+}));
+
+jest.mock('N/record', () => ({
+    Type: { OPPORTUNITY: 'opportunity' },
+    create: () => {
+        const v = {};
+        return {
+            setValue: ({ fieldId, value }) => { v[fieldId] = value; }, setText: jest.fn(), selectNewLine: jest.fn(),
+            setCurrentSublistValue: jest.fn(), setCurrentSublistText: jest.fn(), commitLine: jest.fn(),
+            save: () => {
+                if (mockDb.failOpp && mockDb.failOpp.test(v.tranid)) throw Object.assign(new Error('Invalid field value'), { name: 'INVALID_FLD_VALUE' });
+                const id = 5000 + mockDb.opps.length; mockDb.opps.push({ id, tranid: v.tranid, flagged: v.custbody_tda_test_record }); return id;
+            }
+        };
+    }
+}), { virtual: true });
+
+jest.mock('N/query', () => ({
+    runSuiteQL: ({ query: sql, params }) => {
+        const rows = (() => {
+            if (/FROM customer/.test(sql)) return [{ id: 4166836, entityid: '43746', companyname: 'MB_Test_Account' }];
+            if (/FROM item WHERE isinactive/.test(sql)) return params.map((id) => ({ id, itemid: 'ITEM' + id, displayname: 'Item ' + id, itemtype: id === 1356 ? 'NonInvtPart' : 'InvtPart' }));
+            if (/LEFT JOIN transaction d/.test(sql)) return [{ opp_tranid: 'TDA', dso_status: null }]; // DSO not run yet
+            return [];
+        })();
+        return { asMappedResults: () => rows };
+    }
+}), { virtual: true });
+
+jest.mock('N/task', () => ({
+    TaskType: { MAP_REDUCE: 'MAP_REDUCE' },
+    create: (o) => ({
+        submit: () => {
+            if (mockDb.busy) throw Object.assign(new Error('busy'), { name: 'NO_DEPLOYMENTS_AVAILABLE' });
+            mockDb.tasks.push(o.deploymentId);
+            if (mockDb.busyOnceStarted) mockDb.busy = true; // like NetSuite: a running deployment takes no second task
+            return 'TASK' + mockDb.tasks.length;
+        }
+    }),
+    checkStatus: () => ({ status: 'PROCESSING' })
+}), { virtual: true });
+
+const mockClaudeReplies = [];
+jest.mock('N/https', () => ({
+    post: jest.fn(() => ({ code: 200, body: JSON.stringify(mockClaudeReplies.shift()) })),
+    createSecureString: () => 'SECURE'
+}), { virtual: true });
+
+jest.mock('N/runtime', () => ({
+    envType: 'SANDBOX', EnvType: { PRODUCTION: 'PRODUCTION' },
+    getCurrentScript: () => ({
+        id: 'customscript_tda_sl_assistant', deploymentId: 'customdeploy_tda_sl_assistant',
+        getParameter: ({ name }) => (name === 'custscript_tda_opp_defaults' ? '{"customform":283,"entitystatus":13}' : null),
+        getRemainingUsage: () => mockDb.usage
+    })
+}), { virtual: true });
+jest.mock('N/file', () => ({ load: () => ({ getContents: () => '# Skill\nUse customer 4166836.' }) }), { virtual: true });
+jest.mock('N/encode', () => ({ Encoding: {} }), { virtual: true });
+jest.mock('N/format', () => ({ Type: { DATE: 'date' }, format: () => '12/9/2026' }), { virtual: true });
+jest.mock('N/url', () => ({ resolveRecord: ({ recordId }) => '/rec/' + recordId, resolveScript: () => '/sl' }), { virtual: true });
+jest.mock('N/log', () => ({ audit: jest.fn(), error: jest.fn(), debug: jest.fn() }), { virtual: true });
+jest.mock('N/error', () => ({ create: ({ name, message }) => Object.assign(new Error(message), { name }) }), { virtual: true });
+
+const D = '../src/FileCabinet/SuiteScripts/TestDataAssistant/';
+const sl = require(D + 'tda_sl_assistant');
+const plans = require(D + 'tda_plan');
+const siteOpps = require(D + 'tda_site_opps');
+const ss = require(D + 'tda_ss_advance');
+const log = require('N/log');
+
+const post = (body) => {
+    let out = '';
+    sl.onRequest({ request: { method: 'POST', body: JSON.stringify(body) }, response: { write: (s) => { out += s; }, setHeader: jest.fn() } });
+    return JSON.parse(out);
+};
+
+const scenario = (name, extra) => Object.assign({
+    name, covers_acs: [1], summary: name, customer_id: 4166836, converted_address_id: 11630493, memo: 'TDA', start_date: '2026-07-01', end_date: '2029-06-30', multi_year: false,
+    lines: [{ item_id: 6399, quantity: 12, rate: 100, start_date: '2026-07-01', end_date: '2029-06-30', multi_year: false, term_months: 0, service_years: 0, why: 'kit' }],
+    site_opps: []
+}, extra);
+const twoScenarios = () => ({
+    summary: 'Two set-ups', ac_review: [{ ac: 'AC1', verdict: 'build', note: 'x' }, { ac: 'AC2', verdict: 'build', note: 'y' }],
+    scenarios: [scenario('DSO and BSO only'), scenario('With licenses', { covers_acs: [2] })]
+});
+const seedPlanRequest = (plan) => mockDb.requests.set(1, { id: 1, ticket: 'BZN-852', stage: 'plan', title: 't', state: { messages: [], plan } });
+
+beforeEach(() => {
+    jest.clearAllMocks();
+    Object.assign(mockDb, { nextId: 100, opps: [], tasks: [], usage: 10000, failOpp: null, busy: false, busyOnceStarted: false });
+    mockDb.requests.clear(); mockDb.runs.clear(); mockClaudeReplies.length = 0;
+});
+
+describe('plans with scenarios', () => {
+    test('a single-Opp plan (saved plan files) becomes one scenario covering every AC', () => {
+        const p = plans.normalize({ summary: 's', ac_review: [{}, {}, {}], customer_id: 1, lines: [], site_opps: [{ label: 'A' }] });
+        expect(p.scenarios).toHaveLength(1);
+        expect(p.scenarios[0]).toMatchObject({ name: 'Scenario 1', covers_acs: [1, 2, 3], customer_id: 1, site_opps: [{ label: 'A' }] });
+    });
+
+    test('problems are named by scenario so Claude knows which to fix', () => {
+        const p = plans.normalize(twoScenarios());
+        p.scenarios[1].lines[0].quantity = 0;
+        expect(plans.validate(p).errors).toEqual(['Scenario 2 (With licenses): Line 1: quantity must be a whole number above 0.']);
+    });
+
+    test('duplicate names and more than 5 scenarios are rejected', () => {
+        const dup = plans.normalize(twoScenarios()); dup.scenarios[1].name = 'dso AND bso only';
+        expect(plans.validate(dup).errors[0]).toContain('same name');
+        const many = plans.normalize({ scenarios: [1, 2, 3, 4, 5, 6].map((n) => scenario('S' + n)) });
+        expect(plans.validate(many).errors).toEqual(['The plan has 6 scenarios; the limit is 5.']);
+    });
+
+    test('Main Opp names: one scenario unchanged, several get -A, -B', () => {
+        expect(plans.tranIds('TDA 20261209-101010', 1)).toEqual(['TDA 20261209-101010']);
+        expect(plans.tranIds('TDA 20261209-101010', 2)).toEqual(['TDA 20261209-101010-A', 'TDA 20261209-101010-B']);
+    });
+
+    test('Site Opp names follow the scenario letter, so two scenarios never share names', () => {
+        expect(siteOpps.siteOppKeys('TDA 20261209-101010')).toEqual({ short: '101010', long: '1209101010' });
+        expect(siteOpps.siteOppKeys('TDA 20261209-101010-B')).toEqual({ short: '101010B', long: '1209101010B' });
+    });
+});
+
+describe('create', () => {
+    test('two scenarios: two flagged Main Opps, two runs, one DSO start shared by both', () => {
+        seedPlanRequest(twoScenarios());
+        const r = post({ action: 'create', sessionId: '1' });
+        expect(r.error).toBeUndefined();
+        expect(mockDb.opps.map((o) => o.tranid)).toEqual([expect.stringMatching(/^TDA \d{8}-\d{6}-A$/), expect.stringMatching(/^TDA \d{8}-\d{6}-B$/)]);
+        expect(mockDb.opps.every((o) => o.flagged === true)).toBe(true);
+        expect(mockDb.tasks).toEqual(['customdeploy_amp_mr_createdsofromtool']);
+        expect(r.runs.map((x) => x.scenario)).toEqual(['DSO and BSO only', 'With licenses']);
+        const runs = [...mockDb.runs.values()];
+        expect(runs.map((x) => x.state.created.taskId)).toEqual(['TASK1', 'TASK1']);
+        expect(runs.every((x) => x.open && x.stage === 'waiting_dso')).toBe(true);
+        expect(mockDb.requests.get(1).stage).toBe('created');
+    });
+
+    test('clicking create twice returns the same runs and makes nothing new', () => {
+        seedPlanRequest(twoScenarios());
+        post({ action: 'create', sessionId: '1' });
+        const again = post({ action: 'create', sessionId: '1' });
+        expect(mockDb.opps).toHaveLength(2);
+        expect(again.runs).toHaveLength(2);
+    });
+
+    test('busy DSO deployment: runs are saved as busy and retried later', () => {
+        seedPlanRequest(twoScenarios());
+        mockDb.busy = true;
+        post({ action: 'create', sessionId: '1' });
+        expect([...mockDb.runs.values()].every((x) => x.state.created.busy === true)).toBe(true);
+    });
+
+    test('second scenario fails: the first still runs, the failure is reported', () => {
+        seedPlanRequest(twoScenarios());
+        mockDb.failOpp = /-B$/;
+        const r = post({ action: 'create', sessionId: '1' });
+        expect(r.runs).toHaveLength(1);
+        expect(r.warning).toBe('Scenario 2 (With licenses): INVALID_FLD_VALUE: Invalid field value');
+        expect(mockDb.tasks).toHaveLength(1);
+        expect(mockDb.requests.get(1).stage).toBe('created');
+    });
+
+    test('first scenario fails: nothing is created and the plan can be approved again', () => {
+        seedPlanRequest({ summary: 's', ac_review: [], scenarios: [scenario('Only')] });
+        mockDb.failOpp = /./;
+        const r = post({ action: 'create', sessionId: '1' });
+        expect(r.error).toBe('TDA_CREATE_FAILED: INVALID_FLD_VALUE: Invalid field value');
+        expect(mockDb.requests.get(1).stage).toBe('plan');
+        expect(mockDb.tasks).toHaveLength(0);
+    });
+});
+
+describe('status and the background script', () => {
+    test('status reports every scenario; the top level is the first one (what the current page reads)', () => {
+        seedPlanRequest(twoScenarios());
+        post({ action: 'create', sessionId: '1' });
+        const s = post({ action: 'status', sessionId: '1' });
+        expect(s.stage).toBe('waiting_dso');
+        expect(s.scenario).toBe('DSO and BSO only');
+        expect(s.runs.map((x) => [x.scenario, x.stage])).toEqual([['DSO and BSO only', 'waiting_dso'], ['With licenses', 'waiting_dso']]);
+        expect(s.acReview).toHaveLength(2);
+    });
+
+    test('a run that cannot be checked shows its own message; the others still report', () => {
+        seedPlanRequest(twoScenarios());
+        post({ action: 'create', sessionId: '1' });
+        const second = [...mockDb.runs.values()][1];
+        second.state.created = null; // broken run
+        const s = post({ action: 'status', sessionId: '1' });
+        expect(s.runs[0].stage).toBe('waiting_dso');
+        expect(s.runs[1]).toMatchObject({ stage: 'error', message: expect.stringContaining('has no Opportunity') });
+    });
+
+    test('the background script moves every open run, e.g. starting a DSO that was busy', () => {
+        seedPlanRequest(twoScenarios());
+        mockDb.busy = true;
+        post({ action: 'create', sessionId: '1' });
+        mockDb.busy = false;
+        mockDb.busyOnceStarted = true;
+        ss.execute();
+        const runs = [...mockDb.runs.values()];
+        expect(runs.map((x) => x.state.created.busy)).toEqual([false, true]); // first started it; second retries next time
+        expect(mockDb.tasks).toHaveLength(1);
+    });
+
+    test('the background script stops with usage to spare and one bad run does not stop the rest', () => {
+        seedPlanRequest(twoScenarios());
+        post({ action: 'create', sessionId: '1' });
+        [...mockDb.runs.values()][0].state = null; // first run throws
+        ss.execute();
+        expect(log.error).toHaveBeenCalledWith('TDA advance run 100', expect.anything());
+        expect(log.audit).toHaveBeenCalledWith('TDA advance', { open: 2, checked: 1 });
+        mockDb.usage = 100;
+        ss.execute();
+        expect(log.audit).toHaveBeenCalledWith('TDA advance: out of usage', { done: 0, left: 2 });
+    });
+});
+
+describe('Claude to records', () => {
+    const planReply = (input) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tuP', name: 'submit_opportunity_plan', input }] });
+
+    test('ask saves the request before Claude answers, then stores the plan with its scenarios', () => {
+        mockClaudeReplies.push(planReply(twoScenarios()));
+        const r = post({ action: 'ask', ticket: 'bzn-852', text: 'Build data for BZN-852' });
+        expect(r.status).toBe('plan');
+        expect(r.scenarios.map((s) => s.name)).toEqual(['DSO and BSO only', 'With licenses']);
+        expect(r.plan.lines).toHaveLength(1); // first scenario at the top for the current page
+        const req = mockDb.requests.get(Number(r.sessionId));
+        expect(req).toMatchObject({ ticket: 'BZN-852', stage: 'plan', title: 'Two set-ups' });
+        expect(req.state.plan.scenarios).toHaveLength(2);
+    });
+
+    test('an invalid scenario goes back to Claude instead of to the tester', () => {
+        const bad = twoScenarios(); bad.scenarios[1].site_opps = [{ label: 'S', converted_address_id: 1, delivery_contact: 'x', lines: [{ item_id: 6399, quantity: 99 }] }];
+        mockClaudeReplies.push(planReply(bad));
+        const r = post({ action: 'ask', ticket: 'BZN-852', text: 'go' });
+        expect(r.status).toBe('working');
+        expect(r.text).toContain('Scenario 2 (With licenses): Site Opps ask for 99');
+        const req = mockDb.requests.get(Number(r.sessionId));
+        expect(req.stage).toBe('planning');
+        expect(req.state.messages[req.state.messages.length - 1].content[0]).toMatchObject({ tool_use_id: 'tuP', is_error: true });
+    });
+
+    test('get_request reopens a request with its chat, plan and runs', () => {
+        mockClaudeReplies.push({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Which customer?' }] });
+        const r = post({ action: 'ask', ticket: 'BZN-852', text: 'Build data' });
+        const g = post({ action: 'get_request', sessionId: r.sessionId });
+        expect(g.chat).toEqual([{ role: 'user', text: 'Build data' }, { role: 'assistant', text: 'Which customer?' }]);
+        expect(g.stage).toBe('planning');
+        expect(g.runs).toEqual([]);
+    });
+
+    test('list_requests gives every request with its runs, for the sidebar in any tab', () => {
+        seedPlanRequest(twoScenarios());
+        post({ action: 'create', sessionId: '1' });
+        const l = post({ action: 'list_requests' });
+        expect(l.requests[0]).toMatchObject({ sessionId: '1', ticket: 'BZN-852', stage: 'created' });
+        expect(l.requests[0].runs.map((x) => x.scenario)).toEqual(['DSO and BSO only', 'With licenses']);
+    });
+});
