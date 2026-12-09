@@ -13,6 +13,7 @@
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_store.js</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_plan.js</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_advance.js</path>
+        <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_purchase_orders.js</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_ss_advance.js</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_factory_page.html</path>
         <path>~/FileCabinet/SuiteScripts/TestDataAssistant/tda_page_api.js</path>

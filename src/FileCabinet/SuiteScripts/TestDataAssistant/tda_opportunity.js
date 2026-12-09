@@ -175,5 +175,5 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         return opp.save({ enableSourcing: true, ignoreMandatoryFields: false });
     };
 
-    return { validatePlan, checkShape, createOpportunity, toDate, transactionType, TRANSACTION_TYPES };
+    return { validatePlan, checkShape, createOpportunity, toDate, dateText, transactionType, TRANSACTION_TYPES };
 });

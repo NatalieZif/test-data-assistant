@@ -11,8 +11,9 @@
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - move one TDA Run forward (DSO retry -> Site Opps once -> FSO script -> checks); used by the Suitelet and the background script
  *  9 December 2026     Gracie Fogarty          BZN-856: Sample runs adopt NetSuite's automatic Sample Site Opp and track its FSO; FSOs matched by Site Opp id
+ *  9 December 2026     Gracie Fogarty          BZN-854: purchase order runs report the PO and receipt read back from NetSuite
  */
-define(['N/url', 'N/log', './tda_runner', './tda_site_opps', './tda_store', './tda_opportunity'], (url, log, runner, siteOpps, store, opportunity) => {
+define(['N/url', 'N/log', './tda_runner', './tda_site_opps', './tda_store', './tda_opportunity', './tda_purchase_orders'], (url, log, runner, siteOpps, store, opportunity, purchaseOrders) => {
 
     const CLAIM_STALE_MS = 5 * 60 * 1000; // a claim this old with Site Opps missing means creation was cut off
 
@@ -79,6 +80,20 @@ define(['N/url', 'N/log', './tda_runner', './tda_site_opps', './tda_store', './t
         return { stage: 'waiting_site_opps', message: 'Waiting for NetSuite to make the Sample Site Opp…' };
     };
 
+    /** A purchase order run (BZN-854): everything happened at create time, so just read it back */
+    const poStatus = (run) => {
+        const s = purchaseOrders.status(run.state);
+        if (run.stage !== s.stage || run.message !== s.message || run.open !== false) {
+            run.stage = s.stage; run.message = s.message; run.open = false;
+            store.saveRun(run, false);
+        }
+        s.runId = run.id;
+        s.scenario = run.scenario;
+        s.open = false;
+        s.plannedSiteOpps = 0;
+        return s;
+    };
+
     /** True once nothing more will happen on its own: error, or everything the plan asked for exists */
     const finished = (s, sites) => s.stage === 'error' || (s.stage === 'done' && (!sites || (s.fsos || []).length >= sites));
 
@@ -88,6 +103,7 @@ define(['N/url', 'N/log', './tda_runner', './tda_site_opps', './tda_store', './t
      */
     const advance = (run) => {
         const state = run.state;
+        if (state && state.kind === 'po') return poStatus(run);
         let dirty = false; // only write state back when this call changed it
         if (!state.created) return { stage: 'error', message: 'Run ' + run.id + ' has no Opportunity.' };
 

@@ -15,6 +15,7 @@
  *  9 December 2026     Gracie Fogarty          Skill text comes from the File Cabinet (no uploaded skill, container or code execution); today's date in the prompt
  *  9 December 2026     Gracie Fogarty          Plan tool takes scenarios: one Main Opp per scenario, each naming the ACs it covers
  *  9 December 2026     Gracie Fogarty          BZN-856: transaction_type (Sale / Sample / Free Pilot) on each scenario in the plan tool
+ *  9 December 2026     Gracie Fogarty          BZN-854: purchase_orders in the plan tool
  */
 define(['N/https', 'N/error'], (https, error) => {
 
@@ -29,6 +30,7 @@ define(['N/https', 'N/error'], (https, error) => {
         'Only use customer, item and address IDs returned by the find_customer, find_items and find_addresses tools; never guess an ID.',
         'If the tester pastes Jira acceptance criteria, review every AC in ac_review and plan the test records that prove them (Main Opp, plus site_opps when the AC needs Site Opps / FSOs).',
         'A plan has one or more scenarios; each scenario is one Main Opp (with its own Site Opps) and lists the ACs it covers. Use one scenario unless the ACs need different set-ups, at most 5.',
+        'Purchase orders go in purchase_orders (scenarios can then be empty); each lists the ACs it covers.',
         'When the plan is ready, call submit_opportunity_plan once. If the request is missing something you cannot sensibly default, ask the tester a short question instead.'
     ].join('\n');
 
@@ -66,7 +68,7 @@ define(['N/https', 'N/error'], (https, error) => {
         },
         {
             name: PLAN_TOOL,
-            description: 'Submit the finished test plan for the tester to review: one scenario per Main Opportunity. Dates are YYYY-MM-DD.',
+            description: 'Submit the finished test plan for the tester to review: one scenario per Main Opportunity, one purchase_orders entry per PO. Dates are YYYY-MM-DD.',
             strict: true,
             input_schema: {
                 type: 'object',
@@ -151,9 +153,39 @@ define(['N/https', 'N/error'], (https, error) => {
                             additionalProperties: false
                         }
                     },
+                    purchase_orders: {
+                        type: 'array',
+                        description: 'Purchase orders to create (BZN-854). Empty unless an AC needs a PO. Header values are fixed by the tool (BR Printers form, Inventory PO, location 266, Approved).',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                name: { type: 'string', description: 'Short name the tester sees, e.g. "BR Printers PO, received"' },
+                                covers_acs: { type: 'array', items: { type: 'integer' }, description: 'AC numbers (1-based, as in ac_review) this PO proves' },
+                                vendor_id: { type: 'integer', description: '2916 (BR Printers Inc)' },
+                                memo: { type: 'string', description: 'Starts with TDA, e.g. "TDA BZN-854 Dec 9"' },
+                                receive: { type: 'boolean', description: 'true when an AC needs the PO received (every line in full, right after it saves)' },
+                                lines: {
+                                    type: 'array',
+                                    items: {
+                                        type: 'object',
+                                        properties: {
+                                            item_id: { type: 'integer' },
+                                            quantity: { type: 'integer' },
+                                            rate: { type: 'number' },
+                                            expected_receipt_date: { type: 'string', description: 'YYYY-MM-DD' }
+                                        },
+                                        required: ['item_id', 'quantity', 'rate', 'expected_receipt_date'],
+                                        additionalProperties: false
+                                    }
+                                }
+                            },
+                            required: ['name', 'covers_acs', 'vendor_id', 'memo', 'receive', 'lines'],
+                            additionalProperties: false
+                        }
+                    },
                     summary: { type: 'string', description: 'One or two sentences describing the whole plan for the tester' }
                 },
-                required: ['ac_review', 'scenarios', 'summary'],
+                required: ['ac_review', 'scenarios', 'purchase_orders', 'summary'],
                 additionalProperties: false
             }
         }
