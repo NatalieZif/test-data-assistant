@@ -12,6 +12,8 @@
  *  8 December 2026     Gracie Fogarty          Initial Development - validate Claude's plan and create the test Opportunity
  *  8 December 2026     Natalie Zifcak          Fix "error while processing item options" on save: set fields in the dev bridge's order (values first, dates last as text)
  *  8 December 2026     Natalie Zifcak          BZN-852: Converted Address, memo, SF order/line ids, license line terms; validate site_opps
+ *  9 December 2026     Gracie Fogarty          BZN-856: transaction_type (Sale / Sample / Free Pilot) per plan; rate 0 for Sample / Free Pilot; Sample has no planned Site Opps
+ *  9 December 2026     Gracie Fogarty          Look like Prod: fake Salesforce ids/links/PQ, PO number + date, invoice comments = bill-to, line bundle name + training id, no employee
  */
 define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
 
@@ -19,6 +21,44 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
     const MAX_SITE_OPPS = 10;
     const PHYSICAL_TYPES = ['InvtPart', 'Assembly', 'Kit'];
     const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+    const TRANSACTION_TYPES = { 'Sale': 6, 'Sample': 4, 'Free Pilot': 1 }; // custbody_amp_transaction_type (customlist_amp_order_type_list)
+
+    const SF_HOST = 'https://amplify--staging.sandbox.my.salesforce.com/'; // staging host: a fake id never points at Prod Salesforce
+
+    /**
+     * Fake Salesforce values from the Main Opp tranid ("TDA 20261209-094455", "-B" for scenario B).
+     * Ids are 18 characters like real ones; "TD" marks them as test data. Site Opps reuse the same key.
+     */
+    const fakeSalesforce = (tranId) => {
+        const m = /\d{2}(\d{6})-(\d{6})(?:-([A-Z]))?$/.exec(String(tranId));
+        const key = m ? m[1] + m[2] : String(tranId).replace(/\D/g, '').slice(-12).padStart(12, '0');
+        const letter = (m && m[3]) || 'A';
+        return {
+            key: key,
+            letter: letter,
+            oppId: '006TD' + letter + key,
+            orderId: '801TD' + letter + key,
+            pq: 'PQ TDA' + key.slice(0, 6) + '-' + key.slice(6) + (m && m[3] ? m[3] : '')
+        };
+    };
+
+    /** The customer's default bill-to address as text, or null */
+    const billTo = (customerId) => {
+        const row = query.runSuiteQL({ query: 'SELECT BUILTIN.DF(defaultbillingaddress) AS bill FROM customer WHERE id = ?', params: [customerId] }).asMappedResults()[0];
+        return (row && row.bill) || null;
+    };
+
+    /** Display names (item name if blank) by item id, for the line bundle name */
+    const displayNames = (ids) => {
+        const out = {};
+        if (!ids.length) return out;
+        query.runSuiteQL({ query: 'SELECT id, itemid, displayname FROM item WHERE id IN (' + ids.map(() => '?').join(',') + ')', params: ids })
+            .asMappedResults().forEach((r) => { out[r.id] = r.displayname || r.itemid; });
+        return out;
+    };
+
+    /** Plan's transaction type; plans from before BZN-856 are Sales */
+    const transactionType = (plan) => (plan && plan.transaction_type) || 'Sale';
 
     /** 'YYYY-MM-DD' -> local Date, or null if not a real date */
     const toDate = (s) => {
@@ -57,6 +97,15 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         });
         if (!Number.isInteger(plan.converted_address_id)) errors.push('converted_address_id is missing: use find_addresses.');
         const sites = Array.isArray(plan.site_opps) ? plan.site_opps : [];
+        const type = transactionType(plan);
+        if (!TRANSACTION_TYPES[type]) errors.push('transaction_type must be Sale, Sample or Free Pilot.');
+        if (type === 'Sample' || type === 'Free Pilot') {
+            lines.forEach((l, i) => { if (typeof l.rate === 'number' && l.rate !== 0) errors.push('Line ' + (i + 1) + ': a ' + type + ' has rate 0 on every line.'); });
+        }
+        if (type === 'Sample') {
+            if (sites.length) errors.push('A Sample has no planned Site Opps: NetSuite makes one automatically when the BSO is created. Set site_opps to [].');
+            lines.forEach((l, i) => { if (l.term_months > 0) errors.push('Line ' + (i + 1) + ': a Sample has physical lines only (NetSuite\'s automatic Sample Site Opp can\'t take license lines).'); });
+        }
         if (sites.length > MAX_SITE_OPPS) errors.push('The plan has ' + sites.length + ' Site Opps; the limit is ' + MAX_SITE_OPPS + '.');
         sites.forEach((so, i) => {
             const n = 'Site Opp ' + (i + 1) + ': ';
@@ -103,6 +152,10 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         }));
         Object.keys(drawn).filter((id) => ordered[id] && drawn[id] > ordered[id]).forEach((id) =>
             errors.push('Site Opps ask for ' + drawn[id] + ' of item ' + id + ' but the Main Opp only orders ' + ordered[id] + '.'));
+        if (transactionType(plan) === 'Sample') {
+            ids.filter((id) => items[id] && PHYSICAL_TYPES.indexOf(items[id].itemtype) < 0).forEach((id) =>
+                errors.push('Item ' + items[id].itemid + ' is not physical (' + items[id].itemtype + '); a Sample has physical lines only.'));
+        }
 
         return { errors, customer: cust, items };
     };
@@ -111,11 +164,28 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
      * Create the Opportunity. defaults = deployment JSON, e.g.
      * { "customform": 283, "custbody_oppty_type": 2, "custbody_amp_transaction_type": 6, "entitystatus": 13 }
      */
-    const createOpportunity = (plan, defaults, tranId) => {
+    const createOpportunity = (plan, defaults, tranId, ticket) => {
         const opp = record.create({ type: record.Type.OPPORTUNITY, isDynamic: true });
         if (defaults.customform) opp.setValue({ fieldId: 'customform', value: defaults.customform });
         opp.setValue({ fieldId: 'entity', value: plan.customer_id });
         Object.keys(defaults).filter((k) => k !== 'customform').forEach((k) => opp.setValue({ fieldId: k, value: defaults[k] }));
+        opp.setValue({ fieldId: 'custbody_amp_transaction_type', value: TRANSACTION_TYPES[transactionType(plan)] });
+        if (transactionType(plan) === 'Sample') { // real SB2 Samples have no invoice or payment type
+            opp.setValue({ fieldId: 'custbody_invoice_type', value: '' });
+            opp.setValue({ fieldId: 'custbody_sfdc_payment_type', value: '' });
+        }
+
+        // Look like a Prod Main Opp from Salesforce (fake ids, staging links); employee stays empty
+        const sf = fakeSalesforce(tranId);
+        const bill = billTo(plan.customer_id);
+        opp.setValue({ fieldId: 'employee', value: '' });
+        opp.setValue({ fieldId: 'custbody_boomi_externalid', value: sf.oppId });
+        opp.setValue({ fieldId: 'custbody_amp_sfdc_opportunity_link', value: SF_HOST + sf.oppId });
+        opp.setValue({ fieldId: 'custbody_sf_orderurl', value: SF_HOST + sf.orderId });
+        opp.setValue({ fieldId: 'custbodyamp_sfdc_opportunity_name', value: ('TDA ' + (ticket || 'Ad hoc') + ' - ' + (plan.name || tranId)).slice(0, 300) });
+        opp.setValue({ fieldId: 'custbody_salesforce_pq_number', value: sf.pq });
+        opp.setValue({ fieldId: 'custbodycwgp_ponumberopp', value: 'TDA-' + (ticket || 'AdHoc') });
+        if (bill) opp.setValue({ fieldId: 'custbody_invoice_comments', value: bill });
 
         // Same order as the dev bridge, which saves this Opportunity without errors: all values first, dates last as text
         opp.setValue({ fieldId: 'tranid', value: tranId });
@@ -126,7 +196,9 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         if (plan.memo) opp.setValue({ fieldId: 'memo', value: plan.memo });
         opp.setText({ fieldId: 'custbody_rsm_start_date', text: dateText(plan.start_date) });
         opp.setText({ fieldId: 'custbody_rsm_end_date', text: dateText(plan.end_date) });
+        opp.setText({ fieldId: 'custbody_amp_customer_po_date', text: format.format({ value: new Date(), type: format.Type.DATE }) });
 
+        const names = displayNames(Array.from(new Set(plan.lines.map((l) => l.item_id))));
         plan.lines.forEach((l, i) => {
             const set = (fieldId, value) => opp.setCurrentSublistValue({ sublistId: 'item', fieldId: fieldId, value: value });
             const setText = (fieldId, ymd) => opp.setCurrentSublistText({ sublistId: 'item', fieldId: fieldId, text: dateText(ymd) });
@@ -136,6 +208,8 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
             set('rate', l.rate);
             set('custcol_amp_multi_year', !!l.multi_year);
             set('custcol_sf_orderlineid', 'orderlineid' + (i + 1));
+            if (names[l.item_id]) set('custcol_amp_bundlename', names[l.item_id]);
+            set('custcol_trainingid', 'QL-TDA' + (i + 1));
             if (l.term_months > 0) { // license line: term + service years (+ flight dates below) drive the FVP lookup
                 set('custcol_item_term', l.term_months);
                 set('custcol_amp_service_years', l.service_years);
@@ -152,5 +226,5 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         return opp.save({ enableSourcing: true, ignoreMandatoryFields: false });
     };
 
-    return { validatePlan, checkShape, createOpportunity, toDate };
+    return { validatePlan, checkShape, createOpportunity, toDate, dateText, transactionType, fakeSalesforce, TRANSACTION_TYPES, SF_HOST };
 });

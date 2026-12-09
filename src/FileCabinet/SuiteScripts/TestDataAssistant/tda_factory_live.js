@@ -7,6 +7,8 @@
  *  9 December 2026     Gracie Fogarty          Initial Development - connects the Test Data Factory page (tda_factory_page.html) to NetSuite: Jira read, Claude plan + chat, create, live progress, requests from NetSuite
  *  9 December 2026     Gracie Fogarty          Team page v2 (their styling, Super Minion wording): minion chat avatar, NetSuite record tiles with progress, ticket link in the hero, no email card
  *  9 December 2026     Gracie Fogarty          Sidebar All / My requests switch (remembered in the browser); "My requests" is filtered in NetSuite
+ *  9 December 2026     Gracie Fogarty          BZN-856: Sample / Free Pilot pill on scenario cards; a Sample counts NetSuite's Site Opp and FSO in the cart
+ *  9 December 2026     Gracie Fogarty          BZN-854: purchase order cards, cart lines, run steps and AC coverage
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -224,15 +226,20 @@
             $('generateBtn').disabled = true;
         }
         function scenarioLine(s) {
+            if (s.kind === 'po') return 'Purchase order, ' + (s.lines || []).length + ' line' + ((s.lines || []).length === 1 ? '' : 's') + (s.receive ? ' → received in full' : ' (not received)');
+            if (s.transaction_type === 'Sample') return 'Main Opp → DSO + BSO → NetSuite\'s Sample Site Opp → 1 FSO';
             var n = (s.site_opps || []).length;
             return 'Main Opp → DSO + BSO' + (n ? ', ' + n + ' Site Opp' + (n === 1 ? '' : 's') + ' → ' + n + ' FSO' + (n === 1 ? '' : 's') : '');
         }
         function renderPlan(r) {
-            var scen = r.scenarios || [r.plan];
+            var pos = (r.purchaseOrders || []).map(function (p) { return Object.assign({ kind: 'po' }, p); });
+            var scen = (r.scenarios || [r.plan]).concat(pos); // purchase orders follow the scenarios, in run order
             var review = r.acReview || (r.plan && r.plan.ac_review) || [];
             st.plan = { scenarios: scen, items: r.items || {} };
             var jiraAcs = acItems();
-            $('acSub').textContent = 'Super Minion checked ' + review.length + ' acceptance criteri' + (review.length === 1 ? 'on' : 'a') + ' and planned ' + scen.length + ' scenario' + (scen.length === 1 ? '' : 's') + '.';
+            var nScen = scen.length - pos.length;
+            $('acSub').textContent = 'Super Minion checked ' + review.length + ' acceptance criteri' + (review.length === 1 ? 'on' : 'a') + ' and planned ' +
+                [nScen ? nScen + ' scenario' + (nScen === 1 ? '' : 's') : '', pos.length ? pos.length + ' purchase order' + (pos.length === 1 ? '' : 's') : ''].filter(Boolean).join(' and ') + '.';
             $('acList').innerHTML = review.map(function (a, i) {
                 var covering = scen.filter(function (s) { return (s.covers_acs || []).indexOf(i + 1) >= 0; });
                 var flagged = a.verdict === 'flag';
@@ -249,11 +256,16 @@
             scenarioCards(scen, r.items || {});
             var total = 0;
             $('cartList').innerHTML = scen.map(function (s, i) {
-                var n = (s.site_opps || []).length;
+                if (s.kind === 'po') {
+                    total += s.receive ? 2 : 1;
+                    return '<li><span><b>' + esc(scen.length > 1 ? String.fromCharCode(65 + i) + '. ' : '') + esc(s.name) + '</b></span><span class="pill pill-ns">Netsuite</span></li>' +
+                        '<li><span>Purchase Order</span><span>1</span></li>' + (s.receive ? '<li><span>Item Receipt</span><span>1</span></li>' : '');
+                }
+                var n = s.transaction_type === 'Sample' ? 1 : (s.site_opps || []).length; // a Sample gets NetSuite's one Site Opp
                 total += 3 + n * 2;
                 return '<li><span><b>' + esc(scen.length > 1 ? String.fromCharCode(65 + i) + '. ' : '') + esc(s.name) + '</b></span><span class="pill pill-ns">Netsuite</span></li>' +
                     '<li><span>Main Opportunity</span><span>1</span></li><li><span>DSO + BSO <span class="pill" style="font-size:10px">script</span></span><span>2</span></li>' +
-                    (n ? '<li><span>Site Opportunities</span><span>' + n + '</span></li><li><span>FSOs <span class="pill" style="font-size:10px">script</span></span><span>' + n + '</span></li>' : '');
+                    (n ? '<li><span>Site Opportunit' + (n === 1 ? 'y' : 'ies') + (s.transaction_type === 'Sample' ? ' <span class="pill" style="font-size:10px">NetSuite</span>' : '') + '</span><span>' + n + '</span></li><li><span>FSOs <span class="pill" style="font-size:10px">script</span></span><span>' + n + '</span></li>' : '');
             }).join('');
             $('cartTotal').textContent = total;
             var btn = $('generateBtn');
@@ -261,21 +273,32 @@
             btn.disabled = false;
             btn.onclick = create;
         }
+        function poCard(p, i, count, items) {
+            return '<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0">' + esc((count > 1 ? String.fromCharCode(65 + i) + '. ' : '') + p.name) + '</h3>' +
+                '<span><span class="pill pill-orange" style="margin-right:6px">Purchase order</span><span class="pill pill-ns">Covers ' + esc((p.covers_acs || []).map(function (n) { return 'AC' + n; }).join(', ') || '—') + '</span></span></div>' +
+                '<p class="card-sub" style="margin:6px 0 10px">BR Printers Inc · ' + esc(p.memo || '') + ' · ' + (p.receive ? 'received in full after it saves' : 'not received') + '</p>' +
+                (p.lines || []).map(function (l) {
+                    return '<div style="font-size:13px;color:var(--muted);padding:4px 0">' + esc(itemName(items, l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(3).replace(/0$/, '') + ' · expected ' + esc(l.expected_receipt_date) + '</div>';
+                }).join('') + '</div>';
+        }
         function itemName(items, id) { var it = items[id]; return it ? (it.displayname || it.itemid) : 'Item ' + id; }
         function scenarioCards(scen, items) {
             var host = $('tdaScenarios');
             if (!host) { $('acList').insertAdjacentHTML('afterend', '<div id="tdaScenarios"></div>'); host = $('tdaScenarios'); }
             if (!scen) { host.innerHTML = ''; return; }
             host.innerHTML = '<h3 style="margin:24px 0 10px">Scenarios</h3>' + scen.map(function (s, i) {
+                if (s.kind === 'po') return poCard(s, i, scen.length, items);
                 return '<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0">' + esc((scen.length > 1 ? String.fromCharCode(65 + i) + '. ' : '') + s.name) + '</h3>' +
-                    '<span class="pill pill-ns">Covers ' + esc((s.covers_acs || []).map(function (n) { return 'AC' + n; }).join(', ') || '—') + '</span></div>' +
+                    '<span>' + (s.transaction_type && s.transaction_type !== 'Sale' ? '<span class="pill pill-orange" style="margin-right:6px">' + esc(s.transaction_type) + '</span>' : '') +
+                    '<span class="pill pill-ns">Covers ' + esc((s.covers_acs || []).map(function (n) { return 'AC' + n; }).join(', ') || '—') + '</span></span></div>' +
                     '<p class="card-sub" style="margin:6px 0 10px">' + esc(s.summary || scenarioLine(s)) + ' · Term ' + esc(s.start_date) + ' to ' + esc(s.end_date) + '</p>' +
                     (s.lines || []).map(function (l) {
                         return '<div style="font-size:13px;color:var(--muted);padding:4px 0">' + esc(itemName(items, l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + (l.term_months ? ' · <span class="pill pill-orange" style="font-size:10px">License ' + l.term_months + ' mo</span>' : '') + '</div>';
                     }).join('') +
                     ((s.site_opps || []).length ? '<div style="margin-top:8px"><b>Site Opps</b>' + s.site_opps.map(function (so) {
                         return '<div style="font-size:13px;color:var(--muted);padding:3px 0">' + esc(so.label) + ' · ' + esc(so.delivery_contact) + ' · ' + so.lines.map(function (l) { return esc(itemName(items, l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</div>';
-                    }).join('') + '</div>' : '') + '</div>';
+                    }).join('') + '</div>' : '') +
+                    (s.transaction_type === 'Sample' ? '<div style="font-size:13px;color:var(--muted);margin-top:8px">NetSuite makes the Site Opp from the BSO, then the FSO script makes its FSO.</div>' : '') + '</div>';
             }).join('');
         }
 
@@ -345,6 +368,15 @@
 
     // ---- run progress (results and detail share these) ----
     function runSteps(s) {
+        if (s.kind === 'po') {
+            var po = (s.documents || []).filter(function (d) { return d.type === 'Purchase Order'; })[0];
+            var rc = (s.documents || []).filter(function (d) { return d.type === 'Item Receipt'; })[0];
+            var steps = [{ t: 'Purchase Order', ok: !!s.poId, url: po && po.url }];
+            if (s.receiptId || (s.checks || []).length > 1) steps.push({ t: 'Item Receipt', ok: !!s.receiptId, url: rc && rc.url });
+            var bad = s.stage === 'error', cur = steps.findIndex(function (x) { return !x.ok; });
+            steps.forEach(function (x, i) { x.state = x.ok ? 'done' : (i === cur ? (bad ? 'bad' : 'proc') : 'next'); });
+            return steps;
+        }
         var n = s.plannedSiteOpps || 0, docs = s.documents || [];
         var url = function (prefix) { var d = docs.find(function (x) { return x.type.indexOf(prefix) === 0; }); return d && d.url; };
         var made = (s.siteOpps || []).filter(function (x) { return x.id; }).length, fsos = (s.fsos || []).length;
@@ -392,12 +424,12 @@
     function acCoverage(s, plan) {
         var review = (s && s.acReview && s.acReview.length ? s.acReview : (plan && plan.acReview)) || [];
         var runs = (s && (s.runs || [s])) || [], many = runs.length > 1;
-        var scen = (plan && plan.scenarios) || [], planRuns = (plan && plan.runs) || [];
+        var scen = ((plan && plan.scenarios) || []).concat((plan && plan.purchaseOrders) || []), planRuns = (plan && plan.runs) || []; // POs run after the scenarios
         function scenarioOf(run, i) {
             var byName = scen.filter(function (x) { return x.name && x.name === run.scenario; })[0];
             if (byName) return byName;
             var pr = planRuns.filter(function (x) { return x.runId === run.runId; })[0];
-            return scen[pr ? pr.index : i] || null;
+            return scen[pr ? pr.index - 1 : i] || null; // run index is 1-based
         }
         return review.map(function (a, i) {
             var n = i + 1;

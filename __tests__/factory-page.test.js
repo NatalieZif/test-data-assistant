@@ -128,6 +128,50 @@ test('ticket -> Claude plan with scenarios -> create', async () => {
     expect(calls.filter((c) => c.action === 'create')).toEqual([{ action: 'create', sessionId: '9' }]);
 });
 
+test('a Sample scenario shows its type and counts NetSuite\'s Site Opp and FSO in the cart', async () => {
+    const sample = Object.assign(scenario('Sample order', 0, [1]), { transaction_type: 'Sample' });
+    const pilot = Object.assign(scenario('Free Pilot, 2 schools', 2, [2]), { transaction_type: 'Free Pilot' });
+    page = open('#analyze?jira=BZN-852', (b) => (b.action === 'ask' ? Object.assign({}, plan, { scenarios: [sample, pilot] }) : base(b)));
+    const { d } = page;
+    await waitFor(() => !d.getElementById('generateBtn').disabled, 'the plan');
+    const cards = d.querySelectorAll('#tdaScenarios .card');
+    expect(cards[0].querySelector('.pill-orange').textContent).toBe('Sample');
+    expect(cards[0].textContent).toContain('NetSuite makes the Site Opp from the BSO');
+    expect(cards[1].querySelector('.pill-orange').textContent).toBe('Free Pilot');
+    expect(d.getElementById('cartTotal').textContent).toBe('12'); // Sample 3 + 1 + 1, Free Pilot 3 + 2 + 2
+});
+
+test('purchase orders: a PO card after the scenarios, cart counts PO + receipt, AC text names the PO', async () => {
+    const purchaseOrders = [{ name: 'BR Printers PO', covers_acs: [3], vendor_id: 2916, memo: 'TDA BZN-854 Dec 9', receive: true,
+        lines: [{ item_id: 114581, quantity: 10, rate: 0.25, expected_receipt_date: '2027-01-19' }, { item_id: 95337, quantity: 25, rate: 0.034, expected_receipt_date: '2027-01-19' }] }];
+    const items = Object.assign({}, plan.items, { 114581: { itemid: '114581', displayname: 'STEM Sticker GK' }, 95337: { itemid: '95337', displayname: 'Generic Wafer Seal' } });
+    const review = [plan.acReview[0], plan.acReview[1], { ac: 'a3', verdict: 'build', note: 'PO' }];
+    page = open('#analyze?jira=BZN-852', (b) => (b.action === 'ask' ? Object.assign({}, plan, { scenarios: [plan.scenarios[0]], purchaseOrders, items, acReview: review }) : base(b)));
+    const { d } = page;
+    await waitFor(() => !d.getElementById('generateBtn').disabled, 'the plan');
+    const cards = d.querySelectorAll('#tdaScenarios .card');
+    expect(cards).toHaveLength(2);
+    expect(cards[1].textContent).toContain('B. BR Printers PO');
+    expect(cards[1].textContent).toContain('Generic Wafer Seal · qty 25 · $0.034 · expected 2027-01-19');
+    expect(cards[1].textContent).toContain('received in full after it saves');
+    expect(d.getElementById('cartTotal').textContent).toBe('5'); // scenario 3 + PO 1 + receipt 1
+    expect(d.getElementById('acSub').textContent).toContain('planned 1 scenario and 1 purchase order.');
+    expect(d.querySelector('[data-ac-id="AC3"]').textContent).toContain('Purchase order, 2 lines → received in full');
+});
+
+test('results: a PO run shows its PO and receipt steps and records', async () => {
+    const poRun = { kind: 'po', scenario: 'BR Printers PO', stage: 'done', open: false, message: 'PO created and received.', poId: 7000, receiptId: 8000, plannedSiteOpps: 0,
+        documents: [{ type: 'Purchase Order', tranid: '30400', id: 7000, url: '/po/7000' }, { type: 'Item Receipt', tranid: 'IR-1', id: 8000, url: '/ir/8000' }],
+        checks: [{ check: 'PO approved (Pending Receipt)', pass: true }, { check: 'Every line received in full (35 of 35)', pass: true }] };
+    page = open('#results?id=9', (b) => (b.action === 'status' ? { runs: [poRun] } : base(b)));
+    const { d } = page;
+    await waitFor(() => d.getElementById('heroTitle').textContent === 'All records created', 'the finished state');
+    const res = d.getElementById('resultsBySystem').textContent;
+    expect(res).toContain('✓ Purchase Order · ✓ Item Receipt');
+    expect(res).toContain('30400');
+    expect(res).toContain('Every line received in full (35 of 35)');
+});
+
 test('Claude asks a question; the answer goes back to Claude and the plan appears', async () => {
     page = open('#analyze?jira=BZN-852', (b) => {
         if (b.action === 'ask' && !b.sessionId) return { sessionId: '9', status: 'message', text: 'Which customer should I use?' };

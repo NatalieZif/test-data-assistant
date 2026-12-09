@@ -15,8 +15,10 @@
  *  8 December 2026     Natalie Zifcak          Delivery contact per Site Opp from the plan; shared phone/email/days/hours; tick TDA box for the FSO tool deployment
  *  9 December 2026     Gracie Fogarty          existingSiteOpps: find a run's Site Opps by BSO so overlapping status calls never create a second set
  *  9 December 2026     Gracie Fogarty          Several scenarios per request: Main Opp "TDA <date>-<time>-B" gives Site Opps "ALLOC TDA <time>B-<n>"
+ *  9 December 2026     Gracie Fogarty          BZN-856: Site Opps take the plan's transaction type; FSOs matched on their Opportunity link; find NetSuite's Sample Site Opp
+ *  9 December 2026     Gracie Fogarty          Look like Prod: source TDA, full day names, DSL No/No/No, DDB +14 days with a blackout week, fake Salesforce ids
  */
-define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, format) => {
+define(['N/record', 'N/query', 'N/error', 'N/format', './tda_opportunity'], (record, query, error, format, opportunity) => {
 
     const dateText = (d) => format.format({ value: d, type: format.Type.DATE });
 
@@ -24,7 +26,7 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
     const FSO_SCRIPT = 'customscript_amp_mr_createfsofromsiteopp';
     const FSO_DEPLOY = 'customdeploy_amp_mr_createfsofromtool';
 
-    // Same header values the site-opp-test-order skill uses in SB2; delivery contact name comes from the plan
+    // Header values shaped like a Prod Site Opp (Natalie, 9 Dec 2026); delivery contact name comes from the plan
     const SITE_OPP_DEFAULTS = {
         customform: 267,                       // Site Allocation form
         custbody_oppty_type: 1,                // Site Opp
@@ -34,9 +36,13 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         custbody_amp_ship_ser_tp: 1,
         custbody_dsl_type: 1,
         custbody_siteopp_phone_delivery: '714-654-8976',
-        custbody_siteopp_amp_email_delivery: 'mbtesting@gmail.com',
-        custbody_siteopp_days_of_operation: 'Mon-Fri',
+        custbody_siteopp_amp_email_delivery: 'testing@gmail.com',
+        custbody_siteopp_days_of_operation: 'Monday;Tuesday;Wednesday;Thursday;Friday',
         custbody_siteopp_hours_of_operation: '7am - 3pm',
+        custbody_site_opp_source: 101,         // Test Data Assistant (SB2-only list value)
+        custbody_dsl_dunnageremoval: 2,        // No
+        custbody_dsl_palletbreakdown: 2,       // No
+        custbody_siteopp_room_choice: 'No',
         custbody_tda_test_record: true         // assumed filter on the tool FSO deployment's search (like DSO/BSO) - confirm with Gracie
     };
 
@@ -53,6 +59,9 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         const digits = String(tag).replace(/\D/g, '');
         return { short: digits.slice(-6), long: digits.slice(-10) };
     };
+
+    const DDB_DAYS = 14;  // delivery date by = today + 14; blackout = the 6 days after it, like a Prod Site Opp
+    const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
     const fiscalYearEnd = (d) => new Date(d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear(), 5, 30);
 
@@ -103,6 +112,8 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         }).asMappedResults()[0].n) > 0;
         if (taken(key)) key = keys.long;
         const today = new Date();
+        const ddb = addDays(today, DDB_DAYS);
+        const sf = opportunity.fakeSalesforce(tag);
         const out = [];
 
         for (let i = 0; i < sites.length; i++) {
@@ -115,6 +126,7 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
                 opp.setValue({ fieldId: 'customform', value: SITE_OPP_DEFAULTS.customform });
                 opp.setValue({ fieldId: 'entity', value: head.entity });
                 Object.keys(SITE_OPP_DEFAULTS).filter((k) => k !== 'customform').forEach((k) => opp.setValue({ fieldId: k, value: SITE_OPP_DEFAULTS[k] }));
+                opp.setValue({ fieldId: 'custbody_amp_transaction_type', value: opportunity.TRANSACTION_TYPES[opportunity.transactionType(plan)] }); // same type as the Main Opp
                 opp.setValue({ fieldId: 'tranid', value: result.tranid });
                 opp.setValue({ fieldId: 'custbody_rsm_blank_ord_created', value: bsoId });
                 opp.setValue({ fieldId: 'custbody_opp_converted_address', value: so.converted_address_id });
@@ -124,10 +136,16 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
                 opp.setValue({ fieldId: 'custbody_siteopp_alloc_displayname', value: so.label });
                 opp.setValue({ fieldId: 'custbody_siteopp_signing_for_delivery', value: so.delivery_contact });
                 opp.setValue({ fieldId: 'memo', value: (plan.memo ? plan.memo + ' - ' : '') + so.label });
+                opp.setValue({ fieldId: 'custbody_boomi_externalid', value: sf.oppId }); // the parent's Salesforce Opportunity id, as in Prod
+                opp.setValue({ fieldId: 'custbody_siteopp_order_allocation_id', value: 'aFZT' + sf.letter + sf.key + i });
+                opp.setValue({ fieldId: 'custbody_siteopp_salesforce_id_add', value: 'aFYT' + sf.letter + sf.key + i });
                 opp.setText({ fieldId: 'trandate', text: dateText(today) });
                 opp.setText({ fieldId: 'expectedclosedate', text: dateText(today) });
                 opp.setText({ fieldId: 'custbody_siteopp_allocation_date', text: dateText(today) });
                 opp.setText({ fieldId: 'custbody_siteopp_fiscal_yr_impact', text: dateText(fiscalYearEnd(today)) });
+                opp.setText({ fieldId: 'custbody_siteopp_ddb', text: dateText(ddb) });
+                opp.setText({ fieldId: 'custbody_siteopp_blackoutstart', text: dateText(addDays(ddb, 1)) });
+                opp.setText({ fieldId: 'custbody_siteopp_blackoutend', text: dateText(addDays(ddb, 6)) });
                 if (head.startdate) opp.setText({ fieldId: 'custbody_rsm_start_date', text: head.startdate });
                 if (head.enddate) opp.setText({ fieldId: 'custbody_rsm_end_date', text: head.enddate });
 
@@ -170,13 +188,25 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         }));
     };
 
-    /** FSOs created from the Site Opps (matched by Request ID), plus how many license lines landed on them (AC: should be 0) */
-    const fsoStatus = (requestIds, licenseItemIds) => {
-        if (!requestIds.length) return { fsos: [], licenseLinesOnFsos: 0 };
+    /**
+     * Site Opps NetSuite made itself for a Sample BSO ("Amplify | UE | Create Sample SiteOpp" on BSO create).
+     * The Main Opp is linked to the BSO too, so only Site Allocation opps count.
+     */
+    const sampleSiteOpps = (bsoId, mainOppId) => query.runSuiteQL({
+        query: "SELECT id, tranid FROM transaction WHERE type = 'Opprtnty' AND custbody_rsm_blank_ord_created = ? AND custbody_oppty_type = 1 AND id <> ? ORDER BY id",
+        params: [bsoId, mainOppId || 0]
+    }).asMappedResults().map((r) => ({ label: 'Sample Site Opp (made by NetSuite)', requestId: null, id: r.id, tranid: r.tranid, error: null }));
+
+    /**
+     * FSOs created from the Site Opps, plus how many license lines landed on them (AC: should be 0).
+     * Matched on the FSO's Opportunity link (the FSO script transforms the Site Opp), which NetSuite's Sample Site Opp has too.
+     */
+    const fsoStatus = (siteOppIds, licenseItemIds) => {
+        if (!siteOppIds.length) return { fsos: [], licenseLinesOnFsos: 0 };
         const fsos = query.runSuiteQL({
-            query: "SELECT id, tranid, custbody_siteopp_request_id AS request_id, BUILTIN.DF(status) AS status FROM transaction " +
-                "WHERE type = 'SalesOrd' AND custbody_siteopp_request_id IN (" + requestIds.map(() => '?').join(',') + ')',
-            params: requestIds
+            query: "SELECT id, tranid, opportunity AS siteopp_id, custbody_siteopp_request_id AS request_id, BUILTIN.DF(status) AS status FROM transaction " +
+                "WHERE type = 'SalesOrd' AND opportunity IN (" + siteOppIds.map(() => '?').join(',') + ')',
+            params: siteOppIds
         }).asMappedResults();
         let licenseLinesOnFsos = 0;
         if (fsos.length && licenseItemIds.length) {
@@ -189,5 +219,5 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         return { fsos: fsos, licenseLinesOnFsos: licenseLinesOnFsos };
     };
 
-    return { createSiteOpps, existingSiteOpps, siteOppKeys, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
+    return { createSiteOpps, existingSiteOpps, sampleSiteOpps, siteOppKeys, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
 });

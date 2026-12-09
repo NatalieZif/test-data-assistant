@@ -101,3 +101,12 @@ test('a file that cannot load shows the NetSuite error', () => {
     file.load.mockImplementationOnce(() => { throw Object.assign(new Error('That record does not exist.'), { name: 'RCRD_DSNT_EXIST' }); });
     expect(get()).toContain('RCRD_DSNT_EXIST: That record does not exist.');
 });
+
+test('deploy.xml lists every tool script and page, so none is left out of a deploy', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = path.join(__dirname, '../src/FileCabinet/SuiteScripts/TestDataAssistant');
+    const deploy = fs.readFileSync(path.join(__dirname, '../src/deploy.xml'), 'utf8');
+    const missing = fs.readdirSync(dir).filter((f) => /\.(js|html)$/.test(f)).filter((f) => deploy.indexOf('TestDataAssistant/' + f + '<') < 0);
+    expect(missing).toEqual([]);
+});

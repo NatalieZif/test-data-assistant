@@ -21,9 +21,11 @@
  *  9 December 2026     Gracie Fogarty          Pages can include tool-folder scripts ({{TDA_INCLUDE:name.js}}); ?page=factory serves the Test Data Factory page
  *  9 December 2026     Gracie Fogarty          Deployment link opens the Test Data Factory page by default; the old page is ?page=classic
  *  9 December 2026     Gracie Fogarty          list_requests: mine = only the signed-in user's requests; returns me
+ *  9 December 2026     Gracie Fogarty          BZN-854: create makes the plan's purchase orders (and receipts) with a closed TDA Run each; DSO only started for Opportunity runs
+ *  9 December 2026     Gracie Fogarty          create passes the request's ticket to the Main Opp (PO number TDA-<ticket>, Salesforce opp name)
  */
-define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance'],
-    (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer) => {
+define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance', './tda_purchase_orders'],
+    (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer, purchaseOrders) => {
 
         const URL_PLACEHOLDER = /\{\{TDA_SUITELET_URL\}\}/g;
         const INCLUDE = /\{\{TDA_INCLUDE:([\w.-]+\.js)\}\}/g; // tool-folder scripts inlined into the page
@@ -109,10 +111,11 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
             text: text,
             plan: plans.firstScenarioView(plan),
             scenarios: plan.scenarios,
+            purchaseOrders: plan.purchase_orders || [],
             acReview: plan.ac_review,
             summary: plan.summary,
-            customer: check.checks[0] && check.checks[0].customer,
-            customers: check.checks.map((c) => c.customer),
+            customer: (check.checks.filter((c) => !c.po)[0] || {}).customer,
+            customers: check.checks.filter((c) => !c.po).map((c) => c.customer),
             items: plans.allItems(check.checks)
         });
 
@@ -128,7 +131,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
             }
             req.state.plan = plan;
             req.stage = 'plan';
-            req.title = plan.scenarios.map((x) => x.name).filter(Boolean).join(' + ') || plan.summary || ''; // short label for the sidebar
+            req.title = plan.scenarios.concat(plan.purchase_orders || []).map((x) => x.name).filter(Boolean).join(' + ') || plan.summary || ''; // short label for the sidebar
             return planReply(plan, check, r.text);
         };
 
@@ -221,7 +224,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
                 plan.scenarios.forEach((sc, i) => {
                     if (failure) return;
                     try {
-                        const oppId = opportunity.createOpportunity(sc, cfg.oppDefaults, tranIds[i]);
+                        const oppId = opportunity.createOpportunity(sc, cfg.oppDefaults, tranIds[i], req.ticket);
                         const state = { plan: sc, dso: dso, created: { oppId: oppId, tranId: tranIds[i], taskId: null, busy: true } };
                         const id = store.createRun({ requestId: req.id, index: i + 1, scenario: sc.name, name: tranIds[i] + ' ' + sc.name, oppId: oppId, stage: 'waiting_dso', message: 'Waiting for the DSO script.', state: state });
                         runs.push({ id: id, requestId: req.id, index: i + 1, scenario: sc.name, oppId: oppId, stage: 'waiting_dso', message: 'Waiting for the DSO script.', open: true, state: state });
@@ -230,16 +233,33 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
                         log.error('TDA create scenario ' + (i + 1), e);
                     }
                 });
+                const oppRuns = runs.slice();
+
+                // Purchase orders (BZN-854): made now, received now if asked; nothing waits on a script, so the run closes at once
+                (plan.purchase_orders || []).forEach((po, j) => {
+                    if (failure) return;
+                    const index = plan.scenarios.length + j + 1;
+                    try {
+                        const created = purchaseOrders.build(po);
+                        const state = { kind: 'po', po: po, created: created };
+                        const st = purchaseOrders.status(state);
+                        const id = store.createRun({ requestId: req.id, index: index, scenario: po.name, name: (created.tranId || 'PO') + ' ' + po.name, stage: st.stage, message: st.message, open: false, state: state });
+                        runs.push({ id: id, requestId: req.id, index: index, scenario: po.name, oppId: null, stage: st.stage, message: st.message, open: false, state: state });
+                    } catch (e) {
+                        failure = 'Purchase order ' + (j + 1) + ' (' + po.name + '): ' + (e.name || 'ERROR') + ': ' + (e.message || String(e));
+                        log.error('TDA create purchase order ' + (j + 1), e);
+                    }
+                });
 
                 // One DSO run takes every flagged Opportunity; a busy deployment is retried by status / the background script
-                if (runs.length) {
+                if (oppRuns.length) {
                     const started = runner.startDso(cfg.dsoScript, cfg.dsoDeploy);
-                    if (started.taskId) runs.forEach((r) => { r.state.created.taskId = started.taskId; r.state.created.busy = false; store.saveRun(r); });
+                    if (started.taskId) oppRuns.forEach((r) => { r.state.created.taskId = started.taskId; r.state.created.busy = false; store.saveRun(r); });
                 }
                 req.stage = runs.length ? 'created' : 'plan';
                 req.state.createError = failure;
                 store.saveRequest(req);
-                log.audit('TDA created Opportunities', { request: req.id, runs: runs.map((r) => ({ run: r.id, opp: r.oppId })), failure: failure });
+                log.audit('TDA created records', { request: req.id, runs: runs.map((r) => ({ run: r.id, opp: r.oppId, po: r.state.kind === 'po' ? r.state.created.poId : undefined })), failure: failure });
                 if (!runs.length) fail('TDA_CREATE_FAILED', failure || 'Nothing was created.');
                 return createdReply(req, runs);
             },

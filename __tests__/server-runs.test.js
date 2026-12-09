@@ -6,7 +6,7 @@
  */
 
 // ---- fake NetSuite ----
-const mockDb = { requests: new Map(), runs: new Map(), nextId: 100, opps: [], tasks: [], usage: 10000, failOpp: null, busy: false };
+const mockDb = { requests: new Map(), runs: new Map(), nextId: 100, opps: [], pos: [], receipts: [], tasks: [], usage: 10000, failOpp: null, busy: false };
 const mockCopy = (x) => JSON.parse(JSON.stringify(x));
 
 jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => ({
@@ -33,13 +33,18 @@ jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => (
 }));
 
 jest.mock('N/record', () => ({
-    Type: { OPPORTUNITY: 'opportunity' },
-    create: () => {
+    Type: { OPPORTUNITY: 'opportunity', PURCHASE_ORDER: 'purchaseorder', ITEM_RECEIPT: 'itemreceipt' },
+    transform: ({ fromId }) => ({
+        getLineCount: () => 1, setSublistValue: jest.fn(),
+        save: () => { const id = 8000 + mockDb.receipts.length; mockDb.receipts.push({ id, po: fromId }); return id; }
+    }),
+    create: ({ type }) => {
         const v = {};
         return {
             setValue: ({ fieldId, value }) => { v[fieldId] = value; }, setText: jest.fn(), selectNewLine: jest.fn(),
             setCurrentSublistValue: jest.fn(), setCurrentSublistText: jest.fn(), commitLine: jest.fn(),
             save: () => {
+                if (type === 'purchaseorder') { const id = 7000 + mockDb.pos.length; mockDb.pos.push({ id, memo: v.memo }); return id; }
                 if (mockDb.failOpp && mockDb.failOpp.test(v.tranid)) throw Object.assign(new Error('Invalid field value'), { name: 'INVALID_FLD_VALUE' });
                 const id = 5000 + mockDb.opps.length; mockDb.opps.push({ id, tranid: v.tranid, flagged: v.custbody_tda_test_record }); return id;
             }
@@ -51,8 +56,11 @@ jest.mock('N/query', () => ({
     runSuiteQL: ({ query: sql, params }) => {
         const rows = (() => {
             if (/FROM customer/.test(sql)) return [{ id: 4166836, entityid: '43746', companyname: 'MB_Test_Account' }];
-            if (/FROM item WHERE isinactive/.test(sql)) return params.map((id) => ({ id, itemid: 'ITEM' + id, displayname: 'Item ' + id, itemtype: id === 1356 ? 'NonInvtPart' : 'InvtPart' }));
+            if (/FROM item WHERE isinactive/.test(sql)) return params.map((id) => ({ id, itemid: 'ITEM' + id, displayname: 'Item ' + id, itemtype: id === 1356 ? 'NonInvtPart' : 'InvtPart', class: 11 }));
             if (/LEFT JOIN transaction d/.test(sql)) return [{ opp_tranid: 'TDA', dso_status: null }]; // DSO not run yet
+            if (/SELECT tranid, approvalstatus FROM transaction/.test(sql)) return [{ tranid: 'PO' + params[0], approvalstatus: 2 }];
+            if (/quantityshiprecv/.test(sql)) return [{ tranid: 'PO' + params[0], approvalstatus: 2, status: 'Pending Bill', ordered: 30, received: 30 }];
+            if (/SELECT tranid FROM transaction/.test(sql)) return [{ tranid: 'IR' + params[0] }];
             return [];
         })();
         return { asMappedResults: () => rows };
@@ -120,7 +128,7 @@ const seedPlanRequest = (plan) => mockDb.requests.set(1, { id: 1, ticket: 'BZN-8
 
 beforeEach(() => {
     jest.clearAllMocks();
-    Object.assign(mockDb, { nextId: 100, opps: [], tasks: [], usage: 10000, failOpp: null, busy: false, busyOnceStarted: false });
+    Object.assign(mockDb, { nextId: 100, opps: [], pos: [], receipts: [], tasks: [], usage: 10000, failOpp: null, busy: false, busyOnceStarted: false });
     mockDb.requests.clear(); mockDb.runs.clear(); mockClaudeReplies.length = 0;
 });
 
@@ -202,6 +210,53 @@ describe('create', () => {
         expect(r.error).toBe('TDA_CREATE_FAILED: INVALID_FLD_VALUE: Invalid field value');
         expect(mockDb.requests.get(1).stage).toBe('plan');
         expect(mockDb.tasks).toHaveLength(0);
+    });
+});
+
+describe('purchase orders (BZN-854)', () => {
+    const purchaseOrder = (name, extra) => Object.assign({
+        name, covers_acs: [1], vendor_id: 2916, memo: 'TDA BZN-854 Dec 9', receive: true,
+        lines: [{ item_id: 114581, quantity: 10, rate: 0.25, expected_receipt_date: '2027-01-19' }, { item_id: 95282, quantity: 20, rate: 0.45, expected_receipt_date: '2027-01-19' }]
+    }, extra);
+    const poOnly = () => ({ summary: 'One PO', ac_review: [{ ac: 'AC1', verdict: 'build', note: 'x' }], scenarios: [], purchase_orders: [purchaseOrder('BR Printers PO')] });
+
+    test('a PO-only plan: PO and receipt made at once, one closed run, no DSO start', () => {
+        seedPlanRequest(poOnly());
+        const r = post({ action: 'create', sessionId: '1' });
+        expect(r.runs).toHaveLength(1);
+        expect(mockDb.pos).toEqual([{ id: 7000, memo: 'TDA BZN-854 Dec 9' }]);
+        expect(mockDb.receipts).toEqual([{ id: 8000, po: 7000 }]);
+        expect(mockDb.tasks).toEqual([]); // nothing for the DSO script
+        expect([...mockDb.runs.values()][0]).toMatchObject({ index: 1, scenario: 'BR Printers PO', stage: 'done', open: false, message: 'PO created and received.' });
+        expect(mockDb.requests.get(1).stage).toBe('created');
+    });
+
+    test('a scenario and a PO: the PO run comes after the scenario, and the DSO start only goes to the Opportunity run', () => {
+        seedPlanRequest(Object.assign(twoScenarios(), { scenarios: [scenario('DSO and BSO only')], purchase_orders: [purchaseOrder('BR Printers PO', { covers_acs: [2], receive: false })] }));
+        post({ action: 'create', sessionId: '1' });
+        const runs = [...mockDb.runs.values()];
+        expect(runs.map((x) => [x.index, x.scenario, x.open])).toEqual([[1, 'DSO and BSO only', true], [2, 'BR Printers PO', false]]);
+        expect(mockDb.tasks).toEqual(['customdeploy_amp_mr_createdsofromtool']);
+        expect(runs[0].state.created.taskId).toBe('TASK1');
+        expect(runs[1].state.created).toMatchObject({ poId: 7000, receiptId: null });
+        expect(mockDb.receipts).toEqual([]);
+    });
+
+    test('status shows the PO run with links to the PO and receipt; the background script never picks it up', () => {
+        seedPlanRequest(poOnly());
+        post({ action: 'create', sessionId: '1' });
+        const s = post({ action: 'status', sessionId: '1' });
+        expect(s.runs[0]).toMatchObject({ kind: 'po', scenario: 'BR Printers PO', stage: 'done', open: false });
+        expect(s.runs[0].documents.map((d) => [d.type, d.tranid, d.url])).toEqual([['Purchase Order', 'PO7000', '/rec/7000'], ['Item Receipt', 'IR8000', '/rec/8000']]);
+        expect(s.runs[0].checks).toEqual([{ check: 'PO approved (Pending Receipt)', pass: true }, { check: 'Every line received in full (30 of 30)', pass: true }]);
+        expect(require(D + 'tda_store').openRunIds()).toEqual([]); // the background script only moves open runs
+    });
+
+    test('get_request returns the plan\'s purchase orders and a title naming them', () => {
+        seedPlanRequest(poOnly());
+        const g = post({ action: 'get_request', sessionId: '1' });
+        expect(g.purchaseOrders.map((p) => p.name)).toEqual(['BR Printers PO']);
+        expect(g.scenarios).toEqual([]);
     });
 });
 
