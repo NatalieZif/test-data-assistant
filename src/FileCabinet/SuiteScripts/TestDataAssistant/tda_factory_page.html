@@ -2771,6 +2771,8 @@ input::placeholder { color: var(--muted-2); }
 @keyframes avatarRing { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.85); } 100% { box-shadow: 0 0 0 12px rgba(255,255,255,0); } }
 .claude-chat.is-asking .claude-chat-avatar { overflow: visible; animation: avatarRing 1.4s ease-out infinite; }
 .claude-chat.is-asking .claude-chat-avatar svg { animation: minionBounce 1.1s ease-in-out infinite; }
+.claude-chat.is-asking.is-typing .claude-chat-avatar { animation: none; }
+.claude-chat.is-asking.is-typing .claude-chat-avatar svg { animation: minionBob 2.6s ease-in-out infinite; }
 .claude-chat-head .chat-asking {
   margin-left: auto; flex: none;
   display: none; align-items: center; gap: 6px;
@@ -4653,7 +4655,14 @@ function watchMinionChats() {
     if (!log || box.dataset.watched) return;
     box.dataset.watched = "1";
     let wasAsking = false;
+    // Typing: let the minion rest while the user writes an answer
+    const syncTyping = () => box.classList.toggle("is-typing", !!(input && input.value.trim()));
+    if (input) {
+      input.addEventListener("input", syncTyping);
+      input.form && input.form.addEventListener("submit", () => setTimeout(syncTyping, 0));
+    }
     const update = () => {
+      syncTyping();
       const msgs = log.querySelectorAll(".chat-msg:not(.typing)");
       const last = msgs[msgs.length - 1];
       const asking = !!last && last.classList.contains("claude") && last.textContent.includes("?")
