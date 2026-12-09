@@ -2851,6 +2851,12 @@ input::placeholder { color: var(--muted-2); }
 .sys-group-head:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
 .sys-chevron { display: inline-block; font-size: 14px; color: var(--muted); transition: transform .2s var(--ease); }
 .sys-group-head.collapsed .sys-chevron { transform: rotate(-90deg); }
+/* <details> version used on the request page */
+.sys-group > summary.sys-group-head { list-style: none; }
+.sys-group > summary.sys-group-head::-webkit-details-marker { display: none; }
+.sys-group:not([open]) > .sys-group-head .sys-chevron { transform: rotate(-90deg); }
+.sys-group-count { color: var(--muted); font-size: 13px; font-weight: 500; margin-left: 4px; }
+.sys-group + .sys-group { margin-top: 8px; }
 [data-live-sys][hidden] { display: none; }
 
 .hero-story { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
@@ -4178,6 +4184,24 @@ function renderAcCoverage(acs) {
       }).join("")}
     </section>
   `;
+}
+
+/* Collapsible Salesforce / NetSuite record group on the request page (demo and live).
+   Open by default; a group the user closes stays closed for that request across re-renders. */
+const sysGroupClosed = new Set();
+function sysGroupHtml(reqId, sys, countText, innerHtml) {
+  const ns = /netsuite/i.test(sys);
+  const key = String(reqId) + ":" + (ns ? "ns" : "sf");
+  return `
+    <details class="sys-group" data-sys-group="${escapeAttr(key)}" ${sysGroupClosed.has(key) ? "" : "open"}
+      ontoggle="sysGroupClosed[this.open ? 'delete' : 'add'](this.dataset.sysGroup)">
+      <summary class="sys-group-head" title="Collapse or expand">
+        <span class="sys-chevron" aria-hidden="true">▾</span>
+        <span class="sys-head ${ns ? "sys-head-ns" : "sys-head-sf"}">${ns ? "NetSuite" : "Salesforce"}</span>
+        <span class="sys-group-count">${escapeAttr(countText)}</span>
+      </summary>
+      <div class="sys-group-body">${innerHtml}</div>
+    </details>`;
 }
 
 /* Draft state (what the user is building across pages) */
@@ -6911,13 +6935,8 @@ function renderTopbar(activeKey) {
       const recHost = document.getElementById("records");
       recHost.innerHTML = Object.keys(bySystem).map((sys) => {
         const items = bySystem[sys];
-        return `
-          <h4 style="margin: 16px 0 10px; color: var(--muted);">
-            <span class="sys-head ${sys === "Salesforce" ? "sys-head-sf" : "sys-head-ns"}">${sys === "Salesforce" ? "Salesforce" : "NetSuite"}</span>
-            <span style="margin-left: 8px;">${items.length} record${items.length === 1 ? "" : "s"}</span>
-          </h4>
-          ${items.map((rec) => renderResultCard(rec, sys)).join("")}
-        `;
+        return sysGroupHtml(r.id, sys, `${items.length} record${items.length === 1 ? "" : "s"}`,
+          items.map((rec) => renderResultCard(rec, sys)).join(""));
       }).join("");
 
       document.getElementById("requestMore").onclick = () => {

@@ -452,7 +452,10 @@
         if (!recs.length) return '';
         return '<h3 class="sys-group-head" style="cursor:default"><span class="sys-head sys-head-sf">Salesforce</span>' +
             '<span style="color:var(--muted);font-size:13px;font-weight:500;margin-left:8px">' + recs.length + ' linked record' + (recs.length === 1 ? '' : 's') + ' in staging</span></h3>' +
-            '<p class="card-sub" style="margin:-4px 0 8px">Existing staging records for this ticket, linked for the demo. Nothing is created in Salesforce.</p>' +
+            sfCards(recs);
+    }
+    function sfCards(recs) {
+        return '<p class="card-sub" style="margin:-4px 0 8px">Existing staging records for this ticket, linked for the demo. Nothing is created in Salesforce.</p>' +
             recs.map(function (r) {
                 return renderResultCard({ label: r.label, name: esc(r.name), id: 'Staging · ' + r.id, url: SF_STAGING + r.obj + '/' + r.id + '/view' }, 'Salesforce');
             }).join('');
@@ -633,7 +636,12 @@
                 TDA.status(sid).then(function (s) {
                     if (my !== gen.detail) return;
                     var many = (s.runs || []).length > 1;
-                    host.innerHTML = head(s) + '<h3 style="margin:24px 0 10px">What was created</h3>' + (s.runs || [s]).map(function (r) { return runCards(r, many); }).join('');
+                    var runs = s.runs || [s], sfRecs = sfLinked(g.ticket);
+                    var docCount = runs.reduce(function (a, r) { return a + (r.documents || []).length; }, 0);
+                    // collapsible Salesforce (linked staging records) and NetSuite (created records) groups
+                    host.innerHTML = head(s) + '<h3 style="margin:24px 0 10px">What was created</h3>' +
+                        (sfRecs.length ? sysGroupHtml(sid, 'Salesforce', sfRecs.length + ' linked record' + (sfRecs.length === 1 ? '' : 's') + ' in staging', sfCards(sfRecs)) : '') +
+                        sysGroupHtml(sid, 'Netsuite', docCount + ' record' + (docCount === 1 ? '' : 's'), runs.map(function (r) { return runCards(r, many); }).join(''));
                     if (!finished(s)) setTimeout(poll, POLL_MS * 2);
                 }).catch(function (e) { if (my === gen.detail) host.insertAdjacentHTML('beforeend', '<p class="card-sub">Could not check the runs: ' + esc(e.message) + '</p>'); });
             })();
