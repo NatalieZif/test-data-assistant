@@ -289,8 +289,17 @@ tr.detail td{background:#fbfbfd}
 @keyframes stroll{0%{left:0}50%{left:calc(100% - 28px)}100%{left:0}}
 @keyframes flip{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
 .stepl .dot.done{background:var(--good);color:#fff}
-.mini{font-size:12.5px;color:var(--muted);margin:4px 0 0;padding-left:16px}
-.mini li{margin:2px 0}
+.mini{list-style:none;font-size:13px;color:var(--ink-2);margin:6px 0 0;padding:0}
+.mini li{margin:0 0 7px}
+.mini li b.k{font-weight:800;margin-right:4px}
+.mini .pts{font-size:12.5px;color:var(--muted);margin-top:1px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.track.stopped{overflow:visible}
+.track.stopped .stroll{animation:none;left:calc(50% - 14px)}
+.track.stopped .stroll .flip{animation:none}
+.track.stopped .stroll svg{animation:hop .5s ease-out 2}
+.bubble{display:none;position:absolute;left:calc(50% + 26px);bottom:16px;background:#fff;border:1.5px solid var(--orange);color:var(--orange-dark);border-radius:12px;padding:4px 11px;font-size:12.5px;font-weight:800;white-space:nowrap;box-shadow:var(--shadow-sm)}
+.bubble::before{content:"";position:absolute;left:-7px;bottom:6px;border:6px solid transparent;border-right-color:var(--orange);border-left:0}
+.track.stopped .bubble{display:block;animation:fadeUp .35s var(--ease)}
 </style>
 </head>
 <body>
@@ -342,8 +351,8 @@ tr.detail td{background:#fbfbfd}
       <div class="crumb" id="anCrumb">New request</div>
       <div class="card">
         <h2 id="anTitle">Analyzing your ticket</h2>
-        <p class="sub" style="margin:4px 0 0">The Super Minions are on it. This takes a few seconds.</p>
-        <div class="track"><div class="stroll"><div class="flip" id="anMinion"></div></div></div>
+        <p class="sub" style="margin:4px 0 0" id="anSub">The Super Minions are on it. This takes a few seconds.</p>
+        <div class="track" id="anTrack"><div class="stroll"><div class="flip" id="anMinion"></div></div><div class="bubble">Coming soon!</div></div>
         <div id="anSteps"></div>
         <div class="err" id="errAnalyze"></div>
       </div>
@@ -525,15 +534,20 @@ tr.detail td{background:#fbfbfd}
     ];
     anSteps(st); go('analyze');
     var jira = null, r;
-    var foundAcs = function (acs) {
+    $('anTrack').classList.remove('stopped');
+    $('anSub').textContent = 'The Super Minions are on it. This takes a few seconds.';
+    var foundAcs = function (acs) { // strings (saved plan) or { title, points[] } (Jira)
       st[1].st = 'done'; st[1].t = 'Found ' + acs.length + ' acceptance criteria';
-      st[1].note = '<ul class="mini">' + acs.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+      st[1].note = '<ul class="mini">' + acs.map(function (a, i) {
+        var t = typeof a === 'string' ? a : a.title, pts = typeof a === 'string' ? [] : (a.points || []);
+        return '<li><b class="k">AC' + (i + 1) + '.</b>' + esc(t) + (pts.length ? '<div class="pts">' + esc(pts.join(' · ')) + '</div>' : '') + '</li>';
+      }).join('') + '</ul>';
     };
     atLeast(1400, call({ action: 'load_ticket', ticket: S.ticket }).catch(function () { return null; })).then(function (j) {
       jira = j;
       st[0].st = 'done';
       st[0].note = j ? esc(j.type) + ' · ' + esc(j.status) + ' · ' + esc(j.summary) : 'Jira is not connected yet, so we are using the copy saved with the plan.';
-      if (j) { foundAcs(j.acceptanceCriteria || []); st[2].st = 'proc'; } else st[1].st = 'proc';
+      if (j) { foundAcs(j.acItems || j.acceptanceCriteria || []); st[2].st = 'proc'; } else st[1].st = 'proc';
       anSteps(st);
       return atLeast(j ? 1800 : 900, call({ action: 'load_plan', file: S.ticket.toLowerCase() + '-plan.json' }));
     }).then(function (res) {
@@ -555,6 +569,8 @@ tr.detail td{background:#fbfbfd}
           st[2].st = 'next'; st[2].t = 'The Super Minions haven’t planned ' + S.ticket + ' yet';
           st[2].note = 'In this prototype, BZN-852 is the ticket with a plan. More tickets are coming.';
           st[3].st = 'next'; anSteps(st);
+          $('anTrack').classList.add('stopped');
+          $('anSub').textContent = 'We read the ticket. Building test data for it is coming soon.';
           return;
         }
         showErr('errAnalyze', e);

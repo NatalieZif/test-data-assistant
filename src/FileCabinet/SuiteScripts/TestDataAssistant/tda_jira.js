@@ -10,6 +10,7 @@
  *
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Natalie Zifcak          Initial Development - read a ticket's summary, type, status and acceptance criteria live from Jira Cloud
+ *  8 December 2026     Natalie Zifcak          ACs with a heading + sub-bullets (e.g. BZN-686) come back as { title, points[] }
  */
 define(['N/https', 'N/encode', 'N/error'], (https, encode, error) => {
 
@@ -29,22 +30,49 @@ define(['N/https', 'N/encode', 'N/error'], (https, encode, error) => {
         return auth;
     };
 
-    /** Plain text of an Atlassian Document Format node */
-    const adfText = (n) => (!n ? '' : n.type === 'text' ? n.text || '' : n.type === 'hardBreak' ? ' ' : (n.content || []).map(adfText).join(''));
+    /** Plain text of an Atlassian Document Format node; block nodes are joined with a space */
+    const adfText = (n) => {
+        if (!n) return '';
+        if (n.type === 'text') return n.text || '';
+        if (n.type === 'hardBreak') return ' ';
+        return (n.content || []).map(adfText).join(n.type === 'paragraph' || n.type === 'heading' ? '' : ' ').replace(/\s+/g, ' ');
+    };
 
-    /** AC field -> one string per criterion: list items if it's a list, otherwise one per paragraph/line */
+    /** Sub-bullet text under a list item, flattened (any depth) */
+    const subPoints = (li) => {
+        const out = [];
+        const walk = (n) => (n.content || []).forEach((c) => {
+            if (c.type === 'listItem') { const p = (c.content || []).find((x) => x.type === 'paragraph'); if (p) out.push(adfText(p).trim()); }
+            walk(c);
+        });
+        (li.content || []).filter((c) => c.type !== 'paragraph').forEach(walk);
+        return out.filter(Boolean);
+    };
+
+    /**
+     * AC field -> [{ title, points[] }]. Each top-level list item is one AC: its first paragraph is the
+     * title, nested bullets are the details. No list: one AC per paragraph/line.
+     */
     const toCriteria = (v) => {
         if (!v) return [];
-        if (typeof v === 'string') return v.split(/\r?\n/).map((s) => s.replace(/^\s*([*#-]|\d+[.)])\s*/, '').trim()).filter(Boolean);
-        const items = [];
-        const walk = (n) => {
-            if (n.type === 'listItem') { items.push(adfText(n).trim()); return; }
-            (n.content || []).forEach(walk);
-        };
-        walk(v);
-        if (items.length) return items.filter(Boolean);
-        return (v.content || []).map((p) => adfText(p).trim()).filter(Boolean);
+        if (typeof v === 'string') return v.split(/\r?\n/).map((s) => s.replace(/^\s*([*#-]|\d+[.)])\s*/, '').trim()).filter(Boolean).map((t) => ({ title: t, points: [] }));
+        const top = [];
+        const find = (n) => (n.content || []).forEach((c) => {
+            if (c.type === 'bulletList' || c.type === 'orderedList') (c.content || []).forEach((li) => top.push(li));
+            else if (c.type !== 'listItem') find(c);
+        });
+        find(v);
+        if (top.length) {
+            return top.map((li) => {
+                const first = (li.content || []).find((x) => x.type === 'paragraph');
+                return { title: first ? adfText(first).trim() : '', points: subPoints(li) };
+            }).filter((a) => a.title || a.points.length);
+        }
+        return (v.content || []).map((p) => adfText(p).trim()).filter(Boolean).map((t) => ({ title: t, points: [] }));
     };
+
+    /** One line per AC (title: details), for comparing with the saved plan */
+    const asText = (a) => a.title + (a.points.length ? ': ' + a.points.join(' ') : '');
 
     /** Read one issue. Returns { key, summary, type, status, url, acceptanceCriteria[] } */
     const readTicket = (key) => {
@@ -57,13 +85,15 @@ define(['N/https', 'N/encode', 'N/error'], (https, encode, error) => {
         if (res.code === 404) throw error.create({ name: 'TDA_JIRA_NOT_FOUND', message: key + ' was not found in Jira, or the token cannot see it.' });
         if (res.code !== 200) throw error.create({ name: 'TDA_JIRA_HTTP_' + res.code, message: String(res.body).slice(0, 300) });
         const f = JSON.parse(res.body).fields || {};
+        const items = toCriteria(f[AC_FIELD]);
         return {
             key: key,
             summary: f.summary || '',
             type: (f.issuetype || {}).name || '',
             status: (f.status || {}).name || '',
             url: SITE + '/browse/' + key,
-            acceptanceCriteria: toCriteria(f[AC_FIELD])
+            acItems: items,
+            acceptanceCriteria: items.map(asText)
         };
     };
 
