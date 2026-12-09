@@ -2044,9 +2044,9 @@ input::placeholder { color: var(--muted-2); }
 
 /* Catalog: Super Minion chat under the intro */
 .catalog-chat .claude-chat-log { min-height: 110px; max-height: 260px; }
-/* Analysis page: chat sits under the ticket card, full width of the main column */
-.ac-chat { margin-bottom: 24px; }
-.ac-chat .claude-chat-log { min-height: 110px; max-height: 300px; }
+/* Analysis page: chat in the right column. Never squeeze it; the column scrolls instead */
+.cart-col > .claude-chat { flex: none; }
+.cart-col .claude-chat-log { max-height: 280px; }
 
 /* "Request archived · Undo" toast */
 .archive-toast {
@@ -2757,7 +2757,20 @@ input::placeholder { color: var(--muted-2); }
 .claude-chat-head b { display: block; font-size: 16px; letter-spacing: -0.01em; }
 .claude-chat-head span { font-size: 12.5px; color: rgba(255,255,255,0.88); }
 .claude-chat-avatar { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
-.claude-chat-avatar svg { width: 26px; height: 30px; display: block; }
+.claude-chat-avatar svg { width: 26px; height: 30px; display: block; transform-origin: 50% 100%; animation: minionBob 2.6s ease-in-out infinite; }
+/* Idle: a gentle bob. Waiting for an answer: a happy bounce with a little squash */
+@keyframes minionBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes minionBounce {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  10%      { transform: translateY(0) scale(1.12, 0.88); }
+  35%      { transform: translateY(-9px) scale(0.94, 1.08) rotate(-6deg); }
+  55%      { transform: translateY(0) scale(1.08, 0.92); }
+  68%      { transform: translateY(-3px) scale(1, 1) rotate(4deg); }
+  80%      { transform: translateY(0); }
+}
+@keyframes avatarRing { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.85); } 100% { box-shadow: 0 0 0 12px rgba(255,255,255,0); } }
+.claude-chat.is-asking .claude-chat-avatar { overflow: visible; animation: avatarRing 1.4s ease-out infinite; }
+.claude-chat.is-asking .claude-chat-avatar svg { animation: minionBounce 1.1s ease-in-out infinite; }
 .claude-chat-head .chat-asking {
   margin-left: auto; flex: none;
   display: none; align-items: center; gap: 6px;
@@ -2789,7 +2802,7 @@ input::placeholder { color: var(--muted-2); }
   0%, 100% { box-shadow: 0 10px 30px rgba(244,116,34,0.16), 0 0 0 0 rgba(244,116,34,0.0); }
   50%      { box-shadow: 0 10px 30px rgba(244,116,34,0.22), 0 0 0 6px rgba(244,116,34,0.14); }
 }
-@media (prefers-reduced-motion: reduce) { .claude-chat.is-asking, .claude-chat-head .chat-asking::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .claude-chat.is-asking, .claude-chat-head .chat-asking::before, .claude-chat-avatar, .claude-chat-avatar svg { animation: none !important; } }
 
 /* Product picker search */
 .picker-search { width: 100%; margin: 0 0 10px; font-size: 13px; padding: 8px 11px; }
@@ -2935,7 +2948,7 @@ input::placeholder { color: var(--muted-2); }
               <div class="claude-chat-head">
                 <span class="claude-chat-avatar" id="catalogChatAvatar"></span>
                 <div><b>Super Minion</b><span>A few questions about your records</span></div>
-                <span class="chat-asking">Waiting for your answer</span>
+                <span class="chat-asking">Your turn</span>
               </div>
               <div class="claude-chat-log" id="catalogChatLog" aria-live="polite"></div>
               <form class="claude-chat-form" id="catalogChatForm">
@@ -3046,19 +3059,6 @@ input::placeholder { color: var(--muted-2); }
                 <div id="jSimNote" style="margin-top: 8px;"></div>
               </div>
 
-              <div class="claude-chat ac-chat animate-in animate-in-2" id="claudeChat">
-                <div class="claude-chat-head">
-                  <span class="claude-chat-avatar" id="claudeChatAvatar"></span>
-                  <div><b>Super Minion</b><span>A few questions about this ticket</span></div>
-                  <span class="chat-asking">Waiting for your answer</span>
-                </div>
-                <div class="claude-chat-log" id="claudeChatLog" aria-live="polite"></div>
-                <form class="claude-chat-form" id="claudeChatForm">
-                  <input type="text" id="claudeChatInput" placeholder="Type your answer…" autocomplete="off" />
-                  <button class="btn btn-primary btn-sm" type="submit">Send</button>
-                </form>
-              </div>
-
               <h3 class="animate-in animate-in-2" style="margin-bottom: 4px;">Recommended test data</h3>
               <p class="card-sub animate-in animate-in-2" id="acSub" style="margin-bottom: 20px;">
                 Grouped by acceptance criterion.
@@ -3070,6 +3070,18 @@ input::placeholder { color: var(--muted-2); }
             </div>
 
             <aside class="cart-col animate-in animate-in-3">
+              <div class="claude-chat" id="claudeChat">
+                <div class="claude-chat-head">
+                  <span class="claude-chat-avatar" id="claudeChatAvatar"></span>
+                  <div><b>Super Minion</b><span>Questions about this ticket</span></div>
+                  <span class="chat-asking">Your turn</span>
+                </div>
+                <div class="claude-chat-log" id="claudeChatLog" aria-live="polite"></div>
+                <form class="claude-chat-form" id="claudeChatForm">
+                  <input type="text" id="claudeChatInput" placeholder="Type your answer…" autocomplete="off" />
+                  <button class="btn btn-primary btn-sm" type="submit">Send</button>
+                </form>
+              </div>
               <div class="cart">
                 <h3>What we'll build</h3>
                 <p class="card-sub" style="margin-top:4px;">Your order, before you place it.</p>
