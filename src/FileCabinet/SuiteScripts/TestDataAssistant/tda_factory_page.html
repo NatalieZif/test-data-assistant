@@ -3466,8 +3466,9 @@ function recordModeSeg(attr, key, mode) {
 }
 
 /* Record path shown on the object catalog: lanes of record types in flow order.
-   requires: records that must exist before this one can be created (direct only; resolved transitively).
-   requiresWithSf: extra requirements when Salesforce is in scope (the NetSuite Opportunity comes from the SF Quote). */
+   Every record needs every record before it in the path, so each one requires the record just before it
+   (resolved transitively). requiresWithSf: when Salesforce is in scope, the NetSuite Opportunity also comes
+   from the Salesforce Quote, so the Salesforce records are required too. */
 const RECORD_PATH = {
   lanes: [
     { id: "sf",    label: "Salesforce",                  system: "sf", nodes: ["sf.opportunity", "sf.quote"] },
@@ -3479,12 +3480,12 @@ const RECORD_PATH = {
     "sf.quote":       { abbr: "QUO",  name: "Quote",               requires: ["sf.opportunity"] },
     "ns.opportunity": { abbr: "OPP",  name: "Opportunity",         requires: [], requiresWithSf: ["sf.quote"] },
     "ns.dso":         { abbr: "DSO",  name: "DSO",                 requires: ["ns.opportunity"] },
-    "ns.bso":         { abbr: "BSO",  name: "BSO",                 requires: ["ns.opportunity"] },
+    "ns.bso":         { abbr: "BSO",  name: "BSO",                 requires: ["ns.dso"] },
     "ns.siteopp":     { abbr: "SITE", name: "Site Opportunity",    requires: ["ns.bso"] },
     "ns.fso":         { abbr: "FSO",  name: "FSO",                 requires: ["ns.siteopp"] },
     "ns.fr":          { abbr: "FUL",  name: "Fulfillment Request", requires: ["ns.fso"] },
     "ns.edi":         { abbr: "EDI",  name: "EDI Dispatch",        requires: ["ns.fr"] },
-    "ns.if":          { abbr: "ITEM", name: "Item Fulfillment",    requires: ["ns.fr"] },
+    "ns.if":          { abbr: "ITEM", name: "Item Fulfillment",    requires: ["ns.edi"] },
   },
 };
 
