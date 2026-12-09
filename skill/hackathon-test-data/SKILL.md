@@ -28,6 +28,9 @@ what is missing and who should add it (e.g. "This one is too vague for us to bui
 happen? Ask the ticket owner to add detail, or test it by hand.").
 - `build`: a test record in the plan proves it (say which one).
 - `verify`: proven by what the scripts create (DSO, BSO, FSO) - the Suitelet checks these after creation.
+  The `note` says **what** is compared, never a number you worked out: "DSO total = Main Opp total", "BSO has only the
+  physical items", "License line dates = Main Opp dates". Don't write totals, counts or dates you calculated - the Suitelet
+  reads the real values from NetSuite and shows them.
 - `flag`: can't be tested as written (vague, "all customers", "should work correctly", no measurable result).
   Say why in one sentence and what a testable version would be. Flagged ACs are not built.
 

@@ -44,7 +44,18 @@ Every TDA Main Opp so far is missing Boomi External ID, billing contact, DSL typ
   - `custbody_siteopp_ddb` = today + 14 days, plus a blackout start/end week
   - mocked `custbody_boomi_externalid`, `custbody_siteopp_order_allocation_id` and `custbody_siteopp_salesforce_id_add`
 
-**6. Optional: skill file as a script parameter**
+**6. Check the "verify" ACs automatically**
+Today a verify AC shows "Verify in NetSuite" plus the skill's own text, and nothing checks it. On BZN-855 the page said the total was 5,670.00, but the real DSO and opp totals were 5,720.00 (Claude's math was wrong; the records were right).
+- After the records are built, run the checks with SuiteQL and show Pass / Fail with the real values:
+  - DSO total = Main Opp total
+  - DSO line count = Main Opp line count
+  - BSO has only the physical items (`-NI` / `-NIK` / `-NIA`), no license or SH lines
+  - line start / end dates = header dates
+  - FSO count = Site Opp count, and each FSO's items and quantities = its Site Opp
+  - PO receipts: quantity received = PO quantity
+- The skill now writes only what is compared ("DSO total = Main Opp total"), never a number, so the page shows the values the Suitelet reads.
+
+**7. Optional: skill file as a script parameter**
 Right now the path is fixed at `skill/SKILL.md`. A parameter would let v1 and v2 sit side by side for rollback.
 
 **No Suitelet change needed:** the stock-mix set (BZN-853), the DSO item types (BZN-855) and kit + assembly + inventory (BZN-860, kits and assemblies already count as physical).
