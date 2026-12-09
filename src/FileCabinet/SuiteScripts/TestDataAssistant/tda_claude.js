@@ -11,12 +11,13 @@
  *  Date Modified       Modified By             Notes
  *  8 December 2026     Gracie Fogarty          Initial Development - Claude Messages API client (skill + lookup tools + plan tool)
  *  8 December 2026     Natalie Zifcak          BZN-852: find_addresses tool; plan adds AC review, Converted Address, memo, license terms, site_opps
+ *  9 December 2026     Gracie Fogarty          API secret ID matches the SB2 secret: custsecrettda_anthropic_key
  */
 define(['N/https', 'N/error'], (https, error) => {
 
     const API_URL = 'https://api.anthropic.com/v1/messages';
     const API_VERSION = '2026-10-21';
-    const SECRET_ID = 'custsecret_tda_anthropic_key';
+    const SECRET_ID = 'custsecrettda_anthropic_key'; // ID as created in SB2 (no underscore after custsecret)
     const PLAN_TOOL = 'submit_opportunity_plan';
 
     const SYSTEM_PROMPT = [
