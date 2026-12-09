@@ -893,6 +893,8 @@ input::placeholder { color: var(--muted-2); }
   position: relative;
 }
 .catalog-card:hover { border-color: rgba(244,116,34,0.5); transform: translateY(-2px); box-shadow: var(--shadow); }
+@keyframes chatPicked { 0% { box-shadow: 0 0 0 0 rgba(244,116,34,0.55); transform: scale(1.02); } 100% { box-shadow: 0 0 0 14px rgba(244,116,34,0); transform: scale(1); } }
+.catalog-card.chat-picked { animation: chatPicked 1.1s var(--ease) 2; }
 .catalog-card.selected {
   border-color: var(--orange);
   background: linear-gradient(135deg, var(--orange-soft) 0%, white 100%);
@@ -4918,7 +4920,7 @@ function renderTopbar(activeKey) {
 
     /* -------- Catalog tab (New Request) --------
        Tiles with a quantity. Picking a record auto-adds what it needs (DEPENDENCIES + the RECORD_CHAIN order).
-       Super Minion (top right) asks follow-up questions, like an existing record to model the new ones after.
+       Super Minion (under the title) picks tiles from what you type and asks follow-up questions, like an existing record to model the new ones after.
        Demo only: the questions are scripted here. */
     function wireCatalogTab() {
       const selections = {};      // key -> { qty, autoAddedFor, autoReason, autoRequired }
@@ -5045,7 +5047,7 @@ function renderTopbar(activeKey) {
       }
 
       /* ---- Super Minion chat (top right) ---- */
-      const chat = { asked: new Set(), queue: [], current: null, answers: [], wrapped: false };
+      const chat = { asked: new Set(), queue: [], current: null, answers: [], answered: 0, wrapped: false, hold: false };
       const chatLog = document.getElementById("catalogChatLog");
       const chatInput = document.getElementById("catalogChatInput");
       document.getElementById("catalogChatAvatar").innerHTML = MINION_LOGO_SVG;
@@ -5059,10 +5061,10 @@ function renderTopbar(activeKey) {
         return el;
       }
       function chatNext() {
-        if (chat.current) return;
+        if (chat.current || chat.hold) return;
         const q = chat.queue.shift();
         if (!q) {
-          if (chat.answers.length && !chat.wrapped) {
+          if (chat.answered && !chat.wrapped) {
             chat.wrapped = true;
             chatAdd("claude", "Thanks! I've added your answers to this request. Hit Generate when you're ready.");
           }
@@ -5127,6 +5129,91 @@ function renderTopbar(activeKey) {
         chat.wrapped = false;
         chatNext();
       }
+      /* ---- Pick records from what the user types ("I need FSO", "add 3 FSOs", "remove the BSO") ---- */
+      // [key, pattern]. Short abbreviations are case-sensitive so words like "if" or "for" don't match.
+      const RECORD_WORDS = [
+        ["ns.fso", /\bfulfill?ment sales orders?\b/i], ["ns.fso", /\bFSOs?\b/],
+        ["ns.dso", /\bdeal sales orders?\b/i], ["ns.dso", /\bDSOs?\b/],
+        ["ns.bso", /\bblanket sales orders?\b/i], ["ns.bso", /\bBSOs?\b/],
+        ["ns.siteopp", /\bsite opp(ortunit(y|ies)|s)?\b/i],
+        ["ns.fr", /\bfulfill?ment requests?\b/i], ["ns.fr", /\bFRs?\b/],
+        ["ns.if", /\bitem fulfill?ments?\b/i], ["ns.if", /\bIFs?\b/],
+        ["ns.edi", /\bEDI( dispatch(es)?)?\b/i],
+        ["ns.revarrangement", /\brev(enue)? arrangements?\b/i],
+        ["ns.purchaseorder", /\bpurchase orders?\b/i], ["ns.purchaseorder", /\bPOs?\b/],
+        ["ns.invoice", /\binvoices?\b/i], ["ns.vendor", /\bvendors?\b/i], ["ns.customer", /\bcustomers?\b/i],
+        ["ns.opportunity", /\b(netsuite|ns) opp(ortunit(y|ies)|s)?\b/i],
+        ["sf.opportunity", /\b(salesforce|sf) opp(ortunit(y|ies)|s)?\b/i],
+        ["opportunity", /\bopp(ortunit(y|ies)|s)?\b/i],   // system decided below
+        ["sf.order", /\b(salesforce|sf) orders?\b/i],
+        ["sf.quote", /\bquotes?\b/i], ["sf.contract", /\bcontracts?\b/i], ["sf.case", /\bcases?\b/i],
+        ["sf.lead", /\bleads?\b/i], ["sf.contact", /\bcontacts?\b/i], ["sf.account", /\baccounts?\b/i],
+      ];
+      const PICK_VERB = /\b(need|add|select|pick|want|include|also|give me|create|build|make|plus)\b/i;
+      const DROP_VERB = /\b(remove|drop|unselect|deselect|don'?t need|do not need|no longer need|take out|without)\b/i;
+      /* Returns [{ key, qty }] for records named in text, in the order they appear */
+      function recordsInText(text) {
+        let rest = text;
+        const found = [];
+        RECORD_WORDS.forEach(([key, re]) => {
+          const m = rest.match(re);
+          if (!m) return;
+          const before = rest.slice(0, m.index);
+          const num = before.match(/(\d+)\s*(x\s*)?$/i);
+          rest = before + " ".repeat(m[0].length) + rest.slice(m.index + m[0].length); // consume so "site opp" isn't also "opp"
+          if (key === "opportunity") key = catalogSystem === "ns" || /\bnetsuite\b/i.test(text) ? "ns.opportunity" : "sf.opportunity";
+          const meta = catalogByKey(key);
+          if (!meta || meta.hideInCatalog || !inScope(key) || found.some((f) => f.key === key)) return;
+          found.push({ key, qty: num ? Math.max(1, Math.min(20, Number(num[1]))) : null, at: m.index });
+        });
+        return found.sort((a, b) => a.at - b.at);
+      }
+      // "Salesforce Opportunity" / "NetSuite Opportunity" when two catalog records share a label
+      const chatName = (k) => {
+        const label = labelFor(k);
+        if (OBJECT_CATALOG.filter((o) => o.label === label).length < 2) return label;
+        return `${k.startsWith("sf.") ? "Salesforce" : "NetSuite"} ${label}`;
+      };
+      const listNames = (keys) => {
+        const n = keys.map(chatName);
+        return n.length < 2 ? n.join("") : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`;
+      };
+      /* Select / deselect the tiles named in text. Returns a reply, or null when no records were named. */
+      function pickFromChat(text) {
+        const found = recordsInText(text);
+        if (!found.length) return null;
+        if (DROP_VERB.test(text)) {
+          const gone = found.filter((f) => selections[f.key]).map((f) => f.key);
+          gone.forEach((k) => delete selections[k]);
+          renderCatalog();
+          return gone.length ? `Removed ${listNames(gone)}.` : `${listNames(found.map((f) => f.key))} wasn't selected.`;
+        }
+        const before = new Set(Object.keys(selections));
+        found.forEach((f) => {
+          if (!selections[f.key]) { selections[f.key] = { qty: f.qty || 1 }; applyDependencies(f.key); }
+          else {
+            if (selections[f.key].autoAddedFor) selections[f.key] = { qty: selections[f.key].qty }; // now picked on purpose
+            if (f.qty) selections[f.key].qty = f.qty;
+          }
+        });
+        renderCatalog();
+        const picked = found.map((f) => f.key);
+        const extra = Object.keys(selections).filter((k) => !before.has(k) && !picked.includes(k));
+        flashTiles(picked);
+        const qtyNote = found.filter((f) => f.qty && f.qty > 1).map((f) => `${f.qty} × ${chatName(f.key)}`);
+        return `Selected ${listNames(picked)} below${qtyNote.length ? ` (${qtyNote.join(", ")})` : ""}.`
+          + (extra.length ? ` I also added ${extra.length} related record${extra.length === 1 ? "" : "s"} it needs: ${listNames(extra)}.` : "");
+      }
+      function flashTiles(keys) {
+        keys.forEach((k) => {
+          const card = document.querySelector(`.catalog-card[data-key="${k}"]`);
+          if (!card) return;
+          card.classList.remove("chat-picked");
+          void card.offsetWidth; // restart the animation
+          card.classList.add("chat-picked");
+        });
+      }
+
       document.getElementById("catalogChatForm").onsubmit = (e) => {
         e.preventDefault();
         const text = chatInput.value.trim();
@@ -5134,13 +5221,29 @@ function renderTopbar(activeKey) {
         chatAdd("user", text);
         chatInput.value = "";
         const q = chat.current;
-        chat.answers.push({ question: q ? q.text : "Note", answer: text });
-        chat.current = null;
-        const reply = q ? q.handle(text) : "Noted. I'll include that with the request.";
+        // With a question pending, record names only pick tiles when the message clearly asks for it
+        // ("yes, opportunity 4471234" is an answer, "also add an invoice" is a pick).
+        const wantsPick = !q || PICK_VERB.test(text) || DROP_VERB.test(text);
+        chat.hold = true; // let our reply land before the next question
+        const picked = wantsPick ? pickFromChat(text) : null;
+        let reply;
+        if (picked && q && !/\d{3,}/.test(text)) reply = picked; // keep the pending question open
+        else {
+          chat.answers.push({ question: q ? q.text : "Note", answer: text });
+          if (q) chat.answered += 1;
+          chat.current = null;
+          reply = q ? (picked ? picked + " " : "") + q.handle(text) : picked || "Noted. I'll include that with the request.";
+        }
         const typing = chatAdd("claude typing", "Super Minion is typing…");
-        setTimeout(() => { typing.remove(); chatAdd("claude", reply); chatNext(); }, 500);
+        setTimeout(() => {
+          typing.remove();
+          chatAdd("claude", reply);
+          chat.hold = false;
+          if (chat.current && picked) chatAdd("claude", chat.current.text); // re-ask what's still open
+          chatNext();
+        }, 500);
       };
-      chatAdd("claude", "Hi! Click the records you need below. I'll ask a few quick questions so I build the right test data.");
+      chatAdd("claude", "Hi! Tell me what you need (like \"I need an FSO\"), or click the records below. I'll ask a few quick questions so I build the right test data.");
 
       /* ---- Summary + Generate ---- */
       function refreshCatalogSummary() {
