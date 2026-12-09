@@ -128,6 +128,19 @@ test('ticket -> Claude plan with scenarios -> create', async () => {
     expect(calls.filter((c) => c.action === 'create')).toEqual([{ action: 'create', sessionId: '9' }]);
 });
 
+test('a Sample scenario shows its type and counts NetSuite\'s Site Opp and FSO in the cart', async () => {
+    const sample = Object.assign(scenario('Sample order', 0, [1]), { transaction_type: 'Sample' });
+    const pilot = Object.assign(scenario('Free Pilot, 2 schools', 2, [2]), { transaction_type: 'Free Pilot' });
+    page = open('#analyze?jira=BZN-852', (b) => (b.action === 'ask' ? Object.assign({}, plan, { scenarios: [sample, pilot] }) : base(b)));
+    const { d } = page;
+    await waitFor(() => !d.getElementById('generateBtn').disabled, 'the plan');
+    const cards = d.querySelectorAll('#tdaScenarios .card');
+    expect(cards[0].querySelector('.pill-orange').textContent).toBe('Sample');
+    expect(cards[0].textContent).toContain('NetSuite makes the Site Opp from the BSO');
+    expect(cards[1].querySelector('.pill-orange').textContent).toBe('Free Pilot');
+    expect(d.getElementById('cartTotal').textContent).toBe('12'); // Sample 3 + 1 + 1, Free Pilot 3 + 2 + 2
+});
+
 test('Claude asks a question; the answer goes back to Claude and the plan appears', async () => {
     page = open('#analyze?jira=BZN-852', (b) => {
         if (b.action === 'ask' && !b.sessionId) return { sessionId: '9', status: 'message', text: 'Which customer should I use?' };

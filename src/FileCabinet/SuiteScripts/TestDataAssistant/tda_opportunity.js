@@ -12,6 +12,7 @@
  *  8 December 2026     Gracie Fogarty          Initial Development - validate Claude's plan and create the test Opportunity
  *  8 December 2026     Natalie Zifcak          Fix "error while processing item options" on save: set fields in the dev bridge's order (values first, dates last as text)
  *  8 December 2026     Natalie Zifcak          BZN-852: Converted Address, memo, SF order/line ids, license line terms; validate site_opps
+ *  9 December 2026     Gracie Fogarty          BZN-856: transaction_type (Sale / Sample / Free Pilot) per plan; rate 0 for Sample / Free Pilot; Sample has no planned Site Opps
  */
 define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
 
@@ -19,6 +20,10 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
     const MAX_SITE_OPPS = 10;
     const PHYSICAL_TYPES = ['InvtPart', 'Assembly', 'Kit'];
     const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+    const TRANSACTION_TYPES = { 'Sale': 6, 'Sample': 4, 'Free Pilot': 1 }; // custbody_amp_transaction_type (customlist_amp_order_type_list)
+
+    /** Plan's transaction type; plans from before BZN-856 are Sales */
+    const transactionType = (plan) => (plan && plan.transaction_type) || 'Sale';
 
     /** 'YYYY-MM-DD' -> local Date, or null if not a real date */
     const toDate = (s) => {
@@ -57,6 +62,15 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         });
         if (!Number.isInteger(plan.converted_address_id)) errors.push('converted_address_id is missing: use find_addresses.');
         const sites = Array.isArray(plan.site_opps) ? plan.site_opps : [];
+        const type = transactionType(plan);
+        if (!TRANSACTION_TYPES[type]) errors.push('transaction_type must be Sale, Sample or Free Pilot.');
+        if (type === 'Sample' || type === 'Free Pilot') {
+            lines.forEach((l, i) => { if (typeof l.rate === 'number' && l.rate !== 0) errors.push('Line ' + (i + 1) + ': a ' + type + ' has rate 0 on every line.'); });
+        }
+        if (type === 'Sample') {
+            if (sites.length) errors.push('A Sample has no planned Site Opps: NetSuite makes one automatically when the BSO is created. Set site_opps to [].');
+            lines.forEach((l, i) => { if (l.term_months > 0) errors.push('Line ' + (i + 1) + ': a Sample has physical lines only (NetSuite\'s automatic Sample Site Opp can\'t take license lines).'); });
+        }
         if (sites.length > MAX_SITE_OPPS) errors.push('The plan has ' + sites.length + ' Site Opps; the limit is ' + MAX_SITE_OPPS + '.');
         sites.forEach((so, i) => {
             const n = 'Site Opp ' + (i + 1) + ': ';
@@ -103,6 +117,10 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         }));
         Object.keys(drawn).filter((id) => ordered[id] && drawn[id] > ordered[id]).forEach((id) =>
             errors.push('Site Opps ask for ' + drawn[id] + ' of item ' + id + ' but the Main Opp only orders ' + ordered[id] + '.'));
+        if (transactionType(plan) === 'Sample') {
+            ids.filter((id) => items[id] && PHYSICAL_TYPES.indexOf(items[id].itemtype) < 0).forEach((id) =>
+                errors.push('Item ' + items[id].itemid + ' is not physical (' + items[id].itemtype + '); a Sample has physical lines only.'));
+        }
 
         return { errors, customer: cust, items };
     };
@@ -116,6 +134,11 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         if (defaults.customform) opp.setValue({ fieldId: 'customform', value: defaults.customform });
         opp.setValue({ fieldId: 'entity', value: plan.customer_id });
         Object.keys(defaults).filter((k) => k !== 'customform').forEach((k) => opp.setValue({ fieldId: k, value: defaults[k] }));
+        opp.setValue({ fieldId: 'custbody_amp_transaction_type', value: TRANSACTION_TYPES[transactionType(plan)] });
+        if (transactionType(plan) === 'Sample') { // real SB2 Samples have no invoice or payment type
+            opp.setValue({ fieldId: 'custbody_invoice_type', value: '' });
+            opp.setValue({ fieldId: 'custbody_sfdc_payment_type', value: '' });
+        }
 
         // Same order as the dev bridge, which saves this Opportunity without errors: all values first, dates last as text
         opp.setValue({ fieldId: 'tranid', value: tranId });
@@ -152,5 +175,5 @@ define(['N/record', 'N/query', 'N/format'], (record, query, format) => {
         return opp.save({ enableSourcing: true, ignoreMandatoryFields: false });
     };
 
-    return { validatePlan, checkShape, createOpportunity, toDate };
+    return { validatePlan, checkShape, createOpportunity, toDate, transactionType, TRANSACTION_TYPES };
 });

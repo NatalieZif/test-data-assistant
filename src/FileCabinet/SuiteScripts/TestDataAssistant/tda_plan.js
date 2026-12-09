@@ -10,11 +10,12 @@
  *
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - plans hold several scenarios (one Main Opp each); single-Opp plans still load as one scenario
+ *  9 December 2026     Gracie Fogarty          BZN-856: transaction_type kept when a single plan becomes a scenario
  */
 define(['./tda_opportunity'], (opportunity) => {
 
     const MAX_SCENARIOS = 5;
-    const SCENARIO_FIELDS = ['customer_id', 'converted_address_id', 'memo', 'start_date', 'end_date', 'multi_year', 'lines', 'site_opps'];
+    const SCENARIO_FIELDS = ['transaction_type', 'customer_id', 'converted_address_id', 'memo', 'start_date', 'end_date', 'multi_year', 'lines', 'site_opps'];
 
     /**
      * Any plan -> { summary, ac_review, scenarios: [{ name, covers_acs, summary, ...one Main Opp plan }] }.

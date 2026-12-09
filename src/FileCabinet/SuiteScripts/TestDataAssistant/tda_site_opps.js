@@ -15,8 +15,9 @@
  *  8 December 2026     Natalie Zifcak          Delivery contact per Site Opp from the plan; shared phone/email/days/hours; tick TDA box for the FSO tool deployment
  *  9 December 2026     Gracie Fogarty          existingSiteOpps: find a run's Site Opps by BSO so overlapping status calls never create a second set
  *  9 December 2026     Gracie Fogarty          Several scenarios per request: Main Opp "TDA <date>-<time>-B" gives Site Opps "ALLOC TDA <time>B-<n>"
+ *  9 December 2026     Gracie Fogarty          BZN-856: Site Opps take the plan's transaction type; FSOs matched on their Opportunity link; find NetSuite's Sample Site Opp
  */
-define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, format) => {
+define(['N/record', 'N/query', 'N/error', 'N/format', './tda_opportunity'], (record, query, error, format, opportunity) => {
 
     const dateText = (d) => format.format({ value: d, type: format.Type.DATE });
 
@@ -115,6 +116,7 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
                 opp.setValue({ fieldId: 'customform', value: SITE_OPP_DEFAULTS.customform });
                 opp.setValue({ fieldId: 'entity', value: head.entity });
                 Object.keys(SITE_OPP_DEFAULTS).filter((k) => k !== 'customform').forEach((k) => opp.setValue({ fieldId: k, value: SITE_OPP_DEFAULTS[k] }));
+                opp.setValue({ fieldId: 'custbody_amp_transaction_type', value: opportunity.TRANSACTION_TYPES[opportunity.transactionType(plan)] }); // same type as the Main Opp
                 opp.setValue({ fieldId: 'tranid', value: result.tranid });
                 opp.setValue({ fieldId: 'custbody_rsm_blank_ord_created', value: bsoId });
                 opp.setValue({ fieldId: 'custbody_opp_converted_address', value: so.converted_address_id });
@@ -170,13 +172,25 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         }));
     };
 
-    /** FSOs created from the Site Opps (matched by Request ID), plus how many license lines landed on them (AC: should be 0) */
-    const fsoStatus = (requestIds, licenseItemIds) => {
-        if (!requestIds.length) return { fsos: [], licenseLinesOnFsos: 0 };
+    /**
+     * Site Opps NetSuite made itself for a Sample BSO ("Amplify | UE | Create Sample SiteOpp" on BSO create).
+     * The Main Opp is linked to the BSO too, so only Site Allocation opps count.
+     */
+    const sampleSiteOpps = (bsoId, mainOppId) => query.runSuiteQL({
+        query: "SELECT id, tranid FROM transaction WHERE type = 'Opprtnty' AND custbody_rsm_blank_ord_created = ? AND custbody_oppty_type = 1 AND id <> ? ORDER BY id",
+        params: [bsoId, mainOppId || 0]
+    }).asMappedResults().map((r) => ({ label: 'Sample Site Opp (made by NetSuite)', requestId: null, id: r.id, tranid: r.tranid, error: null }));
+
+    /**
+     * FSOs created from the Site Opps, plus how many license lines landed on them (AC: should be 0).
+     * Matched on the FSO's Opportunity link (the FSO script transforms the Site Opp), which NetSuite's Sample Site Opp has too.
+     */
+    const fsoStatus = (siteOppIds, licenseItemIds) => {
+        if (!siteOppIds.length) return { fsos: [], licenseLinesOnFsos: 0 };
         const fsos = query.runSuiteQL({
-            query: "SELECT id, tranid, custbody_siteopp_request_id AS request_id, BUILTIN.DF(status) AS status FROM transaction " +
-                "WHERE type = 'SalesOrd' AND custbody_siteopp_request_id IN (" + requestIds.map(() => '?').join(',') + ')',
-            params: requestIds
+            query: "SELECT id, tranid, opportunity AS siteopp_id, custbody_siteopp_request_id AS request_id, BUILTIN.DF(status) AS status FROM transaction " +
+                "WHERE type = 'SalesOrd' AND opportunity IN (" + siteOppIds.map(() => '?').join(',') + ')',
+            params: siteOppIds
         }).asMappedResults();
         let licenseLinesOnFsos = 0;
         if (fsos.length && licenseItemIds.length) {
@@ -189,5 +203,5 @@ define(['N/record', 'N/query', 'N/error', 'N/format'], (record, query, error, fo
         return { fsos: fsos, licenseLinesOnFsos: licenseLinesOnFsos };
     };
 
-    return { createSiteOpps, existingSiteOpps, siteOppKeys, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
+    return { createSiteOpps, existingSiteOpps, sampleSiteOpps, siteOppKeys, fsoStatus, baseItemId, SITE_OPP_DEFAULTS, FSO_SCRIPT, FSO_DEPLOY };
 });

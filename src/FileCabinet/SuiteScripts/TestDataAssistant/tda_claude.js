@@ -14,6 +14,7 @@
  *  9 December 2026     Gracie Fogarty          API secret ID matches the SB2 secret: custsecrettda_anthropic_key
  *  9 December 2026     Gracie Fogarty          Skill text comes from the File Cabinet (no uploaded skill, container or code execution); today's date in the prompt
  *  9 December 2026     Gracie Fogarty          Plan tool takes scenarios: one Main Opp per scenario, each naming the ACs it covers
+ *  9 December 2026     Gracie Fogarty          BZN-856: transaction_type (Sale / Sample / Free Pilot) on each scenario in the plan tool
  */
 define(['N/https', 'N/error'], (https, error) => {
 
@@ -93,6 +94,7 @@ define(['N/https', 'N/error'], (https, error) => {
                                 name: { type: 'string', description: 'Short name the tester sees, e.g. "3 schools, licenses off the FSOs"' },
                                 covers_acs: { type: 'array', items: { type: 'integer' }, description: 'AC numbers (1-based, as in ac_review) this scenario proves' },
                                 summary: { type: 'string', description: 'One sentence: customer, lines, Site Opps / FSOs' },
+                                transaction_type: { type: 'string', enum: ['Sale', 'Sample', 'Free Pilot'], description: 'Sale unless an AC needs a Sample or Free Pilot. Sample and Free Pilot: rate 0 on every line. Sample: physical lines only and site_opps = [] (NetSuite makes its Site Opp when the BSO is created)' },
                                 customer_id: { type: 'integer' },
                                 converted_address_id: { type: 'integer', description: 'Address-book entry for the Main Opp (the default shipping entry unless asked)' },
                                 memo: { type: 'string' },
@@ -145,7 +147,7 @@ define(['N/https', 'N/error'], (https, error) => {
                                     }
                                 },
                             },
-                            required: ['name', 'covers_acs', 'summary', 'customer_id', 'converted_address_id', 'memo', 'start_date', 'end_date', 'multi_year', 'lines', 'site_opps'],
+                            required: ['name', 'covers_acs', 'summary', 'transaction_type', 'customer_id', 'converted_address_id', 'memo', 'start_date', 'end_date', 'multi_year', 'lines', 'site_opps'],
                             additionalProperties: false
                         }
                     },
