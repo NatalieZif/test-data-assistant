@@ -2040,11 +2040,10 @@ input::placeholder { color: var(--muted-2); }
 .detail-actions { display: flex; gap: 10px; flex-shrink: 0; padding-top: 6px; }
 .detail-actions .btn { white-space: nowrap; }
 
-/* Catalog: intro on the left, Super Minion chat top right */
-.catalog-top { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; margin-bottom: 8px; }
-.catalog-chat { box-shadow: var(--shadow-sm); }
+/* Catalog: Super Minion chat under the intro */
+.catalog-top { margin-bottom: 8px; }
+.catalog-chat { box-shadow: var(--shadow-sm); margin: 14px 0 18px; }
 .catalog-chat .claude-chat-log { min-height: 96px; max-height: 210px; }
-@media (max-width: 900px) { .catalog-top { grid-template-columns: 1fr; } }
 
 /* "Request archived · Undo" toast */
 .archive-toast {
@@ -2876,20 +2875,7 @@ input::placeholder { color: var(--muted-2); }
         <section id="tab-catalog" class="tab-panel" style="display:none;">
           <div class="card">
             <div class="catalog-top">
-              <div>
-                <h3>Pick from the object catalog</h3>
-                <p class="card-sub" style="margin: 6px 0 16px;">
-                  Choose which system(s) to target, then click the records you need. The records they
-                  depend on are added for you. Super Minion will ask a few questions as you go.
-                </p>
-
-                <div class="seg-system" id="catalogSystemSeg" role="tablist" aria-label="Target system">
-                  <button type="button" data-cat-sys="sf" role="tab">☁️ Salesforce</button>
-                  <button type="button" data-cat-sys="ns" role="tab">🏢 Netsuite</button>
-                  <button type="button" data-cat-sys="both" role="tab" class="on">☁️ + 🏢 Both</button>
-                </div>
-              </div>
-
+              <h3>Pick from the object catalog</h3>
               <aside class="claude-chat catalog-chat" id="catalogChat">
                 <div class="claude-chat-head">
                   <span class="claude-chat-avatar" id="catalogChatAvatar"></span>
@@ -2901,6 +2887,17 @@ input::placeholder { color: var(--muted-2); }
                   <button class="btn btn-primary btn-sm" type="submit">Send</button>
                 </form>
               </aside>
+
+              <p class="card-sub" style="margin: 0 0 16px;">
+                Choose which system(s) to target, then click the records you need. The records they
+                depend on are added for you. Super Minion will ask a few questions as you go.
+              </p>
+
+              <div class="seg-system" id="catalogSystemSeg" role="tablist" aria-label="Target system">
+                <button type="button" data-cat-sys="sf" role="tab">☁️ Salesforce</button>
+                <button type="button" data-cat-sys="ns" role="tab">🏢 Netsuite</button>
+                <button type="button" data-cat-sys="both" role="tab" class="on">☁️ + 🏢 Both</button>
+              </div>
             </div>
 
             <div id="sfSection">
