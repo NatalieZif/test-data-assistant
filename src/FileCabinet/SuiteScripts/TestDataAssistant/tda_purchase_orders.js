@@ -10,6 +10,7 @@
  *
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - TDA purchase orders: check the plan, create the PO (header copied from SB2 PO #30268), receive it in full, report status
+ *  9 December 2026     Gracie Fogarty          Product Line (class) required: header General, each line the item's own Product Line, as on PO #30268
  */
 define(['N/record', 'N/query', 'N/url', './tda_opportunity'], (record, query, url, opportunity) => {
 
@@ -25,6 +26,7 @@ define(['N/record', 'N/query', 'N/url', './tda_opportunity'], (record, query, ur
         terms: 2,                          // Net 30
         department: 1205,                  // Supply Chain Operations
         location: 266,                     // BR Printers Hebron (header and every line)
+        class: 5,                          // Product Line: General (header); lines take the item's Product Line
         approvalstatus: 2                  // Approved, so the PO is Pending Receipt
     };
     const EXP_RECEIPT_COL = 'custcolcustcol_amp_exp_recvd_date'; // "AMP-OS | UE | Populate Exp Receive Date" copies it to expectedreceiptdate
@@ -54,25 +56,33 @@ define(['N/record', 'N/query', 'N/url', './tda_opportunity'], (record, query, ur
         return errors;
     };
 
+    /** Active items by id: { id: { id, itemid, displayname, itemtype, class } } */
+    const lookupItems = (ids) => {
+        const items = {};
+        query.runSuiteQL({
+            query: "SELECT id, itemid, displayname, itemtype, class FROM item WHERE isinactive = 'F' AND id IN (" + ids.map(() => '?').join(',') + ')',
+            params: ids
+        }).asMappedResults().forEach((r) => { items[r.id] = r; });
+        return items;
+    };
+
     /** Shape plus lookups: items exist, are active inventory items. Returns { errors, items } */
     const validate = (po) => {
         const errors = checkShape(po);
         if (errors.length) return { errors, items: {} };
-        const ids = po.lines.map((l) => l.item_id);
-        const items = {};
-        query.runSuiteQL({
-            query: "SELECT id, itemid, displayname, itemtype FROM item WHERE isinactive = 'F' AND id IN (" + ids.map(() => '?').join(',') + ')',
-            params: ids
-        }).asMappedResults().forEach((r) => { items[r.id] = r; });
-        ids.forEach((id) => {
-            if (!items[id]) errors.push('Item ' + id + ' does not exist or is inactive.');
-            else if (items[id].itemtype !== 'InvtPart') errors.push('Item ' + items[id].itemid + ' is not an inventory item (' + items[id].itemtype + '); a PO from BR Printers buys inventory.');
+        const items = lookupItems(po.lines.map((l) => l.item_id));
+        po.lines.forEach((l) => {
+            const it = items[l.item_id];
+            if (!it) errors.push('Item ' + l.item_id + ' does not exist or is inactive.');
+            else if (it.itemtype !== 'InvtPart') errors.push('Item ' + it.itemid + ' is not an inventory item (' + it.itemtype + '); a PO from BR Printers buys inventory.');
+            else if (!it['class']) errors.push('Item ' + it.itemid + ' has no Product Line, and every PO line needs one.');
         });
         return { errors, items };
     };
 
     /** Create the PO. Returns { poId, tranId, approval } (approval = NetSuite's approval status after save) */
     const createPurchaseOrder = (po) => {
+        const items = lookupItems(po.lines.map((l) => l.item_id));
         const rec = record.create({ type: record.Type.PURCHASE_ORDER, isDynamic: true });
         rec.setValue({ fieldId: 'customform', value: PO_DEFAULTS.customform });
         rec.setValue({ fieldId: 'entity', value: po.vendor_id });
@@ -85,6 +95,7 @@ define(['N/record', 'N/query', 'N/url', './tda_opportunity'], (record, query, ur
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'quantity', value: l.quantity });
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'rate', value: l.rate });
             rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'location', value: PO_DEFAULTS.location });
+            rec.setCurrentSublistValue({ sublistId: 'item', fieldId: 'class', value: Number((items[l.item_id] || {})['class']) || PO_DEFAULTS['class'] });
             rec.setCurrentSublistText({ sublistId: 'item', fieldId: EXP_RECEIPT_COL, text: opportunity.dateText(l.expected_receipt_date) });
             rec.commitLine({ sublistId: 'item' });
         });

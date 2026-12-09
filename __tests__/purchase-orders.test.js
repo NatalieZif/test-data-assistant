@@ -34,7 +34,7 @@ jest.mock('N/record', () => ({
 jest.mock('N/query', () => ({
     runSuiteQL: ({ query: sql, params }) => {
         const rows = (() => {
-            if (/FROM item WHERE isinactive/.test(sql)) return mockNs.items || params.map((id) => ({ id, itemid: 'ITEM' + id, displayname: 'Sticker ' + id, itemtype: 'InvtPart' }));
+            if (/FROM item WHERE isinactive/.test(sql)) return mockNs.items || params.map((id) => ({ id, itemid: 'ITEM' + id, displayname: 'Sticker ' + id, itemtype: 'InvtPart', class: id === 95337 ? 9 : 11 }));
             if (/SELECT tranid, approvalstatus FROM transaction/.test(sql)) return [{ tranid: '30400', approvalstatus: mockNs.approval }];
             if (/quantityshiprecv/.test(sql)) return [{ tranid: '30400', approvalstatus: mockNs.approval, status: 'Pending Receipt', ordered: mockNs.lines.ordered, received: mockNs.lines.received }];
             if (/SELECT tranid FROM transaction/.test(sql)) return [{ tranid: 'IR-1' }];
@@ -74,17 +74,18 @@ describe('checks', () => {
         ]);
     });
     test('items must be active inventory items', () => {
-        mockNs.items = [{ id: 114581, itemid: 'SVC-1', itemtype: 'Service' }, { id: 95282, itemid: 'X', itemtype: 'InvtPart' }];
-        expect(po.validate(poPlan()).errors).toEqual(['Item SVC-1 is not an inventory item (Service); a PO from BR Printers buys inventory.', 'Item 95337 does not exist or is inactive.']);
+        mockNs.items = [{ id: 114581, itemid: 'SVC-1', itemtype: 'Service' }, { id: 95282, itemid: 'X', itemtype: 'InvtPart', class: null }];
+        expect(po.validate(poPlan()).errors).toEqual(['Item SVC-1 is not an inventory item (Service); a PO from BR Printers buys inventory.', 'Item X has no Product Line, and every PO line needs one.', 'Item 95337 does not exist or is inactive.']);
     });
 });
 
 describe('build', () => {
-    test('PO header from PO #30268, no employee, lines at location 266 with the expected receipt date, then received in full', () => {
+    test('PO header from PO #30268, no employee, lines at location 266 with the item Product Line and expected receipt date, then received in full', () => {
         const out = po.build(poPlan());
         const rec = mockNs.pos[0];
-        expect(rec).toMatchObject({ type: 'purchaseorder', customform: 192, entity: 2916, custbody_cwgp_potype: 1, custbody_vendor_category: 25, terms: 2, department: 1205, location: 266, approvalstatus: 2, employee: '', memo: 'TDA BZN-854 Dec 9' });
-        expect(rec.lines[0]).toEqual({ item: 114581, quantity: 10, rate: 0.25, location: 266, custcolcustcol_amp_exp_recvd_date: '1/19/2027' });
+        expect(rec).toMatchObject({ type: 'purchaseorder', customform: 192, entity: 2916, custbody_cwgp_potype: 1, custbody_vendor_category: 25, terms: 2, department: 1205, location: 266, class: 5, approvalstatus: 2, employee: '', memo: 'TDA BZN-854 Dec 9' });
+        expect(rec.lines[0]).toEqual({ item: 114581, quantity: 10, rate: 0.25, location: 266, class: 11, custcolcustcol_amp_exp_recvd_date: '1/19/2027' });
+        expect(rec.lines.map((l) => l.class)).toEqual([11, 11, 9]);
         expect(mockNs.receipts[0]).toMatchObject({ fromType: 'purchaseorder', fromId: 7000, toType: 'itemreceipt' });
         expect(mockNs.receipts[0].lines.every((l) => l.itemreceive === true && l.location === 266)).toBe(true);
         expect(out).toEqual({ poId: 7000, tranId: '30400', approval: 2, receiptId: 8000, receiveError: null });

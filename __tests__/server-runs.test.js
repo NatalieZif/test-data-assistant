@@ -56,7 +56,7 @@ jest.mock('N/query', () => ({
     runSuiteQL: ({ query: sql, params }) => {
         const rows = (() => {
             if (/FROM customer/.test(sql)) return [{ id: 4166836, entityid: '43746', companyname: 'MB_Test_Account' }];
-            if (/FROM item WHERE isinactive/.test(sql)) return params.map((id) => ({ id, itemid: 'ITEM' + id, displayname: 'Item ' + id, itemtype: id === 1356 ? 'NonInvtPart' : 'InvtPart' }));
+            if (/FROM item WHERE isinactive/.test(sql)) return params.map((id) => ({ id, itemid: 'ITEM' + id, displayname: 'Item ' + id, itemtype: id === 1356 ? 'NonInvtPart' : 'InvtPart', class: 11 }));
             if (/LEFT JOIN transaction d/.test(sql)) return [{ opp_tranid: 'TDA', dso_status: null }]; // DSO not run yet
             if (/SELECT tranid, approvalstatus FROM transaction/.test(sql)) return [{ tranid: 'PO' + params[0], approvalstatus: 2 }];
             if (/quantityshiprecv/.test(sql)) return [{ tranid: 'PO' + params[0], approvalstatus: 2, status: 'Pending Bill', ordered: 30, received: 30 }];
