@@ -975,6 +975,19 @@ input::placeholder { color: var(--muted-2); }
   box-shadow: 0 1px 3px rgba(20,23,31,0.1);
 }
 
+/* Use-existing: Internal ID box */
+.use-existing-input {
+  width: 100%;
+  padding: 7px 10px;
+  font-family: var(--mono);
+  font-size: 13px;
+  border: 1px solid rgba(0,161,224,0.3);
+  border-radius: 6px;
+  background: #fff;
+}
+.use-existing-input:focus { outline: none; border-color: var(--salesforce); box-shadow: 0 0 0 3px rgba(0,161,224,0.15); }
+.use-existing-warn { color: var(--warn); font-weight: 600; }
+
 /* Use-existing picker */
 .use-existing-panel {
   margin-top: 10px;
@@ -1769,69 +1782,6 @@ input::placeholder { color: var(--muted-2); }
   flex-shrink: 0;
 }
 
-/* Auto-created record variant */
-.result-card.auto {
-  border-left-color: #a855f7;
-  background: #fbf8ff;
-}
-.result-auto-icon {
-  width: 28px; height: 28px;
-  border-radius: 50%;
-  background: #f3eaff;
-  color: #a855f7;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 900;
-  flex-shrink: 0;
-}
-
-/* ---------- Automations card ---------- */
-.automations-card {
-  background:
-    radial-gradient(400px 200px at 100% 0%, rgba(168,85,247,0.05), transparent 70%),
-    linear-gradient(135deg, white 0%, #fbf8ff 100%);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--purple);
-  border-radius: var(--radius);
-  padding: 22px;
-  margin: 20px 0;
-  box-shadow: var(--shadow-sm);
-  animation: fadeUp 0.5s var(--ease);
-}
-.automation-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line);
-}
-.automation-row:first-of-type { border-top: none; padding-top: 10px; }
-.automation-row input[type="checkbox"] {
-  margin-top: 3px; accent-color: #a855f7; width: 16px; height: 16px;
-}
-.automation-row .auto-main { flex: 1; }
-.automation-row .auto-title {
-  font-weight: 600; font-size: 14px;
-  display: flex; align-items: center; gap: 8px;
-}
-.automation-row .auto-script {
-  display: inline-block;
-  font-family: var(--mono);
-  font-size: 11px;
-  color: #a855f7;
-  background: #f3eaff;
-  padding: 2px 8px;
-  border-radius: 4px;
-}
-.automation-row .auto-desc {
-  color: var(--muted); font-size: 13px; margin-top: 4px;
-}
-.automation-row .auto-condition {
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 4px;
-  font-family: var(--mono);
-}
-
 /* ---------- Feature 1: Jira comment card ---------- */
 .jira-comment-card {
   background: linear-gradient(135deg, white 0%, #f7faff 100%);
@@ -1930,13 +1880,41 @@ input::placeholder { color: var(--muted-2); }
   transition: all 0.2s var(--ease);
 }
 .side-new:hover { transform: translateY(-1px); box-shadow: 0 10px 24px var(--orange-glow); }
-.side-group { margin-bottom: 14px; }
+.side-group { margin-bottom: 4px; }
+.side-group[open] { margin-bottom: 12px; }
 .side-tkey {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   font-weight: 700;
   color: var(--ink-2);
-  padding: 4px 8px;
+  padding: 6px 8px;
   font-family: var(--mono);
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+.side-tkey::-webkit-details-marker { display: none; }
+.side-tkey:hover { background: var(--line-2); }
+.side-tkey:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.side-chevron {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--muted);
+  transform: rotate(-90deg);
+  transition: transform .2s var(--ease);
+}
+.side-group[open] .side-chevron { transform: rotate(0deg); }
+.side-tkey-name { flex: 1; }
+.side-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--line-2);
+  border-radius: 999px;
+  padding: 1px 7px;
 }
 .side-req {
   display: flex;
@@ -1990,6 +1968,192 @@ input::placeholder { color: var(--muted-2); }
   margin: 12px 6px 8px;
 }
 .side-heading-row h4 { margin: 0; }
+
+/* Done pill in the sidebar turns into an Archive button on hover */
+.side-pill { position: relative; display: inline-flex; flex-shrink: 0; }
+.side-archive {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(244,116,34,0.35);
+  border-radius: 20px;
+  background: var(--orange-soft);
+  color: var(--orange-dark);
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s var(--ease);
+}
+.side-pill:hover .side-archive,
+.side-archive:focus-visible { opacity: 1; }
+.side-archive:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+/* Archived section at the bottom of the request library */
+.lib-archive { margin-top: 28px; }
+.lib-archive-head,
+.lib-archive-story {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  border-radius: 8px;
+  width: fit-content;
+}
+.lib-archive-head::-webkit-details-marker,
+.lib-archive-story::-webkit-details-marker { display: none; }
+.lib-archive-head {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  padding: 6px 10px 6px 4px;
+}
+.lib-archive-story { padding: 6px 10px 6px 4px; margin: 10px 0 8px 14px; }
+.lib-archive-head:hover,
+.lib-archive-story:hover { background: var(--line-2); }
+.lib-archive-head:focus-visible,
+.lib-archive-story:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.lib-archive[open] > .lib-archive-head .side-chevron,
+.lib-archive-group[open] > .lib-archive-story .side-chevron { transform: rotate(0deg); }
+.lib-archive-group .library-table { margin-left: 14px; opacity: 0.85; }
+
+/* Acceptance criteria → test records map (results page) */
+.acmap { margin: 20px 0 8px; padding: 22px 22px 8px; }
+.acmap-top { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 12px; }
+.acmap-top h3 { margin: 0; }
+.acmap-top .card-sub { margin: 4px 0 0; }
+.acmap-score { text-align: right; flex-shrink: 0; }
+.acmap-score-num { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.acmap-score-num b { color: var(--ink); font-size: 15px; }
+.acmap-bar { display: flex; gap: 3px; width: 160px; margin-left: auto; }
+.acmap-seg { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.acmap-seg.is-covered  { background: var(--good); }
+.acmap-seg.is-check    { background: var(--netsuite); }
+.acmap-seg.is-building { background: var(--orange); }
+.acmap-seg.is-flag     { background: #f1d48a; }
+.acmap-row { display: flex; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+.acmap-code {
+  flex-shrink: 0;
+  min-width: 44px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font: 800 12px var(--mono);
+  background: var(--line-2);
+  color: var(--muted);
+}
+.acmap-row.is-covered  .acmap-code { background: var(--good-soft); color: var(--good); }
+.acmap-row.is-check    .acmap-code { background: #e3f5f2; color: var(--netsuite); }
+.acmap-row.is-building .acmap-code { background: var(--orange-soft); color: var(--orange-dark); }
+.acmap-row.is-flag     .acmap-code { background: var(--warn-soft); color: var(--warn); }
+.acmap-body { flex: 1; min-width: 0; }
+.acmap-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.acmap-head .pill { flex-shrink: 0; }
+.acmap-text {
+  font-size: 14px; font-weight: 500; color: var(--ink); line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.acmap-note { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.acmap-row.is-flag .acmap-text { color: var(--muted); }
+.acmap-group { margin-top: 10px; }
+.acmap-group-title { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+.acmap-recs { display: flex; flex-wrap: wrap; gap: 6px; }
+.acmap-rec {
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-decoration: none;
+  transition: border-color .15s, box-shadow .15s, transform .15s var(--ease);
+}
+.acmap-rec:hover { text-decoration: none; transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.acmap-rec.ns:hover { border-color: rgba(15,138,126,0.45); }
+.acmap-rec.sf:hover { border-color: rgba(0,161,224,0.45); }
+.acmap-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.acmap-rec.ns .acmap-dot { background: var(--netsuite); }
+.acmap-rec.sf .acmap-dot { background: var(--salesforce); }
+.acmap-rec-name { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; font-family: var(--mono); font-size: 11.5px; }
+.acmap-arrow { color: var(--muted); font-size: 11px; }
+@media (max-width: 720px) {
+  .acmap-top { flex-direction: column; align-items: flex-start; }
+  .acmap-score { text-align: left; }
+  .acmap-bar { margin-left: 0; }
+}
+
+/* "Posted to Jira" heading: same look as the other section titles, with a rule above to set it apart from the records */
+.section-divider {
+  margin: 36px 0 10px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+/* Request page header: title + meta on the left, buttons on the right; nothing breaks mid-item */
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin-bottom: 20px;
+}
+.detail-head-main { flex: 1 1 420px; min-width: 0; }
+.detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.detail-meta > * { white-space: nowrap; }
+.detail-pills { display: inline-flex; gap: 8px; }
+.detail-actions { display: flex; gap: 10px; flex-shrink: 0; padding-top: 6px; }
+.detail-actions .btn { white-space: nowrap; }
+
+/* "Request archived · Undo" toast */
+.archive-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 20px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--ink-2);
+  color: #fff;
+  padding: 10px 14px 10px 18px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s var(--ease), transform .2s var(--ease);
+  z-index: 1000;
+}
+.archive-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.archive-toast button {
+  background: transparent;
+  border: 0;
+  color: #ffb37a;
+  font-weight: 700;
+  font-family: var(--font);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.archive-toast button:hover { text-decoration: underline; }
 
 /* Sidebar minion pacing stage */
 .side-minion-stage {
@@ -2583,9 +2747,9 @@ input::placeholder { color: var(--muted-2); }
 @keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-9px)}}
 /* 2. minion strolling back and forth on a dashed track (analyzing / building) */
 .track{position:relative;height:40px;border-bottom:2px dashed var(--line);margin:14px 0 6px;overflow:hidden}
-.track .stroll{position:absolute;bottom:2px;left:0;animation:stroll 7s linear infinite}
-.track .stroll .flip{animation:flip 7s steps(1) infinite}
-.track .stroll svg{width:28px;height:33px;display:block;transform-origin:50% 100%;animation:waddle .3s ease-in-out infinite alternate}
+.track .stroll{position:absolute;bottom:2px;left:0;animation:stroll 14s linear infinite}
+.track .stroll .flip{animation:flip 14s steps(1) infinite}
+.track .stroll svg{width:28px;height:33px;display:block;transform-origin:50% 100%;animation:waddle .45s ease-in-out infinite alternate}
 @keyframes stroll{0%{left:0}50%{left:calc(100% - 28px)}100%{left:0}}
 @keyframes flip{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
 /* 3. "Coming soon!" stop: minion stops in the middle, hops, speech bubble */
@@ -2784,15 +2948,14 @@ input::placeholder { color: var(--muted-2); }
           <div class="card">
             <h3>Pick from the object catalog</h3>
             <p class="card-sub" style="margin: 6px 0 16px;">
-              Choose which system(s) to target, then set a quantity for each object.
-              Tap "+ Model after existing" on any selected card to base the new records
-              on a real record — handy for reproducing a bug against a specific customer or deal.
+              Choose which system(s) to target, then click an object to add it.
+              Create new records, or use an existing one by its Internal ID.
             </p>
 
             <div class="seg-system" id="catalogSystemSeg" role="tablist" aria-label="Target system">
               <button type="button" data-cat-sys="sf" role="tab">☁️ Salesforce</button>
               <button type="button" data-cat-sys="ns" role="tab">🏢 Netsuite</button>
-              <button type="button" data-cat-sys="both" role="tab" class="on"><span class="rec-badge">RECOMMENDED</span>☁️ + 🏢 Both</button>
+              <button type="button" data-cat-sys="both" role="tab" class="on">☁️ + 🏢 Both</button>
             </div>
 
             <div id="sfSection">
@@ -2803,10 +2966,6 @@ input::placeholder { color: var(--muted-2); }
             <div id="nsSection">
               <h4 style="margin: 24px 0 10px; color: var(--muted);">Netsuite</h4>
               <div class="catalog-grid" id="gridNs"></div>
-            </div>
-
-            <div class="card-sub" style="margin-top: 16px; padding: 10px 14px; background: var(--line-2); border-radius: var(--radius-sm); font-size: 12px;">
-              🔗 <strong>Reference data</strong> (Product, User, Item) isn't shown here — it's existing catalog data that should be linked to a parent, not created. Use the Jira flow or the Clone tab for those.
             </div>
 
             <div class="action-bar" id="catalogActions">
@@ -2827,12 +2986,10 @@ input::placeholder { color: var(--muted-2); }
           <div class="card">
             <h3>Point to an existing record</h3>
             <p class="card-sub" style="margin: 6px 0 16px;">
-              Paste a Salesforce URL or record ID. We'll use it as a template —
-              cloning the parent record and (optionally) its related records,
-              with a UAT prefix so they're easy to spot.
+              Paste a Salesforce or NetSuite Internal ID. We'll clone the record, plus any related records it needs.
             </p>
             <div class="input-with-button">
-              <input type="text" id="cloneInput" placeholder="e.g. 006Rx000001AbcDeYAI or a full lightning URL" />
+              <input type="text" id="cloneInput" placeholder="Paste an Internal ID" />
               <button class="btn btn-primary" id="fetchBtn">Fetch →</button>
             </div>
             <div style="margin-top: 14px; color: var(--muted); font-size: 13px;">
@@ -2990,8 +3147,9 @@ input::placeholder { color: var(--muted-2); }
             </div>
           </div>
 
+          <div id="acCoverage"></div>
           <div id="resultsBySystem"></div>
-          <div id="jiraCard" style="margin-top: 20px;"></div>
+          <div id="jiraCard"></div>
 
           <div class="action-bar" id="actionBar" style="display:none;">
             <div class="summary">
@@ -3085,8 +3243,14 @@ const OBJECT_CATALOG = [
   // Netsuite — created
   { key: "ns.customer",    system: "Netsuite",   label: "Customer",      desc: "Netsuite customer record with subsidiary and terms.",
     help: "The Netsuite side of an SF Account. Tracks Subsidiary, payment Terms, and tax info. Created by Boomi when an SF Account is created; needed before any Sales Order / BSO / FSO can be booked." },
+  { key: "ns.opportunity", system: "Netsuite",   label: "Opportunity",   desc: "Main Opportunity for a deal — produces the DSO and BSO.",
+    help: "The NetSuite Opportunity for a whole deal (the Main Opp). When it's processed, a script creates the Deal Sales Order (DSO) and the Blanket Sales Order (BSO) from it." },
+  { key: "ns.dso",         system: "Netsuite",   label: "DSO",           desc: "Deal Sales Order — the deal-level order created from the Main Opportunity.",
+    help: "Deal Sales Order: a Sales Order with Sales Order Type = Deal Sales Order. Created from the Main Opportunity alongside the BSO, and carries the deal's commercial terms." },
   { key: "ns.bso",         system: "Netsuite",   label: "BSO",           desc: "Blanket Sales Order — framework agreement spanning multiple draws.",
     help: "Blanket Sales Order. The multi-period framework agreement that governs the commercial terms. Individual commitments (FSOs) draw against a BSO; a BSO itself is not fulfillable on its own." },
+  { key: "ns.siteopp",     system: "Netsuite",   label: "Site Opportunity", desc: "Opportunity for one site (school) on a deal — produces that site's FSO.",
+    help: "One Opportunity per site on a multi-site deal. Site Opportunities hang off the BSO, and a script turns each one into the Fulfillment Sales Order (FSO) for that site." },
   { key: "ns.fso",         system: "Netsuite",   label: "FSO",           desc: "Firm Sales Order — committed order drawn from a BSO.",
     help: "Firm Sales Order. The committed, revenue-recognizable order for a specific period, drawn from a BSO. This is what Boomi creates when an SF Opportunity closes won. FRs and IFs attach to this." },
   { key: "ns.fr",          system: "Netsuite",   label: "FR",            desc: "Fulfillment Request — warehouse ask against an FSO.",
@@ -3097,8 +3261,12 @@ const OBJECT_CATALOG = [
     help: "A generic Netsuite Sales Order. Covers direct orders that don't flow through the BSO → FSO → FR → IF pipeline. Prefer FSO for Amplify's commercial flow; use this for ad-hoc or one-off orders." },
   { key: "ns.invoice",     system: "Netsuite",   label: "Invoice",       desc: "Invoice with billing address and due date.",
     help: "The billing document sent to the customer. Usually generated from an IF (for Amplify flows) or directly from a Sales Order (for simple flows)." },
+  { key: "ns.revarrangement", system: "Netsuite", label: "Revenue Arrangement", desc: "Groups a sale's revenue elements and drives revenue recognition.",
+    help: "An Advanced Revenue Management record. It groups the revenue elements from a sales transaction and holds the revenue recognition plans for them." },
   { key: "ns.vendor",      system: "Netsuite",   label: "Vendor",        desc: "Vendor record with payment terms.",
     help: "A supplier/payee record. Used by Accounts Payable flows; appears here so cross-system AP testing is possible." },
+  { key: "ns.purchaseorder", system: "Netsuite",  label: "Purchase Order", desc: "Order to a Vendor with items, quantities, and expected receipt date.",
+    help: "A purchase from a Vendor. Used by procurement and Accounts Payable flows; receipts and vendor bills are recorded against it." },
   // Netsuite — linked
   { key: "ns.item",        system: "Netsuite",   label: "Item",          mode: "select", desc: "Reference inventory/service item. Linked to a Sales Order — not created.",
     help: "A Netsuite Item (service, inventory, or non-inventory). Linked — not created — to Sales Orders, FSOs, FRs, and IFs. Items are master data maintained by finance." },
@@ -3142,6 +3310,24 @@ const DEPENDENCIES = {
   ],
   "ns.salesorder": [
     { key: "ns.customer", required: true, reason: "Sales Order needs a Customer" },
+  ],
+  "ns.opportunity": [
+    { key: "ns.customer", required: true, reason: "Opportunity is for a Customer" },
+  ],
+  "ns.dso": [
+    { key: "ns.opportunity", required: true, reason: "DSO is created from the Main Opportunity" },
+    { key: "ns.customer",    required: true, reason: "DSO inherits the Opportunity's Customer" },
+  ],
+  "ns.siteopp": [
+    { key: "ns.bso",      required: true, reason: "Site Opportunities hang off the BSO" },
+    { key: "ns.customer", required: true, reason: "Site Opportunity inherits the deal's Customer" },
+  ],
+  "ns.revarrangement": [
+    { key: "ns.customer", required: true,  reason: "Revenue Arrangement belongs to a Customer" },
+    { key: "ns.fso",      required: false, reason: "Revenue usually comes from a sales order such as an FSO" },
+  ],
+  "ns.purchaseorder": [
+    { key: "ns.vendor", required: true, reason: "Purchase Order is placed with a Vendor" },
   ],
   "ns.bso": [
     { key: "ns.customer", required: true, reason: "BSO is a framework agreement with a Customer" },
@@ -3473,51 +3659,6 @@ const COMMON_FIELDS = {
 };
 
 /* =============================================================
-   Cross-system automations (sync scripts).
-   Each entry describes a Boomi/integration job that fires when a
-   specific Salesforce object is created, producing a downstream
-   record in Netsuite.
-   ============================================================= */
-const AUTOMATIONS = [
-  {
-    id: "sync-account-to-ns-customer",
-    trigger: "sf.account",
-    produces: "ns.customer",
-    label: "SF Account → NS Customer sync",
-    desc: "A Boomi process propagates new Accounts to Netsuite as Customers, matched on external id.",
-    script: "sync-account-to-ns.boomi",
-    enabledByDefault: true,
-  },
-  {
-    id: "sync-opportunity-to-ns-fso",
-    trigger: "sf.opportunity",
-    produces: "ns.fso",
-    label: "SF Opportunity → NS FSO sync",
-    desc: "Closed-Won Opportunities trigger a Firm Sales Order via the integration bus. Includes line items from the Quote and draws against the parent BSO.",
-    script: "sync-opp-to-ns-fso.boomi",
-    condition: "Stage ∈ {Closed Won}",
-    enabledByDefault: true,
-  },
-  {
-    id: "sync-contract-to-ns-bso",
-    trigger: "sf.contract",
-    produces: "ns.bso",
-    label: "SF Contract → NS BSO sync",
-    desc: "Activated Contracts produce a Blanket Sales Order in Netsuite with the committed term and value, which future FSOs draw against.",
-    script: "sync-contract-to-ns-bso.boomi",
-    enabledByDefault: false,
-  },
-];
-
-function automationsFor(catalogKey) {
-  return AUTOMATIONS.filter((a) => a.trigger === catalogKey);
-}
-
-function automationById(id) {
-  return AUTOMATIONS.find((a) => a.id === id);
-}
-
-/* =============================================================
    Jira comment store (Feature 1).
    Simulated: comments we've "posted back" to a Jira ticket from
    a prior request, keyed by ticket key. Persists in localStorage.
@@ -3843,10 +3984,25 @@ const DRAFT_KEY = "tdf.draft.v1";
 function loadRequests() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const list = raw ? JSON.parse(raw) : [];
+    return stripLegacyAutoData(list) ? (saveRequests(list), list) : list;
   } catch (e) {
     return [];
   }
+}
+
+/* Requests saved by older versions of the page may hold integration-job history and the
+   records those jobs made. That feature is gone, so drop both. Returns true if anything changed. */
+function stripLegacyAutoData(list) {
+  let changed = false;
+  list.forEach((req) => {
+    if ("automationsRun" in req) { delete req.automationsRun; changed = true; }
+    if (Array.isArray(req.records)) {
+      const kept = req.records.filter((r) => !(r.source && String(r.source).startsWith("automation:")));
+      if (kept.length !== req.records.length) { req.records = kept; changed = true; }
+    }
+  });
+  return changed;
 }
 
 function saveRequests(list) {
@@ -3863,6 +4019,165 @@ function upsertRequest(req) {
   if (idx >= 0) list[idx] = req;
   else list.unshift(req);
   saveRequests(list);
+}
+
+/* Archived requests: a browser-only mark kept in localStorage.
+   Archiving hides a request from the sidebar and moves it to the Archived section of the library.
+   Nothing in NetSuite or Salesforce is changed. */
+const ARCHIVE_KEY = "tdf.archived.v1";
+function loadArchived() {
+  try {
+    return new Set((JSON.parse(localStorage.getItem(ARCHIVE_KEY) || "[]") || []).map(String));
+  } catch (e) {
+    return new Set();
+  }
+}
+function isArchived(id) {
+  return loadArchived().has(String(id));
+}
+function setArchived(id, on) {
+  const set = loadArchived();
+  if (on) set.add(String(id));
+  else set.delete(String(id));
+  localStorage.setItem(ARCHIVE_KEY, JSON.stringify([...set]));
+}
+function escapeAttr(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+/* Click handler for Archive / Restore buttons (sidebar pill, library rows) */
+function archiveRequest(e, id, on) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  setArchived(id, on);
+  refreshRequestViews();
+  showArchiveToast(id, on);
+}
+/* Redraw the sidebar, and the library if it is showing, keeping the search text */
+function refreshRequestViews() {
+  const { view, params } = currentRoute();
+  renderRequestSidebar("sidebar", params.get("id"));
+  if (view === "library") {
+    const box = document.getElementById("searchBox");
+    const q = box ? box.value : "";
+    initFns.library(params);
+    if (q && box) { box.value = q; box.dispatchEvent(new Event("input")); }
+  }
+}
+let archiveToastTimer = null;
+function showArchiveToast(id, on) {
+  let t = document.getElementById("archiveToast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "archiveToast";
+    t.className = "archive-toast";
+    t.setAttribute("role", "status");
+    document.body.appendChild(t);
+  }
+  const label = "#" + String(id).replace("REQ-", "");
+  t.innerHTML = `<span>Request ${escapeAttr(label)} ${on ? "archived" : "restored"}</span>
+    <button type="button" onclick="archiveRequest(event, '${escapeAttr(id)}', ${!on})">Undo</button>`;
+  t.classList.add("show");
+  clearTimeout(archiveToastTimer);
+  archiveToastTimer = setTimeout(() => t.classList.remove("show"), 5000);
+}
+/* Archived section of the library: collapsed by default, grouped by user story (Jira key).
+   items: [{ key: "BZN-852" or "", html: "<div class='library-row'>…" }]. Opens everything while searching. */
+const libArchiveOpen = new Set();
+function archivedSectionHtml(items, searching) {
+  if (!items.length) return "";
+  const groups = {}, order = [];
+  items.forEach((it) => {
+    const k = it.key || "Ad-hoc";
+    if (!groups[k]) { groups[k] = []; order.push(k); }
+    groups[k].push(it.html);
+  });
+  const isOpen = (k) => searching || libArchiveOpen.has(k);
+  const track = `ontoggle="libArchiveOpen[this.open ? 'add' : 'delete'](this.dataset.archKey)"`;
+  return `
+    <details class="lib-archive" data-arch-key="__all" ${isOpen("__all") ? "open" : ""} ${track}>
+      <summary class="lib-archive-head">
+        <span class="side-chevron" aria-hidden="true">▾</span>
+        <span>Archived requests</span>
+        <span class="side-count">${items.length}</span>
+      </summary>
+      ${order.map((k) => `
+        <details class="lib-archive-group" data-arch-key="story:${escapeAttr(k)}" ${isOpen("story:" + k) ? "open" : ""} ${track}>
+          <summary class="lib-archive-story">
+            <span class="side-chevron" aria-hidden="true">▾</span>
+            ${k === "Ad-hoc" ? '<span class="pill">Ad-hoc</span>' : `<span class="pill pill-orange">${escapeAttr(k)}</span>`}
+            <span class="side-count">${groups[k].length}</span>
+          </summary>
+          <div class="library-table">${groups[k].join("")}</div>
+        </details>`).join("")}
+    </details>
+  `;
+}
+
+/* Demo request → rows for renderAcCoverage: each AC with the records made for it */
+function demoAcCoverage(req) {
+  return (req.jiraAcSnapshot || []).map((c, i) => {
+    const recs = (req.records || []).filter((r) => r.acId === c.id);
+    return { code: "AC" + (i + 1), text: c.text, state: recs.length ? "covered" : "missing", groups: [{ title: "", records: recs }] };
+  });
+}
+
+/* Acceptance criteria → test records map on the results and request pages (used by the demo and the live page).
+   acs: [{ code, text, state, note, groups: [{ title, records: [{ system, label, name, url }] }] }]
+   state: "covered" | "building" | "check" | "flag" | "missing" */
+function renderAcCoverage(acs) {
+  if (!acs || !acs.length) return "";
+  const STATES = {
+    covered:  { pill: "pill-good",    label: (n) => `✓ ${n} record${n === 1 ? "" : "s"}` },
+    building: { pill: "pill-running", label: () => "Building…" },
+    check:    { pill: "pill-ns",      label: () => "We check it" },
+    flag:     { pill: "pill-warn",    label: () => "Not testable" },
+    missing:  { pill: "",             label: () => "No records" },
+  };
+  const count = (a) => (a.groups || []).reduce((n, g) => n + g.records.length, 0);
+  const testable = acs.filter((a) => a.state !== "flag");
+  const covered = testable.filter((a) => count(a) > 0 || a.state === "check").length;
+  const chip = (r) => {
+    const ns = /netsuite/i.test(r.system || "");
+    return `
+      <a class="acmap-rec ${ns ? "ns" : "sf"}" href="${escapeAttr(r.url || "#")}" target="_blank" rel="noopener" title="Open in ${ns ? "NetSuite" : "Salesforce"}">
+        <span class="acmap-dot" aria-hidden="true"></span>
+        <b>${escapeAttr(r.label)}</b>
+        ${r.name ? `<span class="acmap-rec-name">${escapeAttr(r.name)}</span>` : ""}
+        <span class="acmap-arrow" aria-hidden="true">↗</span>
+      </a>`;
+  };
+  return `
+    <section class="acmap card">
+      <div class="acmap-top">
+        <h3>Acceptance criteria → test records</h3>
+        <div class="acmap-score">
+          <div class="acmap-score-num"><b>${covered}</b> of ${testable.length} covered</div>
+          <div class="acmap-bar" aria-hidden="true">
+            ${acs.map((a) => `<span class="acmap-seg is-${a.state === "covered" && !count(a) ? "missing" : a.state}"></span>`).join("")}
+          </div>
+        </div>
+      </div>
+      ${acs.map((a) => {
+        const n = count(a);
+        const st = STATES[a.state] || STATES.missing;
+        return `
+        <div class="acmap-row is-${a.state}">
+          <div class="acmap-code">${escapeAttr(a.code)}</div>
+          <div class="acmap-body">
+            <div class="acmap-head">
+              <div class="acmap-text" title="${escapeAttr(a.text)}">${escapeAttr(a.text)}</div>
+              <span class="pill ${st.pill}">${st.label(n)}</span>
+            </div>
+            ${a.note ? `<div class="acmap-note">${escapeAttr(a.note)}</div>` : ""}
+            ${n ? (a.groups || []).filter((g) => g.records.length).map((g) => `
+              <div class="acmap-group">
+                ${g.title ? `<div class="acmap-group-title">${escapeAttr(g.title)}</div>` : ""}
+                <div class="acmap-recs">${g.records.map(chip).join("")}</div>
+              </div>`).join("") : ""}
+          </div>
+        </div>`;
+      }).join("")}
+    </section>
+  `;
 }
 
 /* Draft state (what the user is building across pages) */
@@ -3948,6 +4263,15 @@ function generateRecord(catalogKey, index) {
       name = `SO-${10000 + Math.floor(Math.random() * 89999)}`; break;
     case "ns.bso":
       name = `BSO-${30000 + Math.floor(Math.random() * 69999)}`; break;
+    case "ns.opportunity":
+    case "ns.siteopp":
+      name = `OPP-${100000 + Math.floor(Math.random() * 899999)}`; break;
+    case "ns.dso":
+      name = `DSO-${70000 + Math.floor(Math.random() * 29999)}`; break;
+    case "ns.purchaseorder":
+      name = `PO-${10000 + Math.floor(Math.random() * 89999)}`; break;
+    case "ns.revarrangement":
+      name = `ARR-${1000 + Math.floor(Math.random() * 8999)}`; break;
     case "ns.fso":
       name = `FSO-${40000 + Math.floor(Math.random() * 59999)}`; break;
     case "ns.fr":
@@ -3988,8 +4312,9 @@ function generateFromSelections(selections) {
     if (selectMode) {
       (sel.linkedItems || []).forEach((item) => {
         const pool = (typeof SEARCH_CANDIDATES !== "undefined" && SEARCH_CANDIDATES[sel.key]) || [];
-        const src = pool.find((c) => c.id === item.productId);
-        if (!src || !meta) return;
+        if (!meta || !item.productId) return;
+        // a typed Internal ID may not be in the sample pool: link it by ID
+        const src = pool.find((c) => c.id === item.productId) || { id: item.productId, name: `${meta.label} ${item.productId}`, fields: null };
         const url = sel.key.startsWith("sf.")
           ? `https://amplify.lightning.force.com/lightning/r/${meta.label}/${src.id}/view`
           : `https://system.netsuite.com/app/common/item/item.nl?id=${src.id}`;
@@ -4034,33 +4359,6 @@ function generateFromSelections(selections) {
     }
   });
   return records;
-}
-
-/* Fire an automation triggered by a just-created record. */
-function runAutomation(auto, triggerRecord) {
-  const meta = catalogByKey(auto.produces);
-  if (!meta) return null;
-  const rec = generateRecord(auto.produces, 0);
-  if (!rec) return null;
-  rec.name = triggerRecord.name;
-  rec.kind = "created";
-  rec.source = `automation:${auto.id}`;
-  rec.triggeredBy = {
-    catalogKey: triggerRecord.catalogKey,
-    id: triggerRecord.id,
-    name: triggerRecord.name,
-    label: triggerRecord.label,
-    url: triggerRecord.url,
-  };
-  rec.automation = {
-    id: auto.id,
-    label: auto.label,
-    script: auto.script,
-    desc: auto.desc,
-  };
-  rec.why = `Auto-created by ${auto.label}`;
-  rec.createdAt = new Date().toISOString();
-  return rec;
 }
 
 /* Build cloned records from a source + options */
@@ -4203,7 +4501,7 @@ function buildJiraComment(req) {
   Object.keys(bySystem).forEach((sys) => {
     lines.push(`*${sys}*`);
     bySystem[sys].forEach((r) => {
-      const kindTag = r.kind === "linked" ? " _(linked)_" : r.source && r.source.startsWith("automation:") ? " _(auto)_" : "";
+      const kindTag = r.kind === "linked" ? " _(linked)_" : "";
       const qtyTag = r.quantity && r.quantity > 1 ? ` × ${r.quantity}` : "";
       lines.push(`• ${r.label}: [${r.name}${qtyTag}|${r.url}]${kindTag} — _${r.id}_`);
     });
@@ -4251,8 +4549,6 @@ function buildEmailPreview(req) {
     const items = bySystem[sys].map((r) => {
       const kindTag = r.kind === "linked"
         ? `<span style="color:#00a1e0; font-size:11px; margin-left:4px;">(linked)</span>`
-        : r.source && r.source.startsWith("automation:")
-        ? `<span style="color:#a855f7; font-size:11px; margin-left:4px;">(auto)</span>`
         : "";
       const qtyTag = r.quantity && r.quantity > 1 ? ` × ${r.quantity}` : "";
       return `<li><strong>${r.label}:</strong> <a href="${r.url}" target="_blank" rel="noopener">${r.name}${qtyTag}</a> ${kindTag} <span style="color:#6b7280; font-family: var(--mono); font-size:11px;">${r.id}</span></li>`;
@@ -4262,9 +4558,6 @@ function buildEmailPreview(req) {
       <ul style="margin: 0 0 10px 18px; padding: 0; font-size: 13px; line-height: 1.6;">${items}</ul>
     `;
   }).join("");
-  const automationsBlock = req.automationsRun && req.automationsRun.length
-    ? `<p style="font-size: 13px; color: #6b7280; margin: 14px 0 0;">⚡ Automations fired: ${req.automationsRun.map((a) => a.label).join(", ")}</p>`
-    : "";
   const jiraLine = req.jiraKey
     ? `<p style="font-size: 13px; margin: 0 0 14px;">We've also posted a comment on <a href="https://amplify.atlassian.net/browse/${req.jiraKey}" target="_blank" rel="noopener"><strong>${req.jiraKey}</strong></a> so your reviewers can see everything in one place.</p>`
     : "";
@@ -4274,7 +4567,6 @@ function buildEmailPreview(req) {
     ${jiraLine}
     <p style="margin: 0 0 6px; font-weight: 700;">Records generated:</p>
     ${systemBlocks}
-    ${automationsBlock}
     <p style="margin: 18px 0 0; font-size: 13px;"><a href="${requestUrl}">Open the full request (${req.id}) →</a></p>
     <p style="margin: 20px 0 0; font-size: 12px; color: #9ca3af;">
       🔒 You'll only see records your own Okta login can open — this email just lists them.
@@ -4355,11 +4647,12 @@ function minionSVG(eyes) {
   return MINION_LOGO_SVG.replace("<svg ", '<svg class="minion-svg" ');
 }
 
-/* Renders the request-history sidebar (grouped by Jira key) on home. */
+/* Renders the request-history sidebar (grouped by Jira key) on home. Archived requests are left out. */
 function renderRequestSidebar(hostId, activeId) {
   const host = document.getElementById(hostId);
   if (!host) return;
-  const reqs = loadRequests();
+  const all = loadRequests();
+  const reqs = all.filter((r) => !isArchived(r.id));
   const byTicket = {};
   const adHoc = [];
   reqs.forEach((r) => {
@@ -4367,24 +4660,17 @@ function renderRequestSidebar(hostId, activeId) {
     else adHoc.push(r);
   });
   const groups = Object.keys(byTicket).sort();
+  const group = (key, label, rows) =>
+    sidebarGroup(key, label, rows.map((r) => sidebarRow(r, activeId)), rows.some((r) => r.id === activeId));
   host.innerHTML = `
     <button class="side-new" onclick="location.hash='#new'">＋ New request</button>
     <div class="side-heading-row">
       <h4>Recent requests</h4>
       <a class="side-see-all" href="#library">See all →</a>
     </div>
-    ${groups.map((tk) => `
-      <div class="side-group">
-        <div class="side-tkey">${tk}</div>
-        ${byTicket[tk].map((r) => sidebarRow(r, activeId)).join("")}
-      </div>
-    `).join("")}
-    ${adHoc.length ? `
-      <div class="side-group">
-        <div class="side-tkey">Ad-hoc</div>
-        ${adHoc.map((r) => sidebarRow(r, activeId)).join("")}
-      </div>` : ""}
-    ${!reqs.length ? `<div class="side-empty">No requests yet.<br>Create your first one.</div>` : ""}
+    ${groups.map((tk) => group(tk, tk, byTicket[tk])).join("")}
+    ${adHoc.length ? group("__adhoc", "Ad-hoc", adHoc) : ""}
+    ${!reqs.length ? `<div class="side-empty">${all.length ? "No active requests.<br>Archived ones are under See all." : "No requests yet.<br>Create your first one."}</div>` : ""}
     <!-- "On duty" minion removed; saved for a future page. Its CSS (.side-minion-stage, .side-pacer) is kept.
     <div class="side-minion-stage" aria-hidden="true">
       <span class="side-minion-label">On duty</span>
@@ -4392,17 +4678,45 @@ function renderRequestSidebar(hostId, activeId) {
     </div> -->
   `;
 }
+/* Ticket groups start collapsed; the group holding the open request is expanded.
+   Groups the user opens stay open across sidebar re-renders. Used by the demo and live sidebars. */
+const sidebarOpenGroups = new Set();
+function sidebarGroup(key, label, rowsHtml, hasActive) {
+  const open = sidebarOpenGroups.has(key) || hasActive;
+  return `
+    <details class="side-group" data-side-group="${escapeAttr(key)}" ${open ? "open" : ""}
+      ontoggle="sidebarOpenGroups[this.open ? 'add' : 'delete'](this.dataset.sideGroup)">
+      <summary class="side-tkey">
+        <span class="side-chevron" aria-hidden="true">▾</span>
+        <span class="side-tkey-name">${escapeAttr(label)}</span>
+        <span class="side-count">${rowsHtml.length}</span>
+      </summary>
+      ${rowsHtml.join("")}
+    </details>
+  `;
+}
+/* Status pill for a sidebar row. A Done pill turns into an Archive button on hover. */
+function sidebarPill(pillHtml, id, isDone) {
+  if (!isDone) return pillHtml;
+  return `
+    <span class="side-pill">
+      ${pillHtml}
+      <button type="button" class="side-archive" title="Archive this request (hides it here; nothing in NetSuite or Salesforce changes)"
+        onclick="archiveRequest(event, '${escapeAttr(id)}', true)">Archive</button>
+    </span>`;
+}
 function sidebarRow(r, activeId) {
   const name = r.jiraTitle || "Ad-hoc request";
   const short = name.length > 32 ? name.slice(0, 30) + "…" : name;
-  const m = statusMeta(r.status || "done");
+  const status = r.status || "done";
+  const m = statusMeta(status);
   const pill = `<span class="pill ${m.cls}">${m.icon} ${m.label}</span>`;
   const on = r.id === activeId ? "on" : "";
   return `
     <a class="side-req ${on}" href="#detail?id=${r.id}">
       <span class="side-num">${r.id.replace("REQ-", "#")}</span>
       <span class="side-lbl" title="${name}">${short}</span>
-      ${pill}
+      ${sidebarPill(pill, r.id, status === "done")}
     </a>
   `;
 }
@@ -4634,14 +4948,18 @@ function renderTopbar(activeKey) {
         };
       });
 
+      /* Line under the Internal ID box: what will happen, or a hint when the ID looks wrong */
+      function existingNote(o, id) {
+        id = String(id || "").trim();
+        if (!id) return `Uses an existing ${escapeAttr(o.label)}; no new record is created.`;
+        if (o.system === "Netsuite" && !/^\d+$/.test(id)) return `<span class="use-existing-warn">NetSuite Internal IDs are numbers.</span>`;
+        return `🔗 Will use ${escapeAttr(o.label)} <strong>${escapeAttr(id)}</strong>; no new record is created.`;
+      }
+
       function catalogCard(o) {
         const sel = selections[o.key];
         const selected = sel ? "selected" : "";
         const qty = sel ? sel.qty : "";
-        const ma = sel && sel.modelAfter;
-        const hasPool = typeof SEARCH_CANDIDATES !== "undefined"
-          && SEARCH_CANDIDATES[o.key]
-          && SEARCH_CANDIDATES[o.key].length > 0;
         const selMode = sel && sel.mode === "select" ? "select" : "create";
         const autoChip = sel && sel.autoAddedFor
           ? `<div class="auto-dep-chip" title="${sel.autoReason || ""}">
@@ -4649,7 +4967,8 @@ function renderTopbar(activeKey) {
                Auto-added for ${labelFor(sel.autoAddedFor)}${sel.autoRequired ? "" : " (suggested)"}
              </div>`
           : "";
-        const modeToggle = sel && hasPool
+        // Selected tile: create new records, or use an existing one by Internal ID
+        const modeToggle = sel
           ? `<div class="catalog-mode-seg" onclick="event.stopPropagation();">
                <button type="button" data-mode-toggle="${o.key}" data-mode="create" class="${selMode === "create" ? "on" : ""}">+ Create new</button>
                <button type="button" data-mode-toggle="${o.key}" data-mode="select" class="${selMode === "select" ? "on" : ""}">🔗 Use existing</button>
@@ -4658,39 +4977,21 @@ function renderTopbar(activeKey) {
 
         let bodyRegion = "";
         if (sel && selMode === "select") {
-          const pool = SEARCH_CANDIDATES[o.key] || [];
-          const pickedId = sel.linkedItems && sel.linkedItems[0] ? sel.linkedItems[0].productId : "";
-          const picked = pool.find((c) => c.id === pickedId);
+          const existingId = sel.linkedItems && sel.linkedItems[0] ? sel.linkedItems[0].productId : "";
           bodyRegion = `
             <div class="use-existing-panel" onclick="event.stopPropagation();">
-              <label class="use-existing-label">Pick an existing ${o.label}:</label>
-              <select class="use-existing-select" data-use-existing="${o.key}">
-                <option value="">— Select a record —</option>
-                ${pool.map((c) => {
-                  const fieldsStr = Object.entries(c.fields).slice(0, 2).map(([k, v]) => `${k}: ${v}`).join(" · ");
-                  return `<option value="${c.id}" ${c.id === pickedId ? "selected" : ""}>${c.name} — ${fieldsStr}</option>`;
-                }).join("")}
-              </select>
-              ${picked ? `<div class="use-existing-preview">🔗 Will link <strong>${picked.name}</strong> — no new record created.</div>` : ""}
+              <label class="use-existing-label" for="existing-${o.key}">Internal ID</label>
+              <input type="text" class="use-existing-input" id="existing-${o.key}" data-existing-id="${o.key}"
+                value="${escapeAttr(existingId)}" placeholder="Paste an Internal ID" autocomplete="off" spellcheck="false" />
+              <div class="use-existing-preview" data-existing-note="${o.key}">${existingNote(o, existingId)}</div>
             </div>
           `;
         } else if (sel) {
-          const maRegion = ma
-            ? `<div class="model-after-chip" style="margin-top: 10px;" data-ma-chip="${o.key}">
-                <span>⤷ Modeled after</span>
-                <strong>${ma.name}</strong>
-                <span style="font-family: var(--mono); font-size: 11px; color: var(--muted);">${ma.id}</span>
-                <button type="button" class="remove" data-ma-remove="${o.key}" title="Unlink">×</button>
-              </div>`
-            : `<div class="model-after-container" data-ma="${o.key}" style="margin-top: 10px;">
-                <button type="button" class="model-after-link" data-ma-open="${o.key}">+ Model after existing record</button>
-              </div>`;
           bodyRegion = `
             <div class="quantity" onclick="event.stopPropagation();">
               <label>Qty:</label>
               <input type="number" min="1" max="20" value="${qty}" placeholder="0" data-qty="${o.key}" />
             </div>
-            ${maRegion}
           `;
         }
 
@@ -4733,7 +5034,7 @@ function renderTopbar(activeKey) {
       function wireCatalogCards() {
         document.querySelectorAll(".catalog-card").forEach((card) => {
           card.onclick = (e) => {
-            if (e.target.closest(".model-after-container, .model-after-chip, .model-after-panel")) return;
+            if (e.target.closest(".use-existing-panel, .catalog-mode-seg, .quantity")) return;
             const key = card.dataset.key;
             if (selections[key]) delete selections[key];
             else {
@@ -4756,20 +5057,6 @@ function renderTopbar(activeKey) {
             card.classList.toggle("selected", v > 0);
           };
         });
-        document.querySelectorAll("[data-ma-open]").forEach((btn) => {
-          btn.onclick = (e) => {
-            e.stopPropagation();
-            openCatalogModelAfterPanel(btn.dataset.maOpen, "pool");
-          };
-        });
-        document.querySelectorAll("[data-ma-remove]").forEach((btn) => {
-          btn.onclick = (e) => {
-            e.stopPropagation();
-            const key = btn.dataset.maRemove;
-            if (selections[key]) delete selections[key].modelAfter;
-            renderCatalog();
-          };
-        });
         document.querySelectorAll("[data-mode-toggle]").forEach((btn) => {
           btn.onclick = (e) => {
             e.stopPropagation();
@@ -4784,17 +5071,22 @@ function renderTopbar(activeKey) {
               selections[key].linkedItems = [];
             }
             renderCatalog();
+            if (nextMode === "select") document.querySelector(`[data-existing-id="${key}"]`)?.focus();
           };
         });
-        document.querySelectorAll("[data-use-existing]").forEach((drop) => {
-          drop.onchange = (e) => {
-            e.stopPropagation();
-            const key = drop.dataset.useExisting;
-            const id = e.target.value;
+        // Typing an Internal ID: update in place (no re-render) so the cursor stays put
+        document.querySelectorAll("[data-existing-id]").forEach((input) => {
+          input.oninput = () => {
+            const key = input.dataset.existingId;
             if (!selections[key]) return;
-            selections[key].linkedItems = id ? [{ productId: id, qty: 1 }] : [];
-            renderCatalog();
+            const id = input.value.trim();
+            const valid = id && !(key.startsWith("ns.") && !/^\d+$/.test(id));
+            selections[key].linkedItems = valid ? [{ productId: id, qty: 1 }] : [];
+            const note = document.querySelector(`[data-existing-note="${key}"]`);
+            if (note) note.innerHTML = existingNote(catalogByKey(key), id);
+            refreshCatalogSummary();
           };
+          input.onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
         });
         document.querySelectorAll("[data-help-key]").forEach((btn) => {
           btn.onclick = (e) => {
@@ -4836,117 +5128,6 @@ function renderTopbar(activeKey) {
         }, 0);
       }
 
-      function openCatalogModelAfterPanel(key, mode) {
-        const host = document.querySelector(`[data-ma="${key}"]`);
-        if (!host) return;
-        host.innerHTML = `
-          <div class="model-after-panel">
-            <div class="model-after-modes">
-              <button type="button" data-ma-mode="pool" data-ma-key="${key}" class="${mode === "pool" ? "active" : ""}">Pick from catalog</button>
-              <button type="button" data-ma-mode="paste" data-ma-key="${key}" class="${mode === "paste" ? "active" : ""}">Paste ID</button>
-              <span style="flex:1;"></span>
-              <button type="button" data-ma-close="${key}" style="color: var(--muted);">Cancel</button>
-            </div>
-            <div class="model-after-body" data-ma-body="${key}"></div>
-          </div>
-        `;
-        host.querySelectorAll("[data-ma-mode]").forEach((b) => {
-          b.onclick = (e) => {
-            e.stopPropagation();
-            openCatalogModelAfterPanel(key, b.dataset.maMode);
-          };
-        });
-        host.querySelector(`[data-ma-close="${key}"]`).onclick = (e) => {
-          e.stopPropagation();
-          renderCatalog();
-        };
-        if (mode === "pool") renderCatalogPoolPicker(key);
-        else renderCatalogPaste(key);
-      }
-
-      function renderCatalogPoolPicker(key) {
-        const body = document.querySelector(`[data-ma-body="${key}"]`);
-        const pool = (typeof SEARCH_CANDIDATES !== "undefined" && SEARCH_CANDIDATES[key]) || [];
-        if (!pool.length) {
-          body.innerHTML = `<div class="model-after-note">No existing ${labelFor(key)}s in the catalog pool. Try "Paste ID".</div>`;
-          return;
-        }
-        body.innerHTML = `
-          <div class="criteria-row"><span>Existing ${labelFor(key)}s you can model on:</span></div>
-          ${pool.map((cand) => {
-            const fieldsStr = Object.entries(cand.fields).map(([k, v]) => `${k}: ${v}`).join(" · ");
-            return `
-              <div class="candidate-card" data-ma-pick="${key}" data-ma-pick-id="${cand.id}">
-                <div class="cand-info">
-                  <div class="cand-name">${cand.name}</div>
-                  <div class="cand-fields">${fieldsStr}</div>
-                  <div class="cand-id">${cand.id}</div>
-                </div>
-                <button type="button" class="btn btn-sm btn-primary">Use this →</button>
-              </div>
-            `;
-          }).join("")}
-        `;
-        body.querySelectorAll("[data-ma-pick]").forEach((card) => {
-          card.onclick = (e) => {
-            e.stopPropagation();
-            const cand = pool.find((c) => c.id === card.dataset.maPickId);
-            if (!cand) return;
-            attachCatalogModelAfter(key, {
-              id: cand.id, name: cand.name, label: labelFor(key),
-              catalogKey: key,
-              url: `https://amplify.lightning.force.com/lightning/r/${labelFor(key)}/${cand.id}/view`,
-            });
-          };
-        });
-      }
-
-      function renderCatalogPaste(key) {
-        const body = document.querySelector(`[data-ma-body="${key}"]`);
-        body.innerHTML = `
-          <div class="model-after-input-row">
-            <input type="text" placeholder="Paste a Salesforce ID or URL (great for bug repros)" data-ma-paste="${key}" />
-            <button type="button" class="btn btn-sm btn-primary" data-ma-fetch="${key}">Fetch</button>
-          </div>
-        `;
-        const input = body.querySelector(`[data-ma-paste="${key}"]`);
-        input.focus();
-        body.querySelector(`[data-ma-fetch="${key}"]`).onclick = (e) => {
-          e.stopPropagation();
-          doCatalogPasteFetch(key);
-        };
-        input.onkeydown = (e) => {
-          if (e.key === "Enter") { e.preventDefault(); doCatalogPasteFetch(key); }
-        };
-      }
-
-      function doCatalogPasteFetch(key) {
-        const input = document.querySelector(`[data-ma-paste="${key}"]`);
-        const raw = input.value.trim();
-        if (!raw) return;
-        const src = getCloneSource(raw);
-        if (!src) return;
-        const body = document.querySelector(`[data-ma-body="${key}"]`);
-        if (src.catalogKey !== key) {
-          body.querySelector(".model-after-error")?.remove();
-          body.insertAdjacentHTML("beforeend", `
-            <div class="model-after-error">
-              That ID is a <strong>${src.label}</strong>, but this card is a <strong>${labelFor(key)}</strong>. Pick a different source.
-            </div>
-          `);
-          return;
-        }
-        attachCatalogModelAfter(key, {
-          id: src.id, name: src.name, label: src.label,
-          catalogKey: src.catalogKey, url: src.url,
-        });
-      }
-
-      function attachCatalogModelAfter(key, modelAfter) {
-        selections[key] = { ...(selections[key] || { qty: 1 }), modelAfter };
-        renderCatalog();
-      }
-
       function refreshCatalogSummary() {
         const keys = Object.keys(selections);
         const total = keys.reduce((s, k) => {
@@ -4972,7 +5153,7 @@ function renderTopbar(activeKey) {
           let why;
           if (s.mode === "select") {
             const pool = SEARCH_CANDIDATES[k] || [];
-            const linked = (s.linkedItems || []).map((li) => (pool.find((c) => c.id === li.productId) || {}).name).filter(Boolean).join(", ");
+            const linked = (s.linkedItems || []).map((li) => (pool.find((c) => c.id === li.productId) || {}).name || `Internal ID ${li.productId}`).join(", ");
             const forPart = s.autoAddedFor ? ` (for ${labelFor(s.autoAddedFor)})` : "";
             why = `Linked existing ${labelFor(k)}${forPart}${linked ? " — " + linked : ""}`;
           } else if (s.modelAfter) {
@@ -5250,8 +5431,6 @@ function renderTopbar(activeKey) {
       const working = {};
       const workingSnapshot = {};
       const extras = {};
-      const automationState = {};
-      AUTOMATIONS.forEach((a) => { automationState[a.id] = a.enabledByDefault; });
       // Recommend where to build, from the systems the acceptance criteria need
       const acKeys = ticket.acceptanceCriteria.flatMap((c) => (c.recommended || []).map((r) => r.key));
       const needsSf = acKeys.some((k) => k.startsWith("sf."));
@@ -5388,7 +5567,6 @@ function renderTopbar(activeKey) {
         wireRationale();
         wireSystemChoice();
         renderExtras();
-        renderAutomations();
         refreshSummary();
 
         startClaudeChat();
@@ -5545,7 +5723,6 @@ function renderTopbar(activeKey) {
           const sumEl = document.getElementById(`picker-summary-${id}`);
           if (sumEl) sumEl.textContent = `Picked: ${items.length} unique item${items.length === 1 ? "" : "s"} · total qty ${totalQty}`;
           refreshSummary();
-          renderAutomations();
         };
         host.querySelectorAll("[data-item-qty]").forEach((inp) => {
           inp.oninput = commit;
@@ -5587,42 +5764,6 @@ function renderTopbar(activeKey) {
           host.querySelector(".picker-empty").hidden = shown > 0;
         };
         commit();
-      }
-
-      function renderAutomations() {
-        const host = document.getElementById("automationsCard");
-        if (!host) return;
-        const selectedKeys = new Set(
-          Object.values(working).map((w) => w.key).concat(Object.keys(extras))
-        );
-        const detected = AUTOMATIONS.filter((a) => selectedKeys.has(a.trigger));
-        if (!detected.length) { host.innerHTML = ""; return; }
-        host.innerHTML = `
-          <div class="automations-card">
-            <div class="row-between" style="margin-bottom: 8px;">
-              <div>
-                <h3 style="margin: 0;">⚡ Automations detected (${detected.length})</h3>
-                <p class="card-sub" style="margin: 4px 0 0;">These integration jobs will fire automatically after their trigger records are created.</p>
-              </div>
-            </div>
-            ${detected.map((a) => `
-              <label class="automation-row" style="cursor: pointer;" onclick="event.stopPropagation()">
-                <input type="checkbox" data-auto="${a.id}" ${automationState[a.id] ? "checked" : ""} />
-                <div class="auto-main">
-                  <div class="auto-title">
-                    ${a.label}
-                    <span class="auto-script">${a.script}</span>
-                  </div>
-                  <div class="auto-desc">${a.desc}</div>
-                  ${a.condition ? `<div class="auto-condition">Runs when: ${a.condition}</div>` : ""}
-                </div>
-              </label>
-            `).join("")}
-          </div>
-        `;
-        host.querySelectorAll("[data-auto]").forEach((cb) => {
-          cb.onchange = (e) => { automationState[e.target.dataset.auto] = e.target.checked; };
-        });
       }
 
       function wrapPhrases(text, phrases) {
@@ -6182,7 +6323,6 @@ function renderTopbar(activeKey) {
         const extrasCount = Object.keys(extras).filter((k) => allowKey(k)).length;
         document.getElementById("generateBtn").disabled = (workingCount + extrasCount) === 0;
         renderCart();
-        renderAutomations();
       }
 
       // Overrides chip "⚙ Edit" delegate
@@ -6207,13 +6347,11 @@ function renderTopbar(activeKey) {
           })),
           ...Object.keys(extras).map((k) => ({ key: k, qty: extras[k], why: "Added from catalog", acId: null })),
         ];
-        const enabledAutos = AUTOMATIONS.filter((a) => automationState[a.id]);
         saveDraft({
           jiraKey: ticket.key,
           jiraTitle: ticket.title,
           jiraAcSnapshot: ticket.acceptanceCriteria.map((c) => ({ id: c.id, text: c.text })),
           selections,
-          automations: enabledAutos,
           chatAnswers,
         });
         location.hash = "#results";
@@ -6255,6 +6393,7 @@ function renderTopbar(activeKey) {
       document.querySelectorAll("[data-flow-count]").forEach((c) => (c.textContent = "0 records"));
       document.getElementById("jiraCard").innerHTML = "";
       document.getElementById("resultsBySystem").innerHTML = "";
+      document.getElementById("acCoverage").innerHTML = "";
       // Click a Salesforce / NetSuite header to collapse or expand its records
       (function wireGroupToggles() {
         const host = document.getElementById("resultsBySystem");
@@ -6374,11 +6513,6 @@ function renderTopbar(activeKey) {
           document.querySelectorAll(".flow-edge").forEach((e) => e.classList.add("flowing"));
         }
       }
-      function pulseBus() {
-        if (!document.getElementById("flowPipeline")) return;
-        document.querySelector('[data-flow="bus"]').classList.add("active");
-        document.querySelectorAll(".flow-edge").forEach((e) => e.classList.add("flowing"));
-      }
       function updateProgressBar(done, total) {
         const pct = Math.min(100, Math.round((done / Math.max(1, total)) * 100));
         document.getElementById("progressFill").style.width = pct + "%";
@@ -6389,14 +6523,12 @@ function renderTopbar(activeKey) {
       async function runGeneration() {
         const detail = document.getElementById("progressDetail");
         let records;
-        const enabledAutomations = draft.automations || [];
-        const automationsRun = [];
         const totalPlanned = draft.records && draft.records.length
           ? draft.records.length
           : draft.selections.reduce((s, sel) => {
               if (sel.mode === "select") return s + (sel.linkedItems || []).reduce((a, i) => a + Number(i.qty || 0), 0);
               return s + Number(sel.qty || 0);
-            }, 0) + enabledAutomations.length;
+            }, 0);
         let doneCount = 0;
         const tickProgress = () => { doneCount++; updateProgressBar(doneCount, totalPlanned); };
 
@@ -6431,23 +6563,6 @@ function renderTopbar(activeKey) {
               showTile(r);
               tickProgress();
               await delay(500);
-              const triggers = enabledAutomations.filter((a) => a.trigger === r.catalogKey);
-              for (const auto of triggers) {
-                await delay(500);
-                detail.textContent = `⚡ ${auto.label} — running ${auto.script}…`;
-                say(`Running the ${auto.label} automation…`);
-                pulseBus();
-                await delay(700);
-                const autoRec = runAutomation(auto, r);
-                if (autoRec) {
-                  flowTick(autoRec);
-                  records.push(autoRec);
-                  showTile(autoRec);
-                  tickProgress();
-                  if (!automationsRun.find((a) => a.id === auto.id)) automationsRun.push(auto);
-                  await delay(500);
-                }
-              }
             }
             finishStep(i, made[0] && made[0].url);
           }
@@ -6480,7 +6595,6 @@ function renderTopbar(activeKey) {
           createdAt: new Date().toISOString(),
           owner: "tester@example.com",
           selections: draft.selections,
-          automationsRun,
           records,
         };
 
@@ -6555,6 +6669,9 @@ function renderTopbar(activeKey) {
           (bySystem[r.system] = bySystem[r.system] || []).push(r);
         });
 
+        // Acceptance criteria → the records built for each one
+        document.getElementById("acCoverage").innerHTML = renderAcCoverage(demoAcCoverage(req));
+
         const host = document.getElementById("resultsBySystem");
         if (host.querySelector("[data-live-sys]")) {
           // tiles were added live while building; leave them in place
@@ -6575,6 +6692,7 @@ function renderTopbar(activeKey) {
 
         if (req.jiraComment) {
           document.getElementById("jiraCard").innerHTML = `
+            <h3 class="section-divider">Posted to Jira</h3>
             <div class="jira-comment-card">
               <div style="display:flex; gap: 12px; align-items: flex-start;">
                 <div class="avatar avatar-minion">${MINION_LOGO_SVG}</div>
@@ -6634,6 +6752,26 @@ function renderTopbar(activeKey) {
       const searchBox = document.getElementById("searchBox");
       searchBox.value = "";
 
+      function row(r, archived) {
+        const m = statusMeta(r.status || "done");
+        const action = archived
+          ? `<button type="button" class="btn btn-ghost btn-sm" onclick="archiveRequest(event, '${escapeAttr(r.id)}', false)">Restore</button>`
+          : `<a class="btn btn-ghost btn-sm" href="#detail?id=${r.id}">Open</a>`;
+        return `
+          <div class="library-row" onclick="location.hash='#detail?id=${r.id}'">
+            <div>
+              <div class="title">${r.jiraTitle || "Ad-hoc request"}</div>
+              <div class="sub">${r.id} · ${r.owner || ""}</div>
+            </div>
+            <div>${r.jiraKey ? `<span class="pill pill-orange">${r.jiraKey}</span>` : '<span class="pill">Ad-hoc</span>'}</div>
+            <div><span class="pill ${m.cls}">${m.icon} ${m.label}</span></div>
+            <div>${r.records.length} records</div>
+            <div class="sub">${formatDate(r.createdAt)}</div>
+            <div>${action}</div>
+          </div>
+        `;
+      }
+
       function render(q) {
         const all = loadRequests();
         const list = q
@@ -6642,32 +6780,21 @@ function renderTopbar(activeKey) {
               return hay.includes(q.toLowerCase());
             })
           : all;
+        const active = list.filter((r) => !isArchived(r.id));
+        const archived = list.filter((r) => isArchived(r.id));
         if (!list.length) {
           host.innerHTML = `<div class="empty"><h3>No requests found</h3><p>Try a different search, or create a new request.</p></div>`;
           return;
         }
         host.innerHTML = `
+          ${active.length ? `
           <div class="library-table">
             <div class="library-row head">
               <div>Request</div><div>Jira</div><div>Status</div><div>Objects</div><div>Created</div><div></div>
             </div>
-            ${list.map((r) => {
-              const m = statusMeta(r.status || "done");
-              return `
-              <div class="library-row" onclick="location.hash='#detail?id=${r.id}'">
-                <div>
-                  <div class="title">${r.jiraTitle || "Ad-hoc request"}</div>
-                  <div class="sub">${r.id} · ${r.owner || ""}</div>
-                </div>
-                <div>${r.jiraKey ? `<span class="pill pill-orange">${r.jiraKey}</span>` : '<span class="pill">Ad-hoc</span>'}</div>
-                <div><span class="pill ${m.cls}">${m.icon} ${m.label}</span></div>
-                <div>${r.records.length} records</div>
-                <div class="sub">${formatDate(r.createdAt)}</div>
-                <div><a class="btn btn-ghost btn-sm" href="#detail?id=${r.id}">Open</a></div>
-              </div>
-              `;
-            }).join("")}
-          </div>
+            ${active.map((r) => row(r, false)).join("")}
+          </div>` : `<div class="empty"><h3>No active requests</h3><p>${q ? "Only archived requests match this search." : "Everything here is archived."}</p></div>`}
+          ${archivedSectionHtml(archived.map((r) => ({ key: r.jiraKey, html: row(r, true) })), !!q)}
         `;
       }
 
@@ -6705,21 +6832,22 @@ function renderTopbar(activeKey) {
 
       const m = statusMeta(r.status || "done");
       host.innerHTML = `
-        <div class="row-between" style="margin-bottom: 20px;">
-          <div>
+        <div class="detail-head">
+          <div class="detail-head-main">
             <h1>${r.jiraTitle || "Ad-hoc request"}</h1>
-            <div class="row" style="margin-top: 8px; color: var(--muted); font-size: 14px;">
+            <div class="detail-meta">
               <span><strong>${r.id}</strong></span>
               <span>·</span>
               <span>Created ${formatDate(r.createdAt)}</span>
               <span>·</span>
               <span>By ${r.owner || "—"}</span>
-              <span>·</span>
-              <span class="pill ${m.cls}">${m.icon} ${m.label}</span>
-              ${r.jiraKey ? `<span>·</span><span class="pill pill-orange">${r.jiraKey}</span>` : ""}
+              <span class="detail-pills">
+                <span class="pill ${m.cls}">${m.icon} ${m.label}</span>
+                ${r.jiraKey ? `<span class="pill pill-orange">${r.jiraKey}</span>` : ""}
+              </span>
             </div>
           </div>
-          <div class="row">
+          <div class="detail-actions">
             <a class="btn btn-ghost" href="#library">← Library</a>
             <button class="btn btn-primary" id="requestMore">+ Request more data</button>
           </div>
@@ -6745,17 +6873,7 @@ function renderTopbar(activeKey) {
           </div>
         ` : ""}
 
-        ${r.jiraAcSnapshot && r.jiraAcSnapshot.length ? `
-          <div class="card" style="margin-bottom: 20px;">
-            <h3 style="margin-bottom: 10px;">Acceptance criteria at the time of request</h3>
-            ${r.jiraAcSnapshot.map((c) => `
-              <div style="padding: 10px 0; border-top: 1px solid var(--line);">
-                <div class="ac-label">${c.id}</div>
-                <div>${c.text}</div>
-              </div>
-            `).join("")}
-          </div>
-        ` : ""}
+        ${renderAcCoverage(demoAcCoverage(r))}
 
         ${r.cloneSource ? `
           <div class="card" style="margin-bottom: 20px; border-left: 4px solid var(--orange);">
@@ -6771,7 +6889,11 @@ function renderTopbar(activeKey) {
           </div>
         ` : ""}
 
+        <h3 style="margin: 24px 0 10px;">What was created (${r.records.length})</h3>
+        <div id="records"></div>
+
         ${r.jiraComment ? `
+          <h3 class="section-divider">Posted to Jira</h3>
           <div class="jira-comment-card">
             <div style="display:flex; gap: 12px; align-items: flex-start;">
               <div class="avatar avatar-minion">${MINION_LOGO_SVG}</div>
@@ -6784,43 +6906,6 @@ function renderTopbar(activeKey) {
             </div>
           </div>
         ` : ""}
-
-
-
-        ${r.automationsRun && r.automationsRun.length ? `
-          <div class="automations-card">
-            <h3 style="margin: 0 0 8px;">⚡ Automations that ran</h3>
-            <p class="card-sub" style="margin-bottom: 10px;">Cross-system sync jobs fired after records were created.</p>
-            ${r.automationsRun.map((a) => `
-              <div class="automation-row">
-                <div class="auto-main">
-                  <div class="auto-title">${a.label} <span class="auto-script">${a.script}</span></div>
-                  <div class="auto-desc">${a.desc}</div>
-                </div>
-              </div>
-            `).join("")}
-          </div>
-        ` : ""}
-
-        <h3 style="margin: 24px 0 10px;">What you asked for</h3>
-        <div class="card">
-          ${r.selections.map((s) => {
-            const meta = catalogByKey(s.key);
-            if (!meta) return "";
-            return `
-              <div style="display:flex; gap:12px; padding: 10px 0; border-top: 1px solid var(--line);">
-                <span class="pill ${meta.system === "Salesforce" ? "pill-sf" : "pill-ns"}">${meta.system}</span>
-                <div style="flex:1;">
-                  <strong>${meta.label}</strong> × ${s.qty}
-                  <div class="card-sub" style="font-size: 13px;">${s.why || ""}</div>
-                </div>
-              </div>
-            `;
-          }).join("")}
-        </div>
-
-        <h3 style="margin: 24px 0 10px;">What was created (${r.records.length})</h3>
-        <div id="records"></div>
       `;
 
       const recHost = document.getElementById("records");
