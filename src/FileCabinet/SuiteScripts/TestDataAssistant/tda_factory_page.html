@@ -2041,8 +2041,7 @@ input::placeholder { color: var(--muted-2); }
 .detail-actions .btn { white-space: nowrap; }
 
 /* Catalog: Super Minion chat under the intro */
-.catalog-top { margin-bottom: 8px; }
-.catalog-chat { box-shadow: var(--shadow-sm); margin: 14px 0 18px; }
+.catalog-chat { box-shadow: var(--shadow-sm); margin: 0; background: #fff; }
 .catalog-chat .claude-chat-log { min-height: 96px; max-height: 210px; }
 
 /* "Request archived · Undo" toast */
@@ -2189,6 +2188,22 @@ input::placeholder { color: var(--muted-2); }
   font-size: 15px;
   padding: 13px 22px;
 }
+
+.hero-sub { margin: 6px 0 18px; font-size: 15px; color: var(--muted); }
+.hero-try { margin-top: 12px; color: var(--muted); font-size: 13px; }
+
+/* White card under the hero (catalog records); same frame as "Pick up where you left off" */
+.tab-detail-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 18px 24px 20px;
+  box-shadow: var(--shadow-sm);
+}
+.tab-detail-head .seg-system { margin-bottom: 0; }
+.tab-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+.tab-detail-head > span { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.catalog-group-head { margin: 18px 0 10px; color: var(--muted); }
 
 .prior-tickets-card {
   background: #fff;
@@ -2852,7 +2867,7 @@ input::placeholder { color: var(--muted-2); }
           <div class="jira-hero">
             <span class="hero-eyebrow">Start from Jira</span>
             <h2>Enter a Jira ticket</h2>
-            <p class="card-sub" style="margin: 6px 0 18px; font-size: 15px;">
+            <p class="hero-sub">
               We'll read the acceptance criteria and testing notes, then recommend
               the Salesforce and Netsuite records you need for UAT.
             </p>
@@ -2860,7 +2875,7 @@ input::placeholder { color: var(--muted-2); }
               <input type="text" id="jiraInput" placeholder="e.g. UAT-1024" />
               <button class="btn btn-primary" id="analyzeBtn">Analyze →</button>
             </div>
-            <div style="margin-top: 12px; color: var(--muted); font-size: 13px;">
+            <div class="hero-try">
               Try: <a href="#" data-sample="UAT-1024">UAT-1024</a> ·
               <a href="#" data-sample="UAT-882">UAT-882</a> ·
               <a href="#" data-sample="UAT-1177">UAT-1177</a> ·
@@ -2873,26 +2888,28 @@ input::placeholder { color: var(--muted-2); }
 
         <!-- Tab: Catalog -->
         <section id="tab-catalog" class="tab-panel" style="display:none;">
-          <div class="card">
-            <div class="catalog-top">
-              <h3>Pick from the object catalog</h3>
-              <aside class="claude-chat catalog-chat" id="catalogChat">
-                <div class="claude-chat-head">
-                  <span class="claude-chat-avatar" id="catalogChatAvatar"></span>
-                  <div><b>Super Minion</b><span>A few questions about your records</span></div>
-                </div>
-                <div class="claude-chat-log" id="catalogChatLog" aria-live="polite"></div>
-                <form class="claude-chat-form" id="catalogChatForm">
-                  <input type="text" id="catalogChatInput" placeholder="Type your answer…" autocomplete="off" />
-                  <button class="btn btn-primary btn-sm" type="submit">Send</button>
-                </form>
-              </aside>
+          <div class="jira-hero">
+            <span class="hero-eyebrow">Start from the catalog</span>
+            <h2>Pick from the object catalog</h2>
+            <p class="hero-sub">
+              Click the records you need below. Related records are added for you, and Super Minion will ask a few questions.
+            </p>
+            <aside class="claude-chat catalog-chat" id="catalogChat">
+              <div class="claude-chat-head">
+                <span class="claude-chat-avatar" id="catalogChatAvatar"></span>
+                <div><b>Super Minion</b><span>A few questions about your records</span></div>
+              </div>
+              <div class="claude-chat-log" id="catalogChatLog" aria-live="polite"></div>
+              <form class="claude-chat-form" id="catalogChatForm">
+                <input type="text" id="catalogChatInput" placeholder="Type your answer…" autocomplete="off" />
+                <button class="btn btn-primary btn-sm" type="submit">Send</button>
+              </form>
+            </aside>
+          </div>
 
-              <p class="card-sub" style="margin: 0 0 16px;">
-                Choose which system(s) to target, then click the records you need. The records they
-                depend on are added for you. Super Minion will ask a few questions as you go.
-              </p>
-
+          <div class="tab-detail-card">
+            <div class="tab-detail-head">
+              <span>Records</span>
               <div class="seg-system" id="catalogSystemSeg" role="tablist" aria-label="Target system">
                 <button type="button" data-cat-sys="sf" role="tab">☁️ Salesforce</button>
                 <button type="button" data-cat-sys="ns" role="tab">🏢 Netsuite</button>
@@ -2901,12 +2918,12 @@ input::placeholder { color: var(--muted-2); }
             </div>
 
             <div id="sfSection">
-              <h4 style="margin: 12px 0 10px; color: var(--muted);">Salesforce</h4>
+              <h4 class="catalog-group-head">Salesforce</h4>
               <div class="catalog-grid" id="gridSf"></div>
             </div>
 
             <div id="nsSection">
-              <h4 style="margin: 24px 0 10px; color: var(--muted);">Netsuite</h4>
+              <h4 class="catalog-group-head">Netsuite</h4>
               <div class="catalog-grid" id="gridNs"></div>
             </div>
 
@@ -2925,16 +2942,17 @@ input::placeholder { color: var(--muted-2); }
 
         <!-- Tab: Clone -->
         <section id="tab-clone" class="tab-panel" style="display:none;">
-          <div class="card">
-            <h3>Point to an existing record</h3>
-            <p class="card-sub" style="margin: 6px 0 16px;">
+          <div class="jira-hero">
+            <span class="hero-eyebrow">Start from a record</span>
+            <h2>Point to an existing record</h2>
+            <p class="hero-sub">
               Paste a Salesforce or NetSuite Internal ID. We'll clone the record, plus any related records it needs.
             </p>
-            <div class="input-with-button">
+            <div class="input-with-button jira-hero-input">
               <input type="text" id="cloneInput" placeholder="Paste an Internal ID" />
               <button class="btn btn-primary" id="fetchBtn">Fetch →</button>
             </div>
-            <div style="margin-top: 14px; color: var(--muted); font-size: 13px;">
+            <div class="hero-try">
               Try:
               <a href="#" data-sample-clone="006Rx000001AbcDeYAI">Opportunity 006Rx000001AbcDeYAI</a> ·
               <a href="#" data-sample-clone="0013x000001FgHijKAE">Account 0013x000001FgHijKAE</a> ·
@@ -2942,14 +2960,14 @@ input::placeholder { color: var(--muted-2); }
             </div>
           </div>
 
-          <div id="cloneLoading" style="display:none; margin-top: 20px;">
+          <div id="cloneLoading" style="display:none;">
             <div class="progress">
               <div class="spinner"></div>
               <p style="color: var(--muted); margin: 0;">Fetching source record…</p>
             </div>
           </div>
 
-          <div id="clonePreview" style="display:none; margin-top: 20px;"></div>
+          <div id="clonePreview" style="display:none;"></div>
         </section>
       </section>
 
