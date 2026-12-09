@@ -18,11 +18,14 @@
  *  9 December 2026     Gracie Fogarty          Site Opps created once per run: claim in the run state + check NetSuite first, so overlapping status calls never make a second set
  *  9 December 2026     Gracie Fogarty          Claude reads the skill from skill/SKILL.md in the tool folder; skill ID / code execution / beta header settings no longer used
  *  9 December 2026     Gracie Fogarty          Requests and runs saved in TDA Request / TDA Run records (not N/cache); one Main Opp per scenario; run steps moved to tda_advance; list_requests / get_request
+ *  9 December 2026     Gracie Fogarty          Pages can include tool-folder scripts ({{TDA_INCLUDE:name.js}}); ?page=factory serves the Test Data Factory page
  */
 define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance'],
     (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer) => {
 
         const URL_PLACEHOLDER = /\{\{TDA_SUITELET_URL\}\}/g;
+        const INCLUDE = /\{\{TDA_INCLUDE:([\w.-]+\.js)\}\}/g; // tool-folder scripts inlined into the page
+        const PAGES = { factory: 'tda_factory_page.html' };   // ?page=<key> serves another page from the tool folder
 
         // Prototype fallbacks: used only when the deployment parameter is blank
         const TOOL_FOLDER = '/SuiteScripts/TestDataAssistant/';
@@ -45,12 +48,13 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
             pageFile: 'custscript_tda_page_file'
         };
 
-        /** Load the page from the File Cabinet (path or internal ID) and point it at this deployment */
-        const renderPage = () => {
+        /** Load the page from the File Cabinet (path or internal ID), inline its tool scripts, and point it at this deployment */
+        const renderPage = (pageKey) => {
             const s = runtime.getCurrentScript();
-            const ref = String(s.getParameter({ name: PARAMS.pageFile }) || '').trim() || FALLBACK.pageFile;
+            const ref = PAGES[pageKey] ? TOOL_FOLDER + PAGES[pageKey] : (String(s.getParameter({ name: PARAMS.pageFile }) || '').trim() || FALLBACK.pageFile);
             const id = /^\d+$/.test(ref) ? Number(ref) : ref.replace(/^\//, '');
-            const html = file.load({ id: id }).getContents();
+            const html = file.load({ id: id }).getContents()
+                .replace(INCLUDE, (m, name) => file.load({ id: TOOL_FOLDER.slice(1) + name }).getContents());
             const selfUrl = url.resolveScript({ scriptId: s.id, deploymentId: s.deploymentId });
             return html.replace(URL_PLACEHOLDER, selfUrl);
         };
@@ -282,7 +286,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
             }
             if (context.request.method === 'GET') {
                 try {
-                    context.response.write(renderPage());
+                    context.response.write(renderPage(String((context.request.parameters || {}).page || '')));
                 } catch (e) {
                     log.error('TDA page', e);
                     context.response.write('<p style="font-family:Arial;color:#9a1f00">Test Data Assistant page could not load: ' +

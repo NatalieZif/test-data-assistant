@@ -3024,6 +3024,10 @@ input::placeholder { color: var(--muted-2); }
     </main>
   </div>
 
+  <!-- Live NetSuite connection (Test Data Assistant Suitelet). The Suitelet fills in the {{TDA_INCLUDE:...}} files when it serves this page;
+       opened as a plain file, the page keeps running its demo. Keep these three script tags when restyling. -->
+  <script>window.TDA_RESULTS_HTML = document.getElementById("resultsPanel").innerHTML;</script>
+
   <script>
 /* =============================================================
    Mock data for the Test Data Factory prototype.
@@ -6762,5 +6766,7 @@ function renderTopbar(activeKey) {
       };
     }
   </script>
+  <script>{{TDA_INCLUDE:tda_page_api.js}}</script>
+  <script>{{TDA_INCLUDE:tda_factory_live.js}}</script>
 </body>
 </html>

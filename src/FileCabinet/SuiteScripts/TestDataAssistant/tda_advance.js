@@ -130,6 +130,7 @@ define(['N/url', 'N/log', './tda_runner', './tda_site_opps', './tda_store'], (ur
         run.bsoId = s.bsoId || null;
         run.open = !done;
         if (changed) store.saveRun(run, dirty);
+        s.plannedSiteOpps = sites.length;
         s.runId = run.id;
         s.scenario = run.scenario;
         s.open = run.open;

@@ -1,0 +1,171 @@
+/**
+ * The Test Data Factory page, served the way the Suitelet serves it (tool scripts inlined, URL filled in),
+ * running in jsdom against a fake Suitelet. Checks the live add-on replaces the demo for the NetSuite flow.
+ */
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole } = require('jsdom');
+
+const DIR = path.join(__dirname, '../src/FileCabinet/SuiteScripts/TestDataAssistant');
+const servePage = () => fs.readFileSync(path.join(DIR, 'tda_factory_page.html'), 'utf8')
+    .replace(/\{\{TDA_INCLUDE:([\w.-]+\.js)\}\}/g, (m, name) => fs.readFileSync(path.join(DIR, name), 'utf8'))
+    .replace(/\{\{TDA_SUITELET_URL\}\}/g, '/app/site/hosting/scriptlet.nl?script=1&deploy=1');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const waitFor = async (check, what) => {
+    for (let i = 0; i < 100; i++) { if (check()) return; await sleep(20); }
+    throw new Error('Timed out waiting for ' + what);
+};
+
+/** Open the page at a hash; suitelet(body) answers each POST like the real Suitelet */
+const open = (hash, suitelet) => {
+    const calls = [];
+    const errors = [];
+    const vc = new VirtualConsole();
+    vc.on('jsdomError', (e) => errors.push(e.message + (e.detail ? ': ' + (e.detail.message || e.detail) : '')));
+    vc.on('error', (...a) => errors.push(a.join(' ')));
+    const dom = new JSDOM(servePage(), {
+        runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+        url: 'https://sb2.example.com/app/site/hosting/scriptlet.nl?script=1&deploy=1' + hash,
+        beforeParse(w) {
+            w.scrollTo = () => {};
+            w.fetch = (u, o) => {
+                const body = JSON.parse(o.body);
+                calls.push(body);
+                return Promise.resolve().then(() => suitelet(body)).then((j) => ({ ok: true, json: () => Promise.resolve(j) }));
+            };
+        }
+    });
+    return { w: dom.window, d: dom.window.document, calls, errors, close: () => dom.window.close() };
+};
+
+const ticket = { key: 'BZN-852', summary: 'Ship one deal to three schools', type: 'Story', status: 'In Progress',
+    acItems: [{ title: 'Closed Won deal makes a DSO and BSO', points: [] }, { title: '3 schools make 3 FSOs', points: ['same BSO'] }, { title: 'Works for all customers', points: [] }] };
+const scenario = (name, n, acs) => ({
+    name, covers_acs: acs, summary: name, customer_id: 4166836, converted_address_id: 1, memo: 'TDA', start_date: '2026-07-01', end_date: '2029-06-30', multi_year: false,
+    lines: [{ item_id: 6399, quantity: 12, rate: 100, term_months: 0 }, { item_id: 1356, quantity: 25, rate: 54, term_months: 36 }],
+    site_opps: Array.from({ length: n }, (x, i) => ({ label: 'School ' + (i + 1), delivery_contact: 'C' + i, lines: [{ item_id: 6399, quantity: 4 }] }))
+});
+const plan = {
+    status: 'plan', sessionId: '9', text: 'Two set-ups.',
+    scenarios: [scenario('DSO and BSO only', 0, [1]), scenario('Three schools', 3, [2])],
+    acReview: [{ ac: 'a1', verdict: 'build', note: 'x' }, { ac: 'a2', verdict: 'build', note: 'y' }, { ac: 'a3', verdict: 'flag', note: 'Too vague: which customers?' }],
+    items: { 6399: { itemid: '9781640890008', displayname: 'DIBELS Kit K' }, 1356: { itemid: 'SUP00065', displayname: 'Reading License' } }
+};
+const run = (scenarioName, stage, open, extra) => Object.assign({
+    scenario: scenarioName, stage, open, message: stage === 'done' ? 'DSO and BSO created.' : '1 of 3 FSOs created; waiting for the FSO script.',
+    oppId: 1, dsoId: 2, bsoId: 3, plannedSiteOpps: 0,
+    documents: [{ type: 'Main Opportunity', tranid: 'TDA 20261209-101010-A', id: 1, url: '/opp/1' }, { type: 'Deal Sales Order (DSO)', tranid: 'SO1', id: 2, url: '/so/2' }, { type: 'Blanket Sales Order (BSO)', tranid: 'BSO1', id: 3, url: '/bso/3' }]
+}, extra);
+const listed = [{ sessionId: '7', ticket: 'BZN-852', title: 'Ship one deal', stage: 'created', runs: [{ stage: 'waiting_fso', open: true }] }];
+const base = (body) => (body.action === 'list_requests' ? { requests: listed } : body.action === 'load_ticket' ? ticket : { error: 'TDA_UNEXPECTED: ' + body.action });
+
+let page;
+afterEach(() => {
+    const errors = page ? page.errors : [];
+    if (page) page.close();
+    page = null;
+    expect(errors).toEqual([]); // no script errors anywhere on the page
+});
+
+test('sidebar shows requests from NetSuite (not the demo ones in the browser)', async () => {
+    page = open('#home', base);
+    const side = page.d.getElementById('sidebar');
+    await waitFor(() => side.textContent.includes('#7'), 'the request in the sidebar');
+    expect(side.textContent).toContain('BZN-852');
+    expect(side.textContent).toContain('Building');
+    expect(side.querySelector('a.side-req').getAttribute('href')).toBe('#detail?id=7');
+    expect(side.textContent).not.toContain('UAT-882'); // demo seed data
+});
+
+test('ticket -> Claude plan with scenarios -> create', async () => {
+    page = open('#analyze?jira=BZN-852', (b) => {
+        if (b.action === 'ask') return { sessionId: '9', status: 'working', text: 'Looking up items' };
+        if (b.action === 'continue') return plan;
+        if (b.action === 'create') return { sessionId: '9', runs: [] };
+        return base(b);
+    });
+    const { d, calls } = page;
+    await waitFor(() => d.getElementById('analysisPanel').style.display === '', 'the analysis panel');
+    const ask = calls.find((c) => c.action === 'ask');
+    expect(ask).toMatchObject({ ticket: 'BZN-852' });
+    expect(ask.text).toContain('2. 3 schools make 3 FSOs\n   - same BSO');
+    expect(d.getElementById('jTitle').textContent).toBe('Ship one deal to three schools');
+    expect(d.querySelectorAll('#acList .ac')).toHaveLength(3);
+    expect(d.getElementById('acList').textContent).toContain('Too vague: which customers?');
+    expect(d.getElementById('tdaScenarios').textContent).toContain('B. Three schools');
+    expect(d.getElementById('tdaScenarios').textContent).toContain('School 3');
+    expect(d.getElementById('cartTotal').textContent).toBe('12'); // (3) + (3 + 3 Site Opps + 3 FSOs)
+    expect(page.w.location.hash).toBe('#analyze?id=9&jira=BZN-852');
+    const btn = d.getElementById('generateBtn');
+    expect(btn.disabled).toBe(false);
+    btn.click();
+    await waitFor(() => page.w.location.hash === '#results?id=9', 'the results page');
+    expect(calls.filter((c) => c.action === 'create')).toEqual([{ action: 'create', sessionId: '9' }]);
+});
+
+test('Claude asks a question; the answer goes back to Claude and the plan appears', async () => {
+    page = open('#analyze?jira=BZN-852', (b) => {
+        if (b.action === 'ask' && !b.sessionId) return { sessionId: '9', status: 'message', text: 'Which customer should I use?' };
+        if (b.action === 'ask') return plan;
+        return base(b);
+    });
+    const { d, w, calls } = page;
+    await waitFor(() => d.getElementById('claudeChatLog').textContent.includes('Which customer'), 'the question');
+    expect(d.getElementById('generateBtn').disabled).toBe(true);
+    d.getElementById('claudeChatInput').value = 'Use 43746';
+    d.getElementById('claudeChatForm').dispatchEvent(new w.Event('submit', { cancelable: true }));
+    await waitFor(() => !d.getElementById('generateBtn').disabled, 'the plan after the answer');
+    expect(calls.filter((c) => c.action === 'ask')[1]).toEqual({ action: 'ask', sessionId: '9', text: 'Use 43746' });
+    expect(d.getElementById('claudeChatLog').textContent).toContain('Use 43746');
+});
+
+test('Claude unavailable: the saved plan file is used, and the chat says so', async () => {
+    page = open('#analyze?jira=BZN-852', (b) => {
+        if (b.action === 'ask') return { error: 'TDA_CLAUDE_HTTP_529: overloaded' };
+        if (b.action === 'load_plan') return Object.assign({}, plan, { sessionId: '11' });
+        return base(b);
+    });
+    const { d, calls } = page;
+    await waitFor(() => !d.getElementById('generateBtn').disabled, 'the saved plan');
+    expect(calls.find((c) => c.action === 'load_plan')).toEqual({ action: 'load_plan', file: 'bzn-852-plan.json' });
+    expect(d.getElementById('claudeChatLog').textContent).toContain('TDA_CLAUDE_HTTP_529: overloaded');
+});
+
+test('build status for a created request, opened straight from a link (page reload)', async () => {
+    page = open('#results?id=9', (b) => (b.action === 'status'
+        ? { runs: [run('DSO and BSO only', 'done', false), run('Three schools', 'waiting_fso', true, { plannedSiteOpps: 3, siteOpps: [{ id: 5 }, { id: 6 }, { id: 7 }], fsos: [{ id: 8 }] })] }
+        : base(b)));
+    const { d } = page;
+    await waitFor(() => d.getElementById('stepList') && d.getElementById('stepList').textContent.includes('Three schools'), 'the steps');
+    expect(d.getElementById('stepList').textContent).toContain('3 Site Opportunities (3 of 3)');
+    expect(d.getElementById('stepList').textContent).toContain('3 FSOs (1 of 3)');
+    expect(d.getElementById('resultsBySystem').textContent).toContain('TDA 20261209-101010-A');
+    expect(d.getElementById('heroTitle').textContent).toBe('Building in NetSuite…');
+    expect(d.getElementById('actionBar').style.display).toBe('none');
+});
+
+test('every run finished: success, request link, nothing simulated', async () => {
+    page = open('#results?id=9', (b) => (b.action === 'status' ? { runs: [run('A', 'done', false), run('B', 'done', false)] } : base(b)));
+    const { d } = page;
+    await waitFor(() => d.getElementById('heroTitle').textContent === 'All records created', 'the finished state');
+    expect(d.getElementById('heroPill').textContent).toBe('Success');
+    expect(d.getElementById('viewRequestBtn').getAttribute('href')).toBe('#detail?id=9');
+    expect(d.getElementById('createdCount').textContent).toBe('6');
+    expect(d.querySelector('.tda-sim-note')).toBeNull();
+});
+
+test('a failed run shows as needing attention', async () => {
+    page = open('#results?id=9', (b) => (b.action === 'status' ? { runs: [run('A', 'error', false, { message: 'BSO creation failed: x', bsoId: null })] } : base(b)));
+    const { d } = page;
+    await waitFor(() => d.getElementById('heroPill').textContent === 'Needs attention', 'the failed state');
+    expect(d.getElementById('resultsBySystem').textContent).toContain('BSO creation failed: x');
+});
+
+test('catalog and clone tabs say they are simulated', async () => {
+    page = open('#new?mode=catalog', base);
+    const { d } = page;
+    await waitFor(() => d.querySelector('#tab-catalog .tda-sim-note'), 'the note');
+    expect(d.querySelector('#tab-clone .tda-sim-note')).not.toBeNull();
+    expect(d.getElementById('tab-jira').textContent).toContain('BZN-852');
+});

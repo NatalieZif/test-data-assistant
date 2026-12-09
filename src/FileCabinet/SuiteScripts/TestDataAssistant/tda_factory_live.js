@@ -1,0 +1,501 @@
+/**
+ * Author: Gracie Fogarty
+ * Reference: Test Data Assistant (no ticket yet)
+ * Date: 9 December 2026
+ *
+ *  Date Modified       Modified By             Notes
+ *  9 December 2026     Gracie Fogarty          Initial Development - connects the Test Data Factory page (tda_factory_page.html) to NetSuite: Jira read, Claude plan + chat, create, live progress, requests from NetSuite
+ *
+ * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
+ * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
+ * Swaps the page's demo views for live ones and reuses its markup and CSS, so the look stays the team's.
+ */
+(function () {
+    if (!window.TDA) return;
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var short = function (s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+    var POLL_MS = 15000;
+    var gen = { analyze: 0, results: 0, detail: 0 }; // a newer view call stops older polls
+    var onView = function (view, id) { var r = currentRoute(); return r.view === view && (!id || r.params.get('id') === id); };
+    var demo = { results: initFns.results, initNew: initFns.new };
+
+    // ---- requests from NetSuite (sidebar, library, prior tickets) ----
+    var reqs = { list: null, at: 0, error: null };
+    function loadRequests(force) {
+        if (!force && reqs.list && Date.now() - reqs.at < 8000) return Promise.resolve(reqs.list);
+        reqs.at = Date.now();
+        return TDA.listRequests(50).then(function (l) { reqs.list = l; reqs.error = null; return l; })
+            .catch(function (e) { reqs.error = e.message; return reqs.list || []; });
+    }
+    function reqHref(r) { return (r.runs && r.runs.length) || r.stage === 'creating' || r.stage === 'created' ? '#detail?id=' + r.sessionId : '#analyze?id=' + r.sessionId + '&jira=' + encodeURIComponent(r.ticket || ''); }
+    function reqPill(r) { var st = TDA.requestStatus(r); var m = statusMeta(st.status); return '<span class="pill ' + m.cls + '">' + m.icon + ' ' + esc(st.label) + '</span>'; }
+    function reqTitle(r) { return r.title || (r.ticket ? r.ticket + ' request' : 'Ad-hoc request'); }
+
+    renderRequestSidebar = function (hostId, activeId) {
+        var host = $(hostId);
+        if (!host) return;
+        function draw(list) {
+            var groups = {}, order = [];
+            (list || []).forEach(function (r) { var k = r.ticket || 'Ad-hoc'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
+            host.innerHTML = '<button class="side-new" onclick="location.hash=\'#new\'">＋ New request</button>' +
+                '<div class="side-heading-row"><h4>Recent requests</h4><a class="side-see-all" href="#library">See all →</a></div>' +
+                order.map(function (k) {
+                    return '<div class="side-group"><div class="side-tkey">' + esc(k) + '</div>' + groups[k].map(function (r) {
+                        return '<a class="side-req ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
+                            '<span class="side-lbl" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' + reqPill(r) + '</a>';
+                    }).join('') + '</div>';
+                }).join('') +
+                (list === null ? '<div class="side-empty">Loading requests…</div>' : (!list.length ? '<div class="side-empty">No requests yet.<br>Create your first one.</div>' : '')) +
+                (reqs.error ? '<div class="side-empty">Could not load requests: ' + esc(reqs.error) + '</div>' : '');
+        }
+        draw(reqs.list);
+        loadRequests().then(function (l) { if (host.isConnected) draw(l); });
+    };
+    setInterval(function () { loadRequests(true).then(function () { renderRequestSidebar('sidebar', currentRoute().params.get('id')); }); }, 30000);
+
+    renderPriorTicketsTile = function () {
+        var host = $('priorTicketsCard');
+        if (!host) return;
+        loadRequests().then(function (list) {
+            var withTicket = list.filter(function (r) { return r.ticket; }).slice(0, 6);
+            host.innerHTML = withTicket.length ? '<div class="prior-tickets-head"><h4>Pick up where you left off</h4><a href="#library">See all →</a></div><div class="prior-tickets-row">' +
+                withTicket.map(function (r) {
+                    return '<a class="prior-ticket-chip" href="' + reqHref(r) + '"><span class="prior-ticket-key">' + esc(r.ticket) + '</span><span class="prior-ticket-title" title="' + esc(reqTitle(r)) + '">' + esc(reqTitle(r)) + '</span>' +
+                        '<span class="prior-ticket-meta">' + (r.runs || []).length + ' scenario' + ((r.runs || []).length === 1 ? '' : 's') + ' · ' + esc(TDA.requestStatus(r).label) + '</span></a>';
+                }).join('') + '</div>' : '<div class="prior-tickets-empty">No ticket-based requests yet. Enter a Jira ticket above to start.</div>';
+        });
+    };
+
+    // ---- New request: Jira is live; catalog and clone are still the demo ----
+    initFns.new = function (params) {
+        demo.initNew(params);
+        ['tab-catalog', 'tab-clone'].forEach(function (id) {
+            var tab = $(id);
+            if (tab && !tab.querySelector('.tda-sim-note')) {
+                tab.insertAdjacentHTML('afterbegin', '<div class="running-banner tda-sim-note" style="margin-bottom:16px"><div>🚧</div><div><strong>Simulated for now.</strong>' +
+                    '<div class="card-sub" style="margin-top:4px">Only the Jira flow builds real records (NetSuite). This tab shows what it will do; nothing is created.</div></div></div>');
+            }
+        });
+        var tab = $('tab-jira'), sample = tab && tab.querySelector('[data-sample]');
+        if (sample && !tab.dataset.tdaLive) {
+            tab.dataset.tdaLive = '1';
+            sample.parentNode.innerHTML = 'Try: <a href="#" data-sample="BZN-852">BZN-852</a>';
+            $('jiraInput').placeholder = 'e.g. BZN-852';
+            wireJiraTab();
+        }
+    };
+    var heroInput = $('heroTicketInput');
+    if (heroInput) heroInput.placeholder = 'Jira ticket (e.g. BZN-852) — optional';
+
+    // ---- Analyze: Jira read -> Claude plan (with chat) -> create ----
+    initFns.analyze = function (params) {
+        analyzeRunId = (analyzeRunId || 0) + 1; // stops the demo analysis timer
+        var my = ++gen.analyze;
+        var alive = function () { return my === gen.analyze && onView('analyze'); };
+        var key = String(params.get('jira') || '').trim().toUpperCase();
+        var st = { sid: params.get('id'), ticket: null, plan: null, busy: false };
+
+        $('loadingPanel').style.display = '';
+        $('analysisPanel').style.display = 'none';
+        $('crumbKey').textContent = key || 'Request';
+        showAnalyzing(key || 'your request');
+        var read = $('anStepRead'), rec = $('anStepRecommend');
+        read.textContent = 'Reading Jira';
+        rec.textContent = 'Planning with Claude';
+
+        function stepDone(el, text) { el.className = 'progress-step done'; el.textContent = '✓ ' + text; }
+        function stop(title, sub, bubble) { if (alive()) showComingSoon(title, sub, bubble || 'Uh oh'); rec.className = 'progress-step'; rec.textContent = 'No plan yet'; }
+        function setId() { if (st.sid && !params.get('id')) history.replaceState(null, '', '#analyze?id=' + st.sid + '&jira=' + encodeURIComponent(key)); }
+        function onStep(r) {
+            if (!alive() || r.status !== 'working') return;
+            var msg = r.text ? short(r.text, 160) : 'Claude is looking up customers, items and addresses…';
+            if ($('analysisPanel').style.display === 'none') $('anSub').textContent = msg;
+            else typing(msg);
+        }
+        function readTicket() {
+            if (!key) return Promise.resolve(null);
+            return TDA.readTicket(key).then(function (t) { return t; }, function (e) { return { key: key, summary: '', acItems: [], acceptanceCriteria: [], readError: e.message }; });
+        }
+
+        function start() {
+            if (!key) { stop('No ticket entered', 'Enter a Jira ticket number to get started.', 'Which ticket?'); return; }
+            return readTicket().then(function (t) {
+                if (!alive()) return;
+                st.ticket = t;
+                if (t.readError) { stop(key + ' could not be read', t.readError); return; }
+                stepDone(read, 'Read ' + (t.acItems || []).length + ' acceptance criteria');
+                rec.className = 'progress-step active';
+                $('anSub').textContent = 'Claude is reading ' + key + ' and planning the test data…';
+                return TDA.planTicket(t, function (r) { st.sid = r.sessionId; setId(); onStep(r); })
+                    .then(function (r) { if (alive()) { st.sid = r.sessionId; setId(); show(r); } })
+                    .catch(function (e) { return planFileFallback(e); });
+            });
+        }
+        /** Claude unavailable: use the saved plan file if there is one, and say so */
+        function planFileFallback(err) {
+            return TDA.loadPlanFile(key).then(function (r) {
+                if (!alive()) return;
+                st.sid = r.sessionId; setId();
+                show(r);
+                chat('claude', 'Claude could not plan this just now (' + err.message + '). This is the saved plan for ' + key + '.');
+            }, function () { stop('Claude could not plan ' + key, err.message); });
+        }
+        function reopen(g) {
+            if (!alive()) return;
+            if (g.stage === 'creating' || g.stage === 'created' || (g.runs || []).length) { location.hash = '#detail?id=' + g.sessionId; return; }
+            key = key || g.ticket || '';
+            $('crumbKey').textContent = key || 'Request';
+            return readTicket().then(function (t) {
+                if (!alive()) return;
+                st.ticket = t || { key: key, summary: g.title, acItems: [], acceptanceCriteria: g.acceptanceCriteria || [] };
+                stepDone(read, 'Read ' + key);
+                if (g.plan) { show(g); history2(g.chat); return; }
+                // planning: Claude asked a question (last message is Claude's) or was cut off mid-step
+                var last = (g.chat || [])[(g.chat || []).length - 1];
+                if (last && last.role === 'assistant') { show({ status: 'message', text: '' }); history2(g.chat); return; }
+                rec.className = 'progress-step active';
+                $('anSub').textContent = 'Picking up where Claude left off…';
+                return TDA.resumeClaude(st.sid, onStep).then(function (r) { if (alive()) { show(r); history2(g.chat); } })
+                    .catch(function (e) { stop('Claude could not finish this plan', e.message); });
+            });
+        }
+
+        // ---- analysis panel ----
+        function show(r) {
+            if (!alive()) return;
+            $('loadingPanel').style.display = 'none';
+            $('analysisPanel').style.display = '';
+            var t = st.ticket || { key: key };
+            $('jKey').textContent = t.key || key;
+            $('jTitle').textContent = t.summary || (r.planSource && r.planSource.ticketSummary) || '';
+            $('jStatus').textContent = t.status || '—';
+            $('jAssignee').textContent = t.type || '—';
+            $('jSimNote').innerHTML = '';
+            $('jRead').hidden = !t.summary;
+            $('priorComments').innerHTML = '';
+            var head = document.querySelector('#claudeChat .claude-chat-head span');
+            if (head) head.textContent = 'Planning your test data';
+            $('claudeChatForm').hidden = false;
+            $('claudeChatInput').placeholder = 'Answer Claude, or ask for a change…';
+            if (r.status === 'plan') renderPlan(r);
+            else { renderWaiting(); }
+            if (r.status === 'message' && r.text) chat('claude', r.text);
+            else if (r.status === 'plan' && r.text) chat('claude', r.text);
+            else if (r.status === 'plan' && !r.text && !$('claudeChatLog').children.length) chat('claude', 'Here is my plan. Tell me if you want anything changed, or create it.');
+            wireChat();
+        }
+        function acItems() {
+            var t = st.ticket || {};
+            return (t.acItems && t.acItems.length) ? t.acItems.map(function (a) { return a.title + (a.points && a.points.length ? ': ' + a.points.join(' ') : ''); }) : (t.acceptanceCriteria || []);
+        }
+        function renderWaiting() {
+            st.plan = null;
+            var acs = acItems();
+            $('acSub').textContent = acs.length ? 'Claude needs an answer before it can plan these.' : 'Claude needs an answer before it can plan.';
+            $('acList').innerHTML = acs.map(function (a, i) {
+                return '<div class="ac-block ac pending" data-ac-id="AC' + (i + 1) + '"><div class="ac-row-wrap"><label class="ac-row"><span class="cb yes">' + CHECK_SVG + '</span>' +
+                    '<div class="ac-content t"><div class="ac-headline"><b class="ac-code">AC' + (i + 1) + '.</b> <span class="ac-text">' + esc(a) + '</span></div></div></label></div></div>';
+            }).join('');
+            scenarioCards(null);
+            $('cartList').innerHTML = '<li style="color:var(--muted);font-style:italic;">Waiting for Claude’s plan.</li>';
+            $('cartTotal').textContent = '0';
+            $('generateBtn').disabled = true;
+        }
+        function scenarioLine(s) {
+            var n = (s.site_opps || []).length;
+            return 'Main Opp → DSO + BSO' + (n ? ', ' + n + ' Site Opp' + (n === 1 ? '' : 's') + ' → ' + n + ' FSO' + (n === 1 ? '' : 's') : '');
+        }
+        function renderPlan(r) {
+            var scen = r.scenarios || [r.plan];
+            var review = r.acReview || (r.plan && r.plan.ac_review) || [];
+            st.plan = { scenarios: scen, items: r.items || {} };
+            var jiraAcs = acItems();
+            $('acSub').textContent = 'Claude checked ' + review.length + ' acceptance criteri' + (review.length === 1 ? 'on' : 'a') + ' and planned ' + scen.length + ' scenario' + (scen.length === 1 ? '' : 's') + '.';
+            $('acList').innerHTML = review.map(function (a, i) {
+                var covering = scen.filter(function (s) { return (s.covers_acs || []).indexOf(i + 1) >= 0; });
+                var flagged = a.verdict === 'flag';
+                var need = a.verdict === 'verify'
+                    ? '<div class="ac-need ac-verify reveal">We\'ll check: <b>' + esc(a.note) + '</b></div>'
+                    : '<div class="ac-need reveal">We\'ll build: <b>' + esc(covering.length ? covering.map(function (s) { return s.name; }).join(', ') : a.note) + '</b>' +
+                      (covering.length ? ' — ' + esc(covering.map(scenarioLine).join('; ')) : '') + '</div>';
+                return '<div class="ac-block ac pending' + (flagged ? ' ac-flagged' : '') + '" data-ac-id="AC' + (i + 1) + '"><div class="ac-row-wrap"><label class="ac-row">' +
+                    '<span class="cb ' + (flagged ? 'no' : 'yes') + '">' + CHECK_SVG + '</span><div class="ac-content t"><div class="ac-headline"><b class="ac-code">AC' + (i + 1) + '.</b> ' +
+                    '<span class="ac-text">' + esc(jiraAcs[i] || a.ac) + '</span></div>' + (flagged ? '<div class="qwarn reveal">' + esc(a.note) + '</div>' : need) + '</div></label></div></div>';
+            }).join('');
+            $('acList').insertAdjacentHTML('afterbegin', '<div class="walker" id="walker">' + MINION_LOGO_SVG + '</div>');
+            walkAcs();
+            scenarioCards(scen, r.items || {});
+            var total = 0;
+            $('cartList').innerHTML = scen.map(function (s, i) {
+                var n = (s.site_opps || []).length;
+                total += 3 + n * 2;
+                return '<li><span><b>' + esc(scen.length > 1 ? String.fromCharCode(65 + i) + '. ' : '') + esc(s.name) + '</b></span><span class="pill pill-ns">Netsuite</span></li>' +
+                    '<li><span>Main Opportunity</span><span>1</span></li><li><span>DSO + BSO <span class="pill" style="font-size:10px">script</span></span><span>2</span></li>' +
+                    (n ? '<li><span>Site Opportunities</span><span>' + n + '</span></li><li><span>FSOs <span class="pill" style="font-size:10px">script</span></span><span>' + n + '</span></li>' : '');
+            }).join('');
+            $('cartTotal').textContent = total;
+            var btn = $('generateBtn');
+            btn.textContent = 'Create in NetSuite →';
+            btn.disabled = false;
+            btn.onclick = create;
+        }
+        function itemName(items, id) { var it = items[id]; return it ? (it.displayname || it.itemid) : 'Item ' + id; }
+        function scenarioCards(scen, items) {
+            var host = $('tdaScenarios');
+            if (!host) { $('acList').insertAdjacentHTML('afterend', '<div id="tdaScenarios"></div>'); host = $('tdaScenarios'); }
+            if (!scen) { host.innerHTML = ''; return; }
+            host.innerHTML = '<h3 style="margin:24px 0 10px">Scenarios</h3>' + scen.map(function (s, i) {
+                return '<div class="card" style="margin-bottom:14px"><div class="row-between"><h3 style="margin:0">' + esc((scen.length > 1 ? String.fromCharCode(65 + i) + '. ' : '') + s.name) + '</h3>' +
+                    '<span class="pill pill-ns">Covers ' + esc((s.covers_acs || []).map(function (n) { return 'AC' + n; }).join(', ') || '—') + '</span></div>' +
+                    '<p class="card-sub" style="margin:6px 0 10px">' + esc(s.summary || scenarioLine(s)) + ' · Term ' + esc(s.start_date) + ' to ' + esc(s.end_date) + '</p>' +
+                    (s.lines || []).map(function (l) {
+                        return '<div class="row-desc" style="padding:4px 0">' + esc(itemName(items, l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + (l.term_months ? ' · <span class="pill pill-orange" style="font-size:10px">License ' + l.term_months + ' mo</span>' : '') + '</div>';
+                    }).join('') +
+                    ((s.site_opps || []).length ? '<div style="margin-top:8px"><b>Site Opps</b>' + s.site_opps.map(function (so) {
+                        return '<div class="row-desc" style="padding:3px 0">' + esc(so.label) + ' · ' + esc(so.delivery_contact) + ' · ' + so.lines.map(function (l) { return esc(itemName(items, l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</div>';
+                    }).join('') + '</div>' : '') + '</div>';
+            }).join('');
+        }
+
+        // ---- chat ----
+        function chat(who, text) {
+            var log = $('claudeChatLog');
+            var t = log.querySelector('.typing'); if (t) t.remove();
+            var el = document.createElement('div');
+            el.className = 'chat-msg ' + who;
+            el.textContent = text;
+            log.appendChild(el);
+            log.scrollTop = log.scrollHeight;
+        }
+        function typing(text) {
+            var log = $('claudeChatLog'), t = log.querySelector('.typing');
+            if (!t) { t = document.createElement('div'); t.className = 'chat-msg claude typing'; log.appendChild(t); }
+            t.textContent = text || 'Claude is thinking…';
+            log.scrollTop = log.scrollHeight;
+        }
+        /** Earlier chat on reopen: the tester's messages (minus the long ticket prompt) and Claude's replies */
+        function history2(lines) {
+            var log = $('claudeChatLog');
+            if (log.dataset.loaded === st.sid) return;
+            log.dataset.loaded = st.sid;
+            log.innerHTML = '';
+            (lines || []).forEach(function (m, i) {
+                if (i === 0 && m.role === 'user' && /^Jira ticket /.test(m.text)) return;
+                chat(m.role === 'user' ? 'user' : 'claude', m.text);
+            });
+        }
+        function wireChat() {
+            $('claudeChatForm').onsubmit = function (e) {
+                e.preventDefault();
+                var input = $('claudeChatInput'), text = input.value.trim();
+                if (!text || st.busy || !st.sid) return;
+                input.value = '';
+                st.busy = true;
+                $('generateBtn').disabled = true;
+                chat('user', text);
+                typing();
+                TDA.reply(st.sid, text, onStep)
+                    .then(function (r) { st.busy = false; if (alive()) show(r); })
+                    .catch(function (err) { st.busy = false; chat('claude', 'Something went wrong: ' + err.message); if (st.plan) $('generateBtn').disabled = false; });
+            };
+        }
+
+        function create() {
+            var btn = $('generateBtn');
+            if (!st.sid || btn.disabled) return;
+            btn.disabled = true;
+            btn.textContent = 'Creating…';
+            TDA.create(st.sid).then(function (r) {
+                loadRequests(true);
+                location.hash = '#results?id=' + r.sessionId;
+            }).catch(function (e) {
+                btn.disabled = false;
+                btn.textContent = 'Create in NetSuite →';
+                chat('claude', 'Could not create the records: ' + e.message);
+            });
+        }
+
+        $('claudeChatLog').innerHTML = '';
+        $('claudeChatLog').dataset.loaded = '';
+        if (st.sid) TDA.getRequest(st.sid).then(reopen).catch(function (e) { stop('Request ' + st.sid + ' could not be opened', e.message); });
+        else start();
+    };
+
+    // ---- run progress (results and detail share these) ----
+    function runSteps(s) {
+        var n = s.plannedSiteOpps || 0, docs = s.documents || [];
+        var url = function (prefix) { var d = docs.find(function (x) { return x.type.indexOf(prefix) === 0; }); return d && d.url; };
+        var made = (s.siteOpps || []).filter(function (x) { return x.id; }).length, fsos = (s.fsos || []).length;
+        var list = [
+            { t: 'Main Opportunity', ok: !!s.oppId, url: url('Main') },
+            { t: 'Deal Sales Order (DSO)', ok: !!s.dsoId, url: url('Deal') },
+            { t: 'Blanket Sales Order (BSO)', ok: !!s.bsoId, url: url('Blanket') }
+        ];
+        if (n) {
+            list.push({ t: n + ' Site Opportunit' + (n === 1 ? 'y' : 'ies') + ' (' + made + ' of ' + n + ')', ok: made === n });
+            list.push({ t: n + ' FSO' + (n === 1 ? '' : 's') + ' (' + fsos + ' of ' + n + ')', ok: fsos >= n });
+        }
+        var failed = s.stage === 'error', current = list.findIndex(function (x) { return !x.ok; });
+        list.forEach(function (x, i) { x.state = x.ok ? 'done' : (i === current ? (failed ? 'bad' : 'proc') : 'next'); });
+        return list;
+    }
+    function stepsHtml(s, label) {
+        return (label ? '<div class="build-status-head" style="margin-top:10px">' + esc(label) + '</div>' : '') + runSteps(s).map(function (x, i) {
+            var dot = x.state === 'bad' ? '<span class="dot" style="background:#fde8e8;color:#b42318">!</span>' : '<span class="dot ' + x.state + '">' + (x.state === 'done' ? '✓' : i + 1) + '</span>';
+            return '<div class="stepl">' + dot + '<span>' + esc(x.t) + (x.ok && x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">open record</a>' : '') + '</span></div>';
+        }).join('');
+    }
+    function runCards(s, many) {
+        var st = TDA.runStatus(s), m = statusMeta(st.status);
+        var docs = (s.documents || []).map(function (d) {
+            return renderResultCard({ label: d.type, name: d.tranid || '', id: 'Internal ID ' + d.id + (d.status ? ' · ' + d.status : '') + (d.error ? ' · ' + d.error : ''), url: d.url || '#' }, 'NetSuite');
+        }).join('');
+        var checks = (s.checks || []).map(function (c) {
+            return '<div class="row-desc" style="padding:3px 0">' + (c.pending ? '⏳' : c.pass ? '✅' : '❌') + ' ' + esc(c.check) + '</div>';
+        }).join('');
+        return '<h3 style="margin:18px 0 10px"><span class="pill pill-ns">Netsuite</span> <span style="margin-left:6px">' + esc(many ? s.scenario : 'Records') + '</span> ' +
+            '<span class="pill ' + m.cls + '" style="margin-left:6px">' + m.icon + ' ' + esc(st.label) + '</span></h3>' +
+            '<p class="card-sub" style="margin:-4px 0 10px">' + esc(s.message || '') + '</p>' + docs + (checks ? '<div class="card" style="margin-top:10px"><b>Checks</b>' + checks + '</div>' : '');
+    }
+    var finished = function (s) { return (s.runs || [s]).every(function (r) { return r.open === false; }); };
+
+    // ---- Results: live progress for a created request (#results?id=); without an id it is the catalog/clone demo ----
+    initFns.results = function (params) {
+        var sid = params.get('id');
+        if (!sid) {
+            demo.results(params);
+            var hero = $('successHero');
+            if (hero && !hero.querySelector('.tda-sim-note')) hero.insertAdjacentHTML('afterbegin', '<div class="pill pill-warn tda-sim-note" style="margin-bottom:10px">Simulated: nothing is created</div>');
+            return;
+        }
+        var my = ++gen.results;
+        // the demo results view replaces the panel when it has no draft: put the page's markup back
+        if (!$('successHero') && window.TDA_RESULTS_HTML) $('resultsPanel').innerHTML = window.TDA_RESULTS_HTML;
+        var hero = $('successHero'), sim = hero.querySelector('.tda-sim-note');
+        if (sim) sim.remove();
+        hero.classList.remove('done'); hero.classList.add('working');
+        $('heroMinion').innerHTML = minionSVG('>');
+        $('heroTitle').textContent = 'Building in NetSuite…';
+        $('heroSub').textContent = 'You can close this page: the runs keep going in NetSuite and show in your sidebar.';
+        var pill = $('heroPill'); pill.textContent = 'Building…'; pill.className = 'pill pill-running';
+        $('stepCreating').className = 'progress-step active'; $('stepCreating').textContent = 'Main Opps, DSOs and BSOs';
+        $('stepLinking').className = 'progress-step'; $('stepLinking').textContent = 'Site Opps and FSOs';
+        $('stepJira').style.display = 'none';
+        $('heroDoneLine').style.display = 'none';
+        $('actionBar').style.display = 'none';
+        $('jiraCard').innerHTML = ''; $('emailCard').innerHTML = ''; $('resultsBySystem').innerHTML = '';
+        $('stMinion').innerHTML = MINION_LOGO_SVG; $('stTrack').classList.remove('stopped');
+        $('minionSay').textContent = 'Checking on your runs…';
+        var sf = document.querySelector('[data-flow="sf"]'); if (sf) sf.style.opacity = '0.35';
+        var sfCount = document.querySelector('[data-flow-count="sf"]'); if (sfCount) sfCount.textContent = 'not used';
+        var bus = document.querySelector('[data-flow="bus"] .flow-label'); if (bus) bus.textContent = 'NetSuite scripts';
+        $('stepList').innerHTML = '';
+
+        function draw(s) {
+            var runs = s.runs || [s], many = runs.length > 1;
+            $('stepList').innerHTML = runs.map(function (r, i) { return stepsHtml(r, many ? String.fromCharCode(65 + i) + '. ' + r.scenario : ''); }).join('');
+            var all = [].concat.apply([], runs.map(runSteps)), done = all.filter(function (x) { return x.ok; }).length;
+            var pct = Math.round(done / Math.max(1, all.length) * 100);
+            $('progressFill').style.width = pct + '%'; $('progressPct').textContent = pct;
+            var open = runs.find(function (r) { return r.open !== false; });
+            $('progressDetail').textContent = open ? open.message || '' : 'Finished';
+            $('minionSay').textContent = open ? (many ? open.scenario + ': ' : '') + (open.message || '') : 'All done!';
+            var docCount = runs.reduce(function (a, r) { return a + (r.documents || []).length; }, 0);
+            var ns = document.querySelector('[data-flow-count="ns"]'); if (ns) ns.textContent = docCount + ' records';
+            document.querySelectorAll('[data-flow="ns"], [data-flow="bus"]').forEach(function (n) { n.classList.toggle('active', !!open); n.classList.toggle('done', !open); });
+            document.querySelectorAll('.flow-edge').forEach(function (e) { e.classList.toggle('flowing', !!open); });
+            var soStarted = runs.some(function (r) { return r.bsoId; });
+            $('stepCreating').className = 'progress-step ' + (soStarted ? 'done' : 'active');
+            $('stepLinking').className = 'progress-step ' + (!open ? 'done' : soStarted ? 'active' : '');
+            $('resultsBySystem').innerHTML = (s.warning ? '<div class="failure-banner"><div class="failure-icon">⚠️</div><div><strong>Not every scenario was created.</strong><div class="card-sub" style="margin-top:4px">' + esc(s.warning) + '</div></div></div>' : '') +
+                runs.map(function (r) { return runCards(r, many); }).join('');
+            if (!finished(s)) return;
+            var failed = runs.some(function (r) { return r.stage === 'error'; });
+            $('stTrack').classList.add('stopped');
+            hero.classList.remove('working'); hero.classList.add('done');
+            $('heroMinion').innerHTML = minionSVG('^');
+            $('heroTitle').textContent = failed ? 'Finished with problems' : 'All records created';
+            $('heroSub').textContent = failed ? 'Some runs need attention. Their messages are below.' : 'Done. Open any record below to jump into NetSuite.';
+            pill.textContent = failed ? 'Needs attention' : 'Success'; pill.className = 'pill ' + (failed ? 'pill-failed' : 'pill-good');
+            $('heroDoneLine').style.display = ''; $('reqId').textContent = '#' + sid;
+            $('heroDoneLine').firstChild.textContent = 'Request ';
+            $('actionBar').style.display = '';
+            $('createdCount').textContent = docCount; $('systemCount').textContent = '1';
+            $('viewRequestBtn').href = '#detail?id=' + sid;
+            if (!failed && typeof burstSparkles === 'function') burstSparkles(hero);
+            loadRequests(true).then(function () { renderRequestSidebar('sidebar', sid); });
+        }
+        (function poll() {
+            if (my !== gen.results || !onView('results', sid)) return;
+            TDA.status(sid).then(function (s) {
+                if (my !== gen.results) return;
+                draw(s);
+                if (!finished(s)) setTimeout(poll, POLL_MS);
+            }).catch(function (e) {
+                if (my !== gen.results) return;
+                $('minionSay').textContent = 'Could not reach NetSuite (' + e.message + '). Trying again.';
+                setTimeout(poll, POLL_MS);
+            });
+        })();
+    };
+
+    // ---- Library and request detail, from NetSuite ----
+    initFns.library = function () {
+        var host = $('libraryList'), box = $('searchBox');
+        box.value = '';
+        function draw(list, q) {
+            var rows = (list || []).filter(function (r) { return !q || (r.ticket + ' ' + reqTitle(r) + ' #' + r.sessionId).toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+            if (!rows.length) { host.innerHTML = '<div class="empty"><h3>' + (list ? 'No requests found' : 'Loading…') + '</h3><p>' + (reqs.error ? esc(reqs.error) : 'Try a different search, or create a new request.') + '</p></div>'; return; }
+            host.innerHTML = '<div class="library-table"><div class="library-row head"><div>Request</div><div>Jira</div><div>Status</div><div>Scenarios</div><div>Created</div><div></div></div>' +
+                rows.map(function (r) {
+                    return '<div class="library-row" onclick="location.hash=\'' + reqHref(r) + '\'"><div><div class="title">' + esc(reqTitle(r)) + '</div><div class="sub">#' + esc(r.sessionId) + ' · ' + esc(r.owner || '') + '</div></div>' +
+                        '<div>' + (r.ticket ? '<span class="pill pill-orange">' + esc(r.ticket) + '</span>' : '<span class="pill">Ad-hoc</span>') + '</div><div>' + reqPill(r) + '</div>' +
+                        '<div>' + (r.runs || []).length + '</div><div class="sub">' + esc(r.created ? formatDate(r.created) : '') + '</div><div><a class="btn btn-ghost btn-sm" href="' + reqHref(r) + '">Open</a></div></div>';
+                }).join('') + '</div>';
+        }
+        draw(reqs.list, '');
+        loadRequests(true).then(function (l) { draw(l, box.value); });
+        box.oninput = function (e) { draw(reqs.list, e.target.value); };
+    };
+
+    initFns.detail = function (params) {
+        var sid = params.get('id'), host = $('detailContent'), my = ++gen.detail;
+        $('crumbId').textContent = sid ? '#' + sid : 'Request';
+        host.innerHTML = '<div class="empty"><h3>Loading…</h3></div>';
+        if (!sid) return;
+        TDA.getRequest(sid).then(function (g) {
+            if (my !== gen.detail) return;
+            if (!(g.runs || []).length) { location.hash = '#analyze?id=' + sid + '&jira=' + encodeURIComponent(g.ticket || ''); return; }
+            var head = function (s) {
+                var st = TDA.requestStatus({ runs: s ? s.runs : g.runs, stage: g.stage }), m = statusMeta(st.status);
+                var review = (s && s.acReview) || g.acReview || [];
+                return '<div class="row-between" style="margin-bottom:20px"><div><h1>' + esc(reqTitle(g)) + '</h1><div class="row" style="margin-top:8px;color:var(--muted);font-size:14px">' +
+                    '<span><strong>#' + esc(sid) + '</strong></span>' + (g.ticket ? '<span>·</span><span class="pill pill-orange">' + esc(g.ticket) + '</span>' : '') +
+                    '<span>·</span><span class="pill ' + m.cls + '">' + m.icon + ' ' + esc(st.label) + '</span></div></div>' +
+                    '<div class="row"><a class="btn btn-ghost" href="#library">← Library</a><a class="btn btn-ghost" href="#results?id=' + esc(sid) + '">Build status</a>' +
+                    (g.ticket ? '<a class="btn btn-primary" href="#analyze?jira=' + encodeURIComponent(g.ticket) + '">+ Request more data</a>' : '') + '</div></div>' +
+                    (st.status === 'running' ? '<div class="running-banner"><div class="spinner" style="width:18px;height:18px;border-width:2px;margin:0"></div><div><strong>Still running.</strong><div class="card-sub" style="margin-top:4px">You can close this page: NetSuite keeps going and this page updates when you come back.</div></div></div>' : '') +
+                    (g.warning ? '<div class="failure-banner"><div class="failure-icon">⚠️</div><div><strong>Not every scenario was created.</strong><div class="card-sub" style="margin-top:4px">' + esc(g.warning) + '</div></div></div>' : '') +
+                    (review.length ? '<div class="card" style="margin-bottom:20px"><h3 style="margin-bottom:10px">Acceptance criteria</h3>' + review.map(function (a, i) {
+                        var v = { build: ['pill-good', 'We build it'], verify: ['pill-ns', 'We check it'], flag: ['pill-warn', 'Not testable'] }[a.verdict] || ['', a.verdict];
+                        return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="ac-label">AC' + (i + 1) + ' <span class="pill ' + v[0] + '" style="font-size:10px">' + esc(v[1]) + '</span></div><div>' + esc(a.ac) + '</div><div class="card-sub" style="font-size:13px">' + esc(a.note) + '</div></div>';
+                    }).join('') + '</div>' : '');
+            };
+            host.innerHTML = head(null) + '<div class="empty"><p>Checking the runs…</p></div>';
+            (function poll() {
+                if (my !== gen.detail || !onView('detail', sid)) return;
+                TDA.status(sid).then(function (s) {
+                    if (my !== gen.detail) return;
+                    var many = (s.runs || []).length > 1;
+                    host.innerHTML = head(s) + '<h3 style="margin:24px 0 10px">What was created</h3>' + (s.runs || [s]).map(function (r) { return runCards(r, many); }).join('');
+                    if (!finished(s)) setTimeout(poll, POLL_MS * 2);
+                }).catch(function (e) { if (my === gen.detail) host.insertAdjacentHTML('beforeend', '<p class="card-sub">Could not check the runs: ' + esc(e.message) + '</p>'); });
+            })();
+        }).catch(function (e) {
+            if (my === gen.detail) host.innerHTML = '<div class="empty"><h3>Request not found</h3><p>' + esc(e.message) + ' <a href="#library">Back to library</a>.</p></div>';
+        });
+    };
+
+    render(); // the page already drew the demo view once; draw the live one
+})();

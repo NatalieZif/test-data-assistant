@@ -20,9 +20,9 @@ jest.mock('N/encode', () => ({ Encoding: { BASE_64: 'B64', UTF_8: 'UTF8' }, conv
 const file = require('N/file');
 const sl = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_sl_assistant');
 
-const get = () => {
+const get = (parameters) => {
     let out = '';
-    sl.onRequest({ request: { method: 'GET' }, response: { write: (s) => { out += s; }, setHeader: jest.fn() } });
+    sl.onRequest({ request: { method: 'GET', parameters: parameters || {} }, response: { write: (s) => { out += s; }, setHeader: jest.fn() } });
     return out;
 };
 
@@ -71,6 +71,24 @@ test('a skill file stored as binary is decoded before use', () => {
     file.load.mockImplementationOnce(() => ({ isText: false, getContents: () => Buffer.from('   ').toString('base64') }));
     expect(post({ action: 'ask', text: 'BZN-852' }).error).toContain('is empty.'); // decoded to blanks, so the empty check sees it
     expect(encode.convert).toHaveBeenCalledWith(expect.objectContaining({ inputEncoding: 'B64', outputEncoding: 'UTF8' }));
+});
+
+test('?page=factory serves the Test Data Factory page with its tool scripts inlined and pointed at this deployment', () => {
+    mockParams.custscript_tda_page_file = '/SuiteScripts/TestDataAssistant/tda_test_page.html';
+    const files = {
+        'SuiteScripts/TestDataAssistant/tda_factory_page.html': '<script>{{TDA_INCLUDE:tda_page_api.js}}</script><script>{{TDA_INCLUDE:tda_factory_live.js}}</script>',
+        'SuiteScripts/TestDataAssistant/tda_page_api.js': "var URL='{{TDA_SUITELET_URL}}';",
+        'SuiteScripts/TestDataAssistant/tda_factory_live.js': 'live();'
+    };
+    file.load.mockImplementation(({ id }) => ({ getContents: () => files[id] }));
+    const html = get({ page: 'factory' });
+    expect(html).toBe("<script>var URL='/app/site/hosting/scriptlet.nl?script=1&deploy=1';</script><script>live();</script>");
+    file.load.mockImplementation(() => ({ getContents: () => "<script>var SUITELET_URL='{{TDA_SUITELET_URL}}';</script>" }));
+});
+
+test('an unknown page key falls back to the configured page', () => {
+    get({ page: '../../secret' });
+    expect(file.load).toHaveBeenCalledWith({ id: 'SuiteScripts/TestDataAssistant/tda_test_page.html' });
 });
 
 test('a file that cannot load shows the NetSuite error', () => {
