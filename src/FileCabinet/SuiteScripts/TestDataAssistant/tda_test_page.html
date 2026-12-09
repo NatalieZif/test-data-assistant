@@ -524,20 +524,21 @@ tr.detail td{background:#fbfbfd}
       { t: 'Planning the test records you need', st: 'next' }
     ];
     anSteps(st); go('analyze');
-    var jira = null, jiraErr = null, r;
-    atLeast(1400, call({ action: 'load_ticket', ticket: S.ticket }).catch(function (e) { jiraErr = e; return null; })).then(function (j) {
+    var jira = null, r;
+    var foundAcs = function (acs) {
+      st[1].st = 'done'; st[1].t = 'Found ' + acs.length + ' acceptance criteria';
+      st[1].note = '<ul class="mini">' + acs.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
+    };
+    atLeast(1400, call({ action: 'load_ticket', ticket: S.ticket }).catch(function () { return null; })).then(function (j) {
       jira = j;
       st[0].st = 'done';
       st[0].note = j ? esc(j.type) + ' · ' + esc(j.status) + ' · ' + esc(j.summary) : 'Jira is not connected yet, so we are using the copy saved with the plan.';
-      st[1].st = 'proc'; anSteps(st);
-      return atLeast(900, call({ action: 'load_plan', file: S.ticket.toLowerCase() + '-plan.json' }));
+      if (j) { foundAcs(j.acceptanceCriteria || []); st[2].st = 'proc'; } else st[1].st = 'proc';
+      anSteps(st);
+      return atLeast(j ? 1800 : 900, call({ action: 'load_plan', file: S.ticket.toLowerCase() + '-plan.json' }));
     }).then(function (res) {
       r = res;
-      var acs = (jira ? jira.acceptanceCriteria : r.acceptanceCriteria) || [];
-      st[1].st = 'done'; st[1].t = 'Found ' + acs.length + ' acceptance criteria';
-      st[1].note = '<ul class="mini">' + acs.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul>';
-      st[2].st = 'proc'; anSteps(st);
-      return sleep(1800);
+      if (!jira) { foundAcs(r.acceptanceCriteria || []); st[2].st = 'proc'; anSteps(st); return sleep(1800); }
     }).then(function () {
       var rv = r.plan.ac_review || [];
       st[2].st = 'done'; st[2].note = rv.filter(function (a) { return a.verdict === 'build'; }).length + ' to build, ' + rv.filter(function (a) { return a.verdict === 'verify'; }).length + ' to check, ' + rv.filter(function (a) { return a.verdict === 'flag'; }).length + ' flagged';
@@ -548,7 +549,16 @@ tr.detail td{background:#fbfbfd}
       st[3].st = 'done'; st[3].note = '1 Main Opportunity, DSO + BSO' + (n ? ', ' + n + ' Site Opportunities, ' + n + ' FSOs' : ''); anSteps(st);
       return sleep(700);
     }).then(function () { showPlan(r, jira); })
-      .catch(function (e) { showErr('errAnalyze', e); })
+      .catch(function (e) {
+        if (String(e.message).indexOf('TDA_NO_PLAN') === 0) {
+          if (st[1].st !== 'done') st[1].st = 'next';
+          st[2].st = 'next'; st[2].t = 'The Super Minions haven’t planned ' + S.ticket + ' yet';
+          st[2].note = 'In this prototype, BZN-852 is the ticket with a plan. More tickets are coming.';
+          st[3].st = 'next'; anSteps(st);
+          return;
+        }
+        showErr('errAnalyze', e);
+      })
       .then(function () { $('readBtn').disabled = false; });
   };
 

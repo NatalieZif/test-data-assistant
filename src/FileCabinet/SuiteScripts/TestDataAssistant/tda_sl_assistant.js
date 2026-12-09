@@ -133,6 +133,7 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
                 if (!PLAN_FILE.test(name)) throw error.create({ name: 'TDA_BAD_PLAN_FILE', message: 'Plan file must be a .json file name in ' + TOOL_FOLDER + 'plans/.' });
                 let doc;
                 try { doc = JSON.parse(file.load({ id: TOOL_FOLDER + 'plans/' + name }).getContents()); } catch (e) {
+                    if (e.name === 'RCRD_DSNT_EXIST' || /does not exist/i.test(e.message)) throw error.create({ name: 'TDA_NO_PLAN', message: 'No plan for this ticket yet.' });
                     throw error.create({ name: 'TDA_PLAN_FILE', message: 'Could not read plans/' + name + ': ' + (e.message || e) });
                 }
                 const check = opportunity.validatePlan(doc.plan);
