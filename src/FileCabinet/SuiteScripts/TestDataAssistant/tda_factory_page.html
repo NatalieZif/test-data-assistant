@@ -2759,8 +2759,10 @@ input::placeholder { color: var(--muted-2); }
 .claude-chat-head b { display: block; font-size: 16px; letter-spacing: -0.01em; }
 .claude-chat-head span { font-size: 12.5px; color: var(--muted); }
 /* Question waiting: header turns deep orange */
-.claude-chat.is-asking .claude-chat-head { background: linear-gradient(135deg, var(--orange) 0%, #f99a4f 100%); color: #fff; border-bottom-color: transparent; }
-.claude-chat.is-asking .claude-chat-head span:not(.chat-asking) { color: rgba(255,255,255,0.88); }
+.claude-chat.is-asking .claude-chat-head,
+.claude-chat.has-new .claude-chat-head { background: linear-gradient(135deg, var(--orange) 0%, #f99a4f 100%); color: #fff; border-bottom-color: transparent; }
+.claude-chat.is-asking .claude-chat-head span:not(.chat-asking),
+.claude-chat.has-new .claude-chat-head span:not(.chat-asking) { color: rgba(255,255,255,0.88); }
 .claude-chat-avatar { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
 .claude-chat-avatar svg { width: 26px; height: 30px; display: block; transform-origin: 50% 100%; animation: minionBob 2.6s ease-in-out infinite; }
 /* Idle: a gentle bob. Waiting for an answer: a happy bounce with a little squash */
@@ -4666,8 +4668,17 @@ function watchMinionChats() {
       input.addEventListener("input", syncTyping);
       input.form && input.form.addEventListener("submit", () => setTimeout(syncTyping, 0));
     }
+    // New reply from Super Minion: header goes deep orange for a few seconds (questions keep it on via is-asking)
+    let seenReplies = 0, newTimer = null;
     const update = () => {
       syncTyping();
+      const replies = log.querySelectorAll(".chat-msg.claude:not(.typing)").length;
+      if (replies > seenReplies) {
+        box.classList.add("has-new");
+        clearTimeout(newTimer);
+        newTimer = setTimeout(() => box.classList.remove("has-new"), 4000);
+      } else if (replies < seenReplies) box.classList.remove("has-new"); // chat restarted
+      seenReplies = replies;
       const msgs = log.querySelectorAll(".chat-msg:not(.typing)");
       const last = msgs[msgs.length - 1];
       const asking = !!last && last.classList.contains("claude") && last.textContent.includes("?")
