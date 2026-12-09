@@ -2043,8 +2043,10 @@ input::placeholder { color: var(--muted-2); }
 .detail-actions .btn { white-space: nowrap; }
 
 /* Catalog: Super Minion chat under the intro */
-.catalog-chat { box-shadow: var(--shadow-sm); margin: 0; background: #fff; }
-.catalog-chat .claude-chat-log { min-height: 96px; max-height: 210px; }
+.catalog-chat .claude-chat-log { min-height: 110px; max-height: 260px; }
+/* Analysis page: chat sits under the ticket card, full width of the main column */
+.ac-chat { margin-bottom: 24px; }
+.ac-chat .claude-chat-log { min-height: 110px; max-height: 300px; }
 
 /* "Request archived · Undo" toast */
 .archive-toast {
@@ -2737,20 +2739,57 @@ input::placeholder { color: var(--muted-2); }
 /* ---- Claude chat box (above "What we'll build") ---- */
 .cart-col { position: sticky; top: 90px; max-height: calc(100vh - 110px); overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding-bottom: 4px; }
 .cart-col .cart { position: static; }
-.claude-chat { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 16px; }
-.claude-chat-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.claude-chat-head b { display: block; font-size: 14px; }
-.claude-chat-head span { font-size: 12px; color: var(--muted); }
-.claude-chat-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--orange-soft); display: inline-flex; align-items: center; justify-content: center; }
-.claude-chat-avatar svg { width: 22px; height: 26px; display: block; }
-.claude-chat-log { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
-.chat-msg { font-size: 13px; line-height: 1.45; padding: 8px 11px; border-radius: 12px; max-width: 88%; animation: fadeUp .3s var(--ease); }
-.chat-msg.claude { background: var(--line-2); color: var(--ink); border-bottom-left-radius: 4px; align-self: flex-start; }
-.chat-msg.user { background: var(--orange-soft); color: var(--ink); border-bottom-right-radius: 4px; align-self: flex-end; }
-.chat-msg.typing { color: var(--muted); font-style: italic; }
-.claude-chat-form { display: flex; gap: 6px; margin-top: 10px; }
-.claude-chat-form input { flex: 1; min-width: 0; font-size: 13px; padding: 7px 10px; }
+/* Super Minion chat: orange header band, warm log, big input. .is-asking = a question is waiting for the user */
+.claude-chat {
+  background: #fff;
+  border: 1.5px solid #f6c7a4;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 10px 30px rgba(244,116,34,0.14);
+  overflow: hidden;
+  transition: box-shadow .3s var(--ease), border-color .3s var(--ease);
+}
+.claude-chat-head {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, var(--orange) 0%, #f99a4f 100%);
+  color: #fff;
+}
+.claude-chat-head b { display: block; font-size: 16px; letter-spacing: -0.01em; }
+.claude-chat-head span { font-size: 12.5px; color: rgba(255,255,255,0.88); }
+.claude-chat-avatar { width: 42px; height: 42px; flex: none; border-radius: 50%; background: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+.claude-chat-avatar svg { width: 26px; height: 30px; display: block; }
+.claude-chat-head .chat-asking {
+  margin-left: auto; flex: none;
+  display: none; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: #fff; color: var(--orange-dark);
+  font-size: 11.5px; font-weight: 700;
+}
+.claude-chat-head .chat-asking::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); animation: chatDot 1.2s ease-in-out infinite; }
+.claude-chat.is-asking .chat-asking { display: inline-flex; }
+@keyframes chatDot { 50% { opacity: .25; } }
+.claude-chat-log {
+  max-height: 340px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 16px;
+  background: #fffaf6;
+}
+.chat-msg { font-size: 14.5px; line-height: 1.5; padding: 10px 14px; border-radius: 14px; max-width: 88%; animation: fadeUp .3s var(--ease); }
+.chat-msg.claude { background: #fff; color: var(--ink); border: 1px solid #f3dccb; border-bottom-left-radius: 4px; align-self: flex-start; box-shadow: 0 1px 2px rgba(15,22,38,0.04); }
+.chat-msg.user { background: var(--orange); color: #fff; border-bottom-right-radius: 4px; align-self: flex-end; }
+.chat-msg.typing { color: var(--muted); font-style: italic; background: transparent; border-color: transparent; box-shadow: none; }
+.claude-chat-form { display: flex; gap: 8px; padding: 12px 16px 14px; border-top: 1px solid #f3dccb; background: #fff; }
+.claude-chat-form input { flex: 1; min-width: 0; font-size: 14.5px; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 10px; }
+.claude-chat-form input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 4px var(--orange-soft); }
+.claude-chat-form .btn { padding-left: 18px; padding-right: 18px; }
 .claude-chat-form[hidden] { display: none; }
+/* Waiting on the user: stronger border + a soft pulsing glow */
+.claude-chat.is-asking { border-color: var(--orange); animation: chatGlow 2.4s ease-in-out infinite; }
+@keyframes chatGlow {
+  0%, 100% { box-shadow: 0 10px 30px rgba(244,116,34,0.16), 0 0 0 0 rgba(244,116,34,0.0); }
+  50%      { box-shadow: 0 10px 30px rgba(244,116,34,0.22), 0 0 0 6px rgba(244,116,34,0.14); }
+}
+@media (prefers-reduced-motion: reduce) { .claude-chat.is-asking, .claude-chat-head .chat-asking::before { animation: none; } }
 
 /* Product picker search */
 .picker-search { width: 100%; margin: 0 0 10px; font-size: 13px; padding: 8px 11px; }
@@ -2896,6 +2935,7 @@ input::placeholder { color: var(--muted-2); }
               <div class="claude-chat-head">
                 <span class="claude-chat-avatar" id="catalogChatAvatar"></span>
                 <div><b>Super Minion</b><span>A few questions about your records</span></div>
+                <span class="chat-asking">Waiting for your answer</span>
               </div>
               <div class="claude-chat-log" id="catalogChatLog" aria-live="polite"></div>
               <form class="claude-chat-form" id="catalogChatForm">
@@ -3006,6 +3046,19 @@ input::placeholder { color: var(--muted-2); }
                 <div id="jSimNote" style="margin-top: 8px;"></div>
               </div>
 
+              <div class="claude-chat ac-chat animate-in animate-in-2" id="claudeChat">
+                <div class="claude-chat-head">
+                  <span class="claude-chat-avatar" id="claudeChatAvatar"></span>
+                  <div><b>Super Minion</b><span>A few questions about this ticket</span></div>
+                  <span class="chat-asking">Waiting for your answer</span>
+                </div>
+                <div class="claude-chat-log" id="claudeChatLog" aria-live="polite"></div>
+                <form class="claude-chat-form" id="claudeChatForm">
+                  <input type="text" id="claudeChatInput" placeholder="Type your answer…" autocomplete="off" />
+                  <button class="btn btn-primary btn-sm" type="submit">Send</button>
+                </form>
+              </div>
+
               <h3 class="animate-in animate-in-2" style="margin-bottom: 4px;">Recommended test data</h3>
               <p class="card-sub animate-in animate-in-2" id="acSub" style="margin-bottom: 20px;">
                 Grouped by acceptance criterion.
@@ -3017,17 +3070,6 @@ input::placeholder { color: var(--muted-2); }
             </div>
 
             <aside class="cart-col animate-in animate-in-3">
-              <div class="claude-chat" id="claudeChat">
-                <div class="claude-chat-head">
-                  <span class="claude-chat-avatar" id="claudeChatAvatar"></span>
-                  <div><b>Super Minion</b><span>A few questions about this ticket</span></div>
-                </div>
-                <div class="claude-chat-log" id="claudeChatLog" aria-live="polite"></div>
-                <form class="claude-chat-form" id="claudeChatForm">
-                  <input type="text" id="claudeChatInput" placeholder="Type your answer…" autocomplete="off" />
-                  <button class="btn btn-primary btn-sm" type="submit">Send</button>
-                </form>
-              </div>
               <div class="cart">
                 <h3>What we'll build</h3>
                 <p class="card-sub" style="margin-top:4px;">Your order, before you place it.</p>
@@ -4589,6 +4631,34 @@ function renderJiraMarkup(text) {
 /* ---------- Super Minions kit ----------
    The minion drawing is the logo, and every walking minion reuses it. */
 const MINION_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" width="30" height="35" aria-hidden="true"> <g stroke="#14213d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"> <path d="M70 150 C40 190 30 230 22 262 C60 250 90 255 120 262 C150 255 180 250 218 262 C210 230 200 190 170 150 Z" fill="#e63946"/> <path d="M60 236 C80 230 100 236 120 240" fill="none" stroke="#b3202c" stroke-width="3"/> <path d="M92 222 L88 256 Q88 264 98 264 L112 264 Q116 264 115 256 L113 222 Z" fill="#ffffff"/> <path d="M128 222 L127 256 Q126 264 132 264 L146 264 Q154 264 153 256 L149 222 Z" fill="#ffffff"/> <path d="M78 168 Q52 176 48 200 Q47 210 57 210 Q64 208 66 198 Q70 186 84 182 Z" fill="#ffffff"/> <path d="M162 168 Q188 176 192 200 Q193 210 183 210 Q176 208 174 198 Q170 186 156 182 Z" fill="#ffffff"/> <path d="M78 150 Q120 138 162 150 Q172 190 158 226 Q120 236 82 226 Q68 190 78 150 Z" fill="#ffffff"/> <path d="M104 172 Q120 166 136 172 L134 196 Q120 210 106 196 Z" fill="#ffffff" stroke-width="3.5"/> <line x1="120" y1="40" x2="120" y2="22"/> <circle cx="120" cy="18" r="10" fill="#ffcc00"/> <rect x="30" y="74" width="22" height="46" rx="11" fill="#ffcc00"/> <rect x="188" y="74" width="22" height="46" rx="11" fill="#ffcc00"/> <ellipse cx="120" cy="98" rx="76" ry="62" fill="#ffffff"/> <rect x="62" y="66" width="116" height="62" rx="31" fill="#14213d"/> </g> <path d="M76 82 Q82 72 96 70" fill="none" stroke="#3a4a6b" stroke-width="4" stroke-linecap="round"/> <g fill="none" stroke="#22d3ee" stroke-width="7" stroke-linecap="round"> <path d="M86 104 Q97 88 108 104"/> <path d="M132 104 Q143 88 154 104"/> </g> <g fill="none" stroke="#14213d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M113 179 L107 185 L113 191"/> <path d="M127 179 L133 185 L127 191"/> <path d="M123 177 L117 193"/> </g> </svg>`;
+
+/* Super Minion chats: mark the box "Waiting for your answer" while its last message is a question,
+   and put the cursor in the answer box (without scrolling the page). */
+function watchMinionChats() {
+  document.querySelectorAll(".claude-chat").forEach((box) => {
+    const log = box.querySelector(".claude-chat-log");
+    const input = box.querySelector(".claude-chat-form input");
+    if (!log || box.dataset.watched) return;
+    box.dataset.watched = "1";
+    let wasAsking = false;
+    const update = () => {
+      const msgs = log.querySelectorAll(".chat-msg:not(.typing)");
+      const last = msgs[msgs.length - 1];
+      const asking = !!last && last.classList.contains("claude") && last.textContent.includes("?")
+        && !box.querySelector(".claude-chat-form[hidden]");
+      box.classList.toggle("is-asking", asking);
+      if (asking && !wasAsking && input && box.offsetParent && document.activeElement !== input
+          && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) {
+        input.focus({ preventScroll: true });
+      }
+      wasAsking = asking;
+    };
+    new MutationObserver(update).observe(log, { childList: true, subtree: true, characterData: true });
+    update();
+  });
+}
+document.addEventListener("DOMContentLoaded", watchMinionChats);
+if (document.readyState !== "loading") watchMinionChats();
 const ANALYZE_MS = 2000; // how long the "Analyzing…" screen shows (ms)
 const JIRA_BASE_URL = "https://amplify.atlassian.net";
 /* Link straight to the bot's comment on the ticket (falls back to the ticket if there's no comment id). */
