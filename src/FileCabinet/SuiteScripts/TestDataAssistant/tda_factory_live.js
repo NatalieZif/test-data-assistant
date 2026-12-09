@@ -556,7 +556,7 @@
             $('heroMinion').innerHTML = minionSVG('^');
             $('heroTitle').textContent = failed ? 'Finished with problems' : 'All records created';
             $('heroSub').textContent = failed ? 'Some runs need attention. Their messages are below.' : 'Done. Open any record below to jump into NetSuite.';
-            pill.textContent = failed ? 'Needs attention' : 'Success'; pill.className = 'pill ' + (failed ? 'pill-failed' : 'pill-good');
+            pill.textContent = failed ? 'Needs attention' : 'Completed'; pill.className = 'pill ' + (failed ? 'pill-failed' : 'pill-good');
             $('heroDoneLine').style.display = ''; $('reqId').textContent = '#' + sid;
             $('heroDoneLine').firstChild.textContent = 'Request ';
             $('actionBar').style.display = '';
