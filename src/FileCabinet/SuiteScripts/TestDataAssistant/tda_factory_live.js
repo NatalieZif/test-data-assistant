@@ -17,6 +17,7 @@
  *  9 December 2026     Gracie Fogarty          Clearer names: two-line sidebar rows (name, then status + when made); results hero says Request #n and Building: <name>
  *  9 December 2026     Gracie Fogarty          Request library: sort by Jira, Status or Created; All / My requests filter
  *  9 December 2026     Gracie Fogarty          Post to Jira: Millie's comment (NetSuite + linked Salesforce records) previewed, posted on click, then shown as posted
+ *  9 December 2026     Gracie Fogarty          Verify ACs matched to the automatic checks: Pass / Fail / Checking with the real values; Checks list shows the values
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -490,11 +491,48 @@
             return renderResultCard({ label: d.type, name: d.tranid || '', id: 'Internal ID ' + d.id + (d.status ? ' · ' + d.status : '') + (d.error ? ' · ' + d.error : ''), url: d.url || '#' }, 'Netsuite');
         }).join('');
         var checks = (s.checks || []).map(function (c) {
-            return '<div style="font-size:13px;color:var(--muted);padding:3px 0">' + (c.pending ? '⏳' : c.pass ? '✅' : '❌') + ' ' + esc(c.check) + '</div>';
+            return '<div style="font-size:13px;color:var(--muted);padding:3px 0">' + (c.pending ? '⏳' : c.pass ? '✅' : '❌') + ' ' + esc(c.check) + (c.actual ? ' <span style="opacity:.8">· ' + esc(c.actual) + '</span>' : '') + '</div>';
         }).join('');
         return '<h3 style="margin:18px 0 10px">' + esc(many ? s.scenario : 'Records') + ' ' +
             '<span class="pill ' + m.cls + '" style="margin-left:6px">' + m.icon + ' ' + esc(st.label) + '</span></h3>' +
             '<p class="card-sub" style="margin:-4px 0 8px">' + esc(s.message || '') + '</p>' + progressLine(s) + docs + (checks ? '<div class="card" style="margin-top:10px"><b>Checks</b>' + checks + '</div>' : '');
+    }
+    /** Which automatic checks a verify AC's note (or text) names, e.g. "DSO total = Main Opp total" -> ['dso_total'] */
+    function verifyKeys(text) {
+        var t = String(text || '').toLowerCase(), keys = [];
+        var rules = [
+            ['dso_total', /\btotals?\b/.test(t)],
+            ['dso_lines', /line count|lines? counts?|number of lines|count of lines|same (number of )?lines/.test(t)],
+            ['bso_physical', /\bbso\b/.test(t) && /physical|license|\bsh\b|shipping|only/.test(t)],
+            ['line_dates', /\bdates?\b/.test(t) && /\blines?\b|start|end/.test(t)],
+            ['fso_match', /\bfsos?\b/.test(t) && /items?|quantit|\bqty\b|match/.test(t) && !/license/.test(t)],
+            ['fso_count', /\bfsos?\b/.test(t) && /count|number of|one fso|per site opp|each site opp/.test(t)],
+            ['license_off_fso', /license/.test(t) && /\bfsos?\b/.test(t)],
+            ['po_received', /receiv|receipt|on hand/.test(t)],
+            ['dso_bso', /\bdso\b/.test(t) && /\bbso\b/.test(t) && /creat|made/.test(t)]
+        ];
+        rules.forEach(function (r) { if (r[1]) keys.push(r[0]); });
+        return keys;
+    }
+    /** Result of a verify AC from the runs' checks: { state: verified | failed | checking, actual } or null (check it by hand) */
+    function verifyResult(a, runs, allRuns) {
+        var keys = verifyKeys((a.note || '') + ' ' + (a.ac || ''));
+        if (!keys.length) return null;
+        var from = runs.length ? runs : allRuns, many = allRuns.length > 1, found = [];
+        from.forEach(function (run) {
+            (run.checks || []).forEach(function (c) {
+                if (keys.indexOf(c.key) >= 0) found.push({ c: c, run: run });
+            });
+        });
+        if (!found.length) return null;
+        var fail = found.some(function (x) { return !x.c.pass && !x.c.pending; });
+        var wait = found.some(function (x) { return x.c.pending; });
+        return {
+            state: fail ? 'failed' : wait ? 'checking' : 'verified',
+            actual: found.map(function (x) {
+                return (many ? String.fromCharCode(65 + allRuns.indexOf(x.run)) + '. ' : '') + (found.length > 1 && !many ? x.c.check + ': ' : '') + (x.c.actual || x.c.check);
+            }).join(' | ')
+        };
     }
     /** Acceptance criteria → records built for them. plan = get_request reply (scenarios with covers_acs), may be null */
     function acCoverage(s, plan) {
@@ -525,7 +563,9 @@
             var open = covering.some(function (run) { return run.open !== false; });
             var state = a.verdict === 'flag' ? 'flag' : a.verdict === 'verify' ? 'check' : docs ? 'covered' : open ? 'building' : 'missing';
             var verifyIn = state === 'check' ? (/salesforce|\bsfdc\b|\bsf\b|staging/i.test((a.ac || '') + ' ' + (a.note || '')) ? 'Salesforce' : 'NetSuite') : '';
-            return { code: 'AC' + n, text: a.ac, state: state, verifyIn: verifyIn, note: a.verdict === 'build' ? '' : a.note, groups: groups };
+            var auto = state === 'check' && verifyIn === 'NetSuite' ? verifyResult(a, covering, runs) : null;
+            if (auto) { state = auto.state; verifyIn = ''; }
+            return { code: 'AC' + n, text: a.ac, state: state, verifyIn: verifyIn, note: a.verdict === 'build' ? '' : a.note, result: auto ? auto.actual : '', groups: groups };
         });
     }
     // ---- Post to Jira: Millie's comment, previewed and posted only when the tester clicks ----

@@ -144,12 +144,13 @@ describe('status', () => {
             { type: 'Purchase Order', tranid: '30400', id: 7000, url: '/purchaseorder/7000', status: 'Pending Receipt' },
             { type: 'Item Receipt', tranid: 'IR-1', id: 8000, url: '/itemreceipt/8000' }
         ]);
-        expect(s.checks).toEqual([{ check: 'PO approved (Pending Receipt)', pass: true }, { check: 'Every line received in full (60 of 60)', pass: true }]);
+        expect(s.checks.map((c) => [c.key, c.check, c.pass])).toEqual([['po_approved', 'PO approved (Pending Receipt)', true], ['po_received', 'Every line received in full (60 of 60)', true]]);
+        expect(s.checks[1].actual).toBe('Received 60 of 60 ordered');
     });
     test('receive failed: needs attention with the reason', () => {
         const s = po.status({ kind: 'po', po: poPlan(), created: { poId: 7000, receiptId: null, receiveError: 'The PO was created, but receiving it failed: X' } });
         expect(s).toMatchObject({ stage: 'error', message: 'The PO was created, but receiving it failed: X' });
-        expect(s.checks[1]).toEqual({ check: 'Every line received in full (0 of 60)', pass: false });
+        expect(s.checks[1]).toMatchObject({ key: 'po_received', check: 'Every line received in full (0 of 60)', pass: false, actual: 'Received 0 of 60 ordered' });
     });
 });
 

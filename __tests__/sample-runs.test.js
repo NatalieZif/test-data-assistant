@@ -102,7 +102,7 @@ describe('Sample run', () => {
         mockNs.fsos = [{ id: 601, tranid: 'FSO-001', siteopp_id: 501, request_id: null, status: 'Pending Fulfillment' }];
         const s = advance();
         expect(s).toMatchObject({ stage: 'done', open: false, message: "DSO, BSO, NetSuite's Sample Site Opp and its FSO created." });
-        expect(s.checks[1]).toEqual({ check: 'NetSuite made the Sample Site Opp -> 1 FSO from the BSO', pass: true, pending: false });
+        expect(s.checks[1]).toEqual({ key: 'fso_count', check: 'NetSuite made the Sample Site Opp -> 1 FSO from the BSO', pass: true, pending: false });
         expect(s.documents.map((d) => d.type)).toEqual(['Main Opportunity', 'Deal Sales Order (DSO)', 'Blanket Sales Order (BSO)',
             'Site Opportunity - Sample Site Opp (made by NetSuite)', 'Fulfillment Sales Order (FSO) - Sample Site Opp (made by NetSuite)']);
     });

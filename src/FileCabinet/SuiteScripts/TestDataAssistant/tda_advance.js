@@ -12,8 +12,9 @@
  *  9 December 2026     Gracie Fogarty          Initial Development - move one TDA Run forward (DSO retry -> Site Opps once -> FSO script -> checks); used by the Suitelet and the background script
  *  9 December 2026     Gracie Fogarty          BZN-856: Sample runs adopt NetSuite's automatic Sample Site Opp and track its FSO; FSOs matched by Site Opp id
  *  9 December 2026     Gracie Fogarty          BZN-854: purchase order runs report the PO and receipt read back from NetSuite
+ *  9 December 2026     Gracie Fogarty          Verify ACs checked automatically: DSO total / line count, BSO physical only, line dates, FSO = Site Opp (real values)
  */
-define(['N/url', 'N/log', './tda_runner', './tda_site_opps', './tda_store', './tda_opportunity', './tda_purchase_orders'], (url, log, runner, siteOpps, store, opportunity, purchaseOrders) => {
+define(['N/url', 'N/log', './tda_runner', './tda_site_opps', './tda_store', './tda_opportunity', './tda_purchase_orders', './tda_verify'], (url, log, runner, siteOpps, store, opportunity, purchaseOrders, verify) => {
 
     const CLAIM_STALE_MS = 5 * 60 * 1000; // a claim this old with Site Opps missing means creation was cut off
 
@@ -145,10 +146,20 @@ define(['N/url', 'N/log', './tda_runner', './tda_site_opps', './tda_store', './t
             }
             else { s.message = sample ? 'DSO, BSO, NetSuite\'s Sample Site Opp and its FSO created.' : 'DSO, BSO, ' + expected + ' Site Opps and ' + f.fsos.length + ' FSOs created.'; }
             s.checks = [
-                { check: 'DSO and BSO created from the Main Opp', pass: !!(s.dsoId && s.bsoId) },
-                { check: sample ? 'NetSuite made the Sample Site Opp -> 1 FSO from the BSO' : expected + ' Site Opps -> ' + expected + ' FSOs from the same BSO', pass: f.fsos.length === expected, pending: s.stage === 'waiting_fso' }
+                { key: 'dso_bso', check: 'DSO and BSO created from the Main Opp', pass: !!(s.dsoId && s.bsoId) },
+                { key: 'fso_count', check: sample ? 'NetSuite made the Sample Site Opp -> 1 FSO from the BSO' : expected + ' Site Opps -> ' + expected + ' FSOs from the same BSO', pass: f.fsos.length === expected, pending: s.stage === 'waiting_fso' }
             ];
-            if (licenseIds.length) s.checks.push({ check: 'License lines stay off the FSOs', pass: f.fsos.length > 0 && f.licenseLinesOnFsos === 0, pending: !f.fsos.length });
+            if (licenseIds.length) s.checks.push({ key: 'license_off_fso', check: 'License lines stay off the FSOs', pass: f.fsos.length > 0 && f.licenseLinesOnFsos === 0, pending: !f.fsos.length });
+        }
+
+        // Verify ACs: compare the real records (never a number from the plan)
+        if (s.oppId && s.stage !== 'waiting_dso') {
+            try {
+                s.checks = (s.checks || []).concat(verify.opportunityChecks({ oppId: s.oppId, dsoId: s.dsoId, bsoId: s.bsoId, siteOpps: s.siteOpps, fsos: s.fsos }));
+            } catch (e) {
+                log.error('TDA verify checks run ' + run.id, e);
+                s.checks = (s.checks || []).concat([{ key: 'verify_error', check: 'Automatic checks', pass: false, pending: false, actual: 'Could not read the records: ' + (e.name || 'ERROR') + ': ' + (e.message || e) }]);
+            }
         }
 
         // One list of every test document, for the page's results panel

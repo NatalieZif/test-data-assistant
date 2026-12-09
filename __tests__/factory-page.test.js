@@ -462,6 +462,28 @@ test('results: the live page picks NetSuite or Salesforce for each AC to verify'
     expect([...d.querySelectorAll('.acmap-row .pill')].map((p) => p.textContent)).toEqual(['✓ Pass · 3 records', 'Verify in Salesforce', 'Verify in NetSuite']);
 });
 
+test('results: verify ACs show Pass / Fail / Checking from the automatic checks, with the real values', async () => {
+    const acReview = [
+        { ac: 'DSO total matches the opp', verdict: 'verify', note: 'DSO total = Main Opp total' },
+        { ac: 'BSO is physical only', verdict: 'verify', note: 'BSO has only the physical items' },
+        { ac: 'Each FSO matches its Site Opp', verdict: 'verify', note: "Each FSO's items and quantities = its Site Opp" },
+        { ac: 'Memo reads well', verdict: 'verify', note: 'Look at the memo' }
+    ];
+    const checks = [
+        { key: 'dso_total', check: 'DSO total = Main Opp total', pass: true, pending: false, actual: 'DSO 5,720.00 · Main Opp 5,720.00' },
+        { key: 'bso_physical', check: 'BSO has only the physical items', pass: false, pending: false, actual: 'Not physical: CKLAMasterBundleSH' },
+        { key: 'fso_match', check: "Each FSO's items and quantities = its Site Opp", pass: false, pending: true, actual: '1 of 2 FSOs so far' }
+    ];
+    page = open('#results?id=9', (b) => (b.action === 'status' ? { runs: [run('A', 'done', false, { checks })], acReview } : base(b)));
+    const { d } = page;
+    await waitFor(() => d.querySelectorAll('.acmap-row').length === 4, 'the AC map');
+    const rows = [...d.querySelectorAll('.acmap-row')];
+    expect(rows.map((r) => r.querySelector('.pill').textContent)).toEqual(['✓ Pass · checked in NetSuite', '✗ Fail', 'Checking…', 'Verify in NetSuite']);
+    expect(rows.map((r) => (r.querySelector('.acmap-result') || {}).textContent || '')).toEqual(['DSO 5,720.00 · Main Opp 5,720.00', 'Not physical: CKLAMasterBundleSH', '1 of 2 FSOs so far', '']);
+    expect(rows[1].className).toContain('is-failed');
+    expect(d.getElementById('resultsBySystem').textContent).toContain('Not physical: CKLAMasterBundleSH');
+});
+
 test('catalog and clone tabs say they are simulated', async () => {
     page = open('#new?mode=catalog', base);
     const { d } = page;

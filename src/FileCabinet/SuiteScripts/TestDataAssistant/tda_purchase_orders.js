@@ -12,6 +12,7 @@
  *  9 December 2026     Gracie Fogarty          Initial Development - TDA purchase orders: check the plan, create the PO (header copied from SB2 PO #30268), receive it in full, report status
  *  9 December 2026     Gracie Fogarty          Product Line (class) required: header General, each line the item's own Product Line, as on PO #30268
  *  9 December 2026     Gracie Fogarty          Employee cleared before the header values (it re-sources Product Line); Product Line set last per line and checked before save
+ *  9 December 2026     Gracie Fogarty          Checks carry a key and the real values, so verify ACs about receiving show Pass / Fail
  */
 define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record, query, url, error, opportunity) => {
 
@@ -168,8 +169,8 @@ define(['N/record', 'N/query', 'N/url', 'N/error', './tda_opportunity'], (record
             { type: 'Purchase Order', tranid: head.tranid || c.tranId, id: c.poId, url: link('purchaseorder', c.poId), status: head.status },
             { type: 'Item Receipt', tranid: receipt.tranid, id: c.receiptId, url: link('itemreceipt', c.receiptId) }
         ].filter((d) => d.id);
-        s.checks = [{ check: 'PO approved (Pending Receipt)', pass: approved }];
-        if (po.receive) s.checks.push({ check: 'Every line received in full (' + received + ' of ' + ordered + ')', pass: ordered > 0 && received >= ordered });
+        s.checks = [{ key: 'po_approved', check: 'PO approved (Pending Receipt)', pass: approved, actual: head.status || 'Not created' }];
+        if (po.receive) s.checks.push({ key: 'po_received', check: 'Every line received in full (' + received + ' of ' + ordered + ')', pass: ordered > 0 && received >= ordered, actual: 'Received ' + received + ' of ' + ordered + ' ordered' });
 
         if (!c.poId) { s.stage = 'error'; s.message = 'No purchase order was created.'; }
         else if (c.receiveError) { s.stage = 'error'; s.message = c.receiveError; }

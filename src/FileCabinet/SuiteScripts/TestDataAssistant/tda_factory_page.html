@@ -1973,6 +1973,11 @@ input::placeholder { color: var(--muted-2); }
 .acmap-row.is-check    .acmap-code { background: #e3f5f2; color: var(--netsuite); }
 .acmap-row.is-building .acmap-code { background: var(--orange-soft); color: var(--orange-dark); }
 .acmap-row.is-flag     .acmap-code { background: var(--warn-soft); color: var(--warn); }
+.acmap-row.is-verified .acmap-code { background: var(--good-soft); color: var(--good); }
+.acmap-row.is-failed   .acmap-code { background: #fde8e7; color: #c0392b; }
+.acmap-row.is-checking .acmap-code { background: var(--orange-soft); color: var(--orange-dark); }
+.acmap-result { font: 600 12.5px var(--mono); color: var(--ink); margin-top: 4px; }
+.acmap-row.is-failed .acmap-result { color: #c0392b; }
 .acmap-body { flex: 1; min-width: 0; }
 .acmap-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .acmap-head .pill { flex-shrink: 0; }
@@ -4176,13 +4181,16 @@ function demoAcCoverage(req) {
 
 /* Acceptance criteria → test records map on the results and request pages (used by the demo and the live page).
    acs: [{ code, text, state, note, groups: [{ title, records: [{ system, label, name, url }] }] }]
-   state: "covered" | "building" | "check" | "flag" | "missing" */
+   state: "covered" | "building" | "check" | "verified" | "failed" | "checking" | "flag" | "missing"; result = the real values a verify AC was checked against */
 function renderAcCoverage(acs) {
   if (!acs || !acs.length) return "";
   const STATES = {
     covered:  { pill: "pill-good",    label: (n) => `✓ Pass · ${n} record${n === 1 ? "" : "s"}` },
     building: { pill: "pill-running", label: () => "Building…" },
     check:    { pill: (a) => (a.verifyIn === "Salesforce" ? "pill-sf" : "pill-ns"), label: (n, a) => (a.verifyIn ? `Verify in ${a.verifyIn}` : "") },
+    verified: { pill: "pill-good",    label: () => "✓ Pass · checked in NetSuite" },
+    failed:   { pill: "pill-failed",  label: () => "✗ Fail" },
+    checking: { pill: "pill-running", label: () => "Checking…" },
     flag:     { pill: "pill-warn",    label: () => "Not testable" },
     missing:  { pill: "",             label: () => "No records" },
   };
@@ -4214,6 +4222,7 @@ function renderAcCoverage(acs) {
               ${st.label(n, a) ? `<span class="pill ${typeof st.pill === "function" ? st.pill(a) : st.pill}">${escapeAttr(st.label(n, a))}</span>` : ""}
             </div>
             ${a.note ? `<div class="acmap-note">${escapeAttr(a.note)}</div>` : ""}
+            ${a.result ? `<div class="acmap-result">${escapeAttr(a.result)}</div>` : ""}
             ${n ? (a.groups || []).filter((g) => g.records.length).map((g) => `
               <div class="acmap-group">
                 ${g.title ? `<div class="acmap-group-title">${escapeAttr(g.title)}</div>` : ""}

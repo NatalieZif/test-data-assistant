@@ -256,7 +256,7 @@ describe('purchase orders (BZN-854)', () => {
         const s = post({ action: 'status', sessionId: '1' });
         expect(s.runs[0]).toMatchObject({ kind: 'po', scenario: 'BR Printers PO', stage: 'done', open: false });
         expect(s.runs[0].documents.map((d) => [d.type, d.tranid, d.url])).toEqual([['Purchase Order', 'PO7000', '/rec/7000'], ['Item Receipt', 'IR8000', '/rec/8000']]);
-        expect(s.runs[0].checks).toEqual([{ check: 'PO approved (Pending Receipt)', pass: true }, { check: 'Every line received in full (30 of 30)', pass: true }]);
+        expect(s.runs[0].checks.map((c) => [c.key, c.check, c.pass])).toEqual([['po_approved', 'PO approved (Pending Receipt)', true], ['po_received', 'Every line received in full (30 of 30)', true]]);
         expect(require(D + 'tda_store').openRunIds()).toEqual([]); // the background script only moves open runs
     });
 
