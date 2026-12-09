@@ -6,6 +6,7 @@
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - connects the Test Data Factory page (tda_factory_page.html) to NetSuite: Jira read, Claude plan + chat, create, live progress, requests from NetSuite
  *  9 December 2026     Gracie Fogarty          Team page v2 (their styling, Super Minion wording): minion chat avatar, NetSuite record tiles with progress, ticket link in the hero, no email card
+ *  9 December 2026     Gracie Fogarty          Sidebar All / My requests switch (remembered in the browser); "My requests" is filtered in NetSuite
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -22,12 +23,17 @@
     var demo = { results: initFns.results, initNew: initFns.new };
 
     // ---- requests from NetSuite (sidebar, library, prior tickets) ----
-    var reqs = { list: null, at: 0, error: null };
-    function loadRequests(force) {
-        if (!force && reqs.list && Date.now() - reqs.at < 8000) return Promise.resolve(reqs.list);
-        reqs.at = Date.now();
-        return TDA.listRequests(50).then(function (l) { reqs.list = l; reqs.error = null; return l; })
-            .catch(function (e) { reqs.error = e.message; return reqs.list || []; });
+    var reqs = { list: null, at: 0, error: null };          // everyone's requests (library, prior tickets, lookups)
+    var mineReqs = { list: null, at: 0, error: null };      // the sidebar's "Mine" view
+    var sideMine = false;
+    try { sideMine = localStorage.getItem('tdaSideMine') === '1'; } catch (e) { /* storage blocked: default to All */ }
+    function loadRequests(force, mine) {
+        var c = mine ? mineReqs : reqs;
+        if (force) (mine ? reqs : mineReqs).at = 0; // a forced refresh makes the other list refresh on its next use too
+        if (!force && c.list && Date.now() - c.at < 8000) return Promise.resolve(c.list);
+        c.at = Date.now();
+        return TDA.listRequests(50, mine).then(function (l) { c.list = l; c.error = null; return l; })
+            .catch(function (e) { c.error = e.message; return c.list || []; });
     }
     function reqHref(r) { return (r.runs && r.runs.length) || r.stage === 'creating' || r.stage === 'created' ? '#detail?id=' + r.sessionId : '#analyze?id=' + r.sessionId + '&jira=' + encodeURIComponent(r.ticket || ''); }
     function reqPill(r) { var st = TDA.requestStatus(r); var m = statusMeta(st.status); return '<span class="pill ' + m.cls + '">' + m.icon + ' ' + esc(st.label) + '</span>'; }
@@ -36,24 +42,36 @@
     renderRequestSidebar = function (hostId, activeId) {
         var host = $(hostId);
         if (!host) return;
+        var c = sideMine ? mineReqs : reqs;
         function draw(list) {
             var groups = {}, order = [];
             (list || []).forEach(function (r) { var k = r.ticket || 'Ad-hoc'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
             host.innerHTML = '<button class="side-new" onclick="location.hash=\'#new\'">＋ New request</button>' +
                 '<div class="side-heading-row"><h4>Recent requests</h4><a class="side-see-all" href="#library">See all →</a></div>' +
+                '<div class="seg-system" role="tablist" aria-label="Whose requests" style="margin:0 6px 10px;padding:3px;gap:3px">' +
+                [['all', 'All', !sideMine], ['mine', 'My requests', sideMine]].map(function (b) {
+                    return '<button type="button" role="tab" data-side-filter="' + b[0] + '" aria-selected="' + b[2] + '" class="' + (b[2] ? 'on' : '') + '" style="padding:5px 12px;font-size:12px">' + b[1] + '</button>';
+                }).join('') + '</div>' +
                 order.map(function (k) {
                     return '<div class="side-group"><div class="side-tkey">' + esc(k) + '</div>' + groups[k].map(function (r) {
                         return '<a class="side-req ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
                             '<span class="side-lbl" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' + reqPill(r) + '</a>';
                     }).join('') + '</div>';
                 }).join('') +
-                (list === null ? '<div class="side-empty">Loading requests…</div>' : (!list.length ? '<div class="side-empty">No requests yet.<br>Create your first one.</div>' : '')) +
-                (reqs.error ? '<div class="side-empty">Could not load requests: ' + esc(reqs.error) + '</div>' : '');
+                (list === null ? '<div class="side-empty">Loading requests…</div>' : (!list.length ? '<div class="side-empty">' + (sideMine ? 'You have no requests yet.' : 'No requests yet.') + '<br>Create your first one.</div>' : '')) +
+                (c.error ? '<div class="side-empty">Could not load requests: ' + esc(c.error) + '</div>' : '');
+            host.querySelectorAll('[data-side-filter]').forEach(function (b) {
+                b.onclick = function () {
+                    sideMine = b.getAttribute('data-side-filter') === 'mine';
+                    try { localStorage.setItem('tdaSideMine', sideMine ? '1' : '0'); } catch (e) { /* not remembered */ }
+                    renderRequestSidebar(hostId, activeId);
+                };
+            });
         }
-        draw(reqs.list);
-        loadRequests().then(function (l) { if (host.isConnected) draw(l); });
+        draw(c.list);
+        loadRequests(false, sideMine).then(function (l) { if (host.isConnected && c === (sideMine ? mineReqs : reqs)) draw(l); });
     };
-    setInterval(function () { loadRequests(true).then(function () { renderRequestSidebar('sidebar', currentRoute().params.get('id')); }); }, 30000);
+    setInterval(function () { loadRequests(true, sideMine).then(function () { renderRequestSidebar('sidebar', currentRoute().params.get('id')); }); }, 30000);
 
     renderPriorTicketsTile = function () {
         var host = $('priorTicketsCard');

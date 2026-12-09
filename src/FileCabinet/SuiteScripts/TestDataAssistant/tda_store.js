@@ -11,6 +11,7 @@
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - TDA Request (chat + plan) and TDA Run (one per scenario) records replace N/cache
  *  9 December 2026     Gracie Fogarty          Run Opp/BSO stored in plain ID fields: the Transaction list fields rejected Opportunity ids (INVALID_FLD_VALUE)
+ *  9 December 2026     Gracie Fogarty          listRequests can filter by owner; returns ownerId
  */
 define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
 
@@ -135,11 +136,12 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
     }).asMappedResults().map((r) => Number(r.id));
 
     /** Newest requests with their runs' stages, for the sidebar (no Long Text read) */
-    const listRequests = (limit) => {
+    const listRequests = (limit, ownerId) => {
         const reqs = query.runSuiteQL({
             query: 'SELECT * FROM (SELECT r.id, r.' + F.reqTicket + ' AS ticket, r.' + F.reqStage + ' AS stage, r.' + F.reqTitle + ' AS title, ' +
-                "TO_CHAR(r.created, 'YYYY-MM-DD\"T\"HH24:MI:SS') AS created, BUILTIN.DF(r.owner) AS owner FROM " + REQUEST + ' r ORDER BY r.id DESC) WHERE ROWNUM <= ?',
-            params: [limit || 30]
+                "TO_CHAR(r.created, 'YYYY-MM-DD\"T\"HH24:MI:SS') AS created, r.owner AS owner_id, BUILTIN.DF(r.owner) AS owner FROM " + REQUEST + ' r' +
+                (ownerId ? ' WHERE r.owner = ?' : '') + ' ORDER BY r.id DESC) WHERE ROWNUM <= ?',
+            params: ownerId ? [ownerId, limit || 30] : [limit || 30]
         }).asMappedResults();
         if (!reqs.length) return [];
         const ids = reqs.map((r) => r.id);
@@ -149,7 +151,7 @@ define(['N/record', 'N/query', 'N/error'], (record, query, error) => {
             params: ids
         }).asMappedResults();
         return reqs.map((r) => ({
-            id: Number(r.id), ticket: r.ticket, stage: r.stage, title: r.title, created: r.created, owner: r.owner,
+            id: Number(r.id), ticket: r.ticket, stage: r.stage, title: r.title, created: r.created, owner: r.owner, ownerId: Number(r.owner_id) || null,
             runs: runs.filter((x) => Number(x.request_id) === Number(r.id)).map((x) => ({
                 id: Number(x.id), index: Number(x.idx) || 0, scenario: x.scenario, stage: x.stage, message: x.message, open: x.is_open === 'T'
             }))

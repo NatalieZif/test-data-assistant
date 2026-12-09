@@ -20,6 +20,7 @@
  *  9 December 2026     Gracie Fogarty          Requests and runs saved in TDA Request / TDA Run records (not N/cache); one Main Opp per scenario; run steps moved to tda_advance; list_requests / get_request
  *  9 December 2026     Gracie Fogarty          Pages can include tool-folder scripts ({{TDA_INCLUDE:name.js}}); ?page=factory serves the Test Data Factory page
  *  9 December 2026     Gracie Fogarty          Deployment link opens the Test Data Factory page by default; the old page is ?page=classic
+ *  9 December 2026     Gracie Fogarty          list_requests: mine = only the signed-in user's requests; returns me
  */
 define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance'],
     (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer) => {
@@ -258,10 +259,14 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
                 return Object.assign({}, list[0], { sessionId: String(req.id), acReview: acReview, runs: list, warning: req.state.createError || null });
             },
 
-            /** Newest requests with each run's stage, for the sidebar in any tab or browser */
-            list_requests: (body) => ({
-                requests: store.listRequests(Math.min(Number(body.limit) || 30, 100)).map((r) => Object.assign({ sessionId: String(r.id) }, r))
-            }),
+            /** Newest requests with each run's stage, for the sidebar in any tab or browser; mine = only the current user's */
+            list_requests: (body) => {
+                const me = runtime.getCurrentUser().id; // the person signed in (the deployment runs as Administrator, but owner is still them)
+                return {
+                    me: me, mine: body.mine === true,
+                    requests: store.listRequests(Math.min(Number(body.limit) || 30, 100), body.mine === true ? me : null).map((r) => Object.assign({ sessionId: String(r.id) }, r))
+                };
+            },
 
             /** Everything needed to reopen a request: ticket, chat, plan, runs */
             get_request: (body) => {
