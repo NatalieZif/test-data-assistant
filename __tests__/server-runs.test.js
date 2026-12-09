@@ -26,7 +26,7 @@ jest.mock('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_store', () => (
     },
     runsFor: (reqId) => [...mockDb.runs.values()].filter((r) => r.requestId === Number(reqId)).sort((a, b) => a.index - b.index).map(mockCopy),
     openRunIds: () => [...mockDb.runs.values()].filter((r) => r.open).map((r) => r.id),
-    listRequests: () => [...mockDb.requests.values()].reverse().map((r) => ({
+    listRequests: (limit, ownerId) => [...mockDb.requests.values()].reverse().filter((r) => !ownerId || r.owner === ownerId).map((r) => ({
         id: r.id, ticket: r.ticket, stage: r.stage, title: r.title,
         runs: [...mockDb.runs.values()].filter((x) => x.requestId === r.id).map((x) => ({ id: x.id, scenario: x.scenario, stage: x.stage, open: x.open }))
     }))
@@ -80,6 +80,7 @@ jest.mock('N/https', () => ({
 
 jest.mock('N/runtime', () => ({
     envType: 'SANDBOX', EnvType: { PRODUCTION: 'PRODUCTION' },
+    getCurrentUser: () => ({ id: 42 }),
     getCurrentScript: () => ({
         id: 'customscript_tda_sl_assistant', deploymentId: 'customdeploy_tda_sl_assistant',
         getParameter: ({ name }) => (name === 'custscript_tda_opp_defaults' ? '{"customform":283,"entitystatus":13}' : null),
@@ -290,6 +291,15 @@ describe('Claude to records', () => {
         const l = post({ action: 'list_requests' });
         expect(l.requests[0]).toMatchObject({ sessionId: '1', ticket: 'BZN-852', stage: 'created' });
         expect(l.requests[0].runs.map((x) => x.scenario)).toEqual(['DSO and BSO only', 'With licenses']);
+    });
+
+    test('list_requests with mine gives only the signed-in user\'s requests', () => {
+        mockDb.requests.set(1, { id: 1, ticket: 'BZN-852', stage: 'plan', title: 'mine', owner: 42, state: {} });
+        mockDb.requests.set(2, { id: 2, ticket: 'BZN-858', stage: 'plan', title: 'theirs', owner: 7, state: {} });
+        expect(post({ action: 'list_requests' }).requests.map((r) => r.title)).toEqual(['theirs', 'mine']);
+        const mine = post({ action: 'list_requests', mine: true });
+        expect(mine).toMatchObject({ me: 42, mine: true });
+        expect(mine.requests.map((r) => r.title)).toEqual(['mine']);
     });
 });
 

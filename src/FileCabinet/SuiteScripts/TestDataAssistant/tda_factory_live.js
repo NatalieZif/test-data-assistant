@@ -6,6 +6,7 @@
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - connects the Test Data Factory page (tda_factory_page.html) to NetSuite: Jira read, Claude plan + chat, create, live progress, requests from NetSuite
  *  9 December 2026     Gracie Fogarty          Team page v2 (their styling, Super Minion wording): minion chat avatar, NetSuite record tiles with progress, ticket link in the hero, no email card
+ *  9 December 2026     Gracie Fogarty          Sidebar All / My requests switch (remembered in the browser); "My requests" is filtered in NetSuite
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -22,12 +23,17 @@
     var demo = { results: initFns.results, initNew: initFns.new };
 
     // ---- requests from NetSuite (sidebar, library, prior tickets) ----
-    var reqs = { list: null, at: 0, error: null };
-    function loadRequests(force) {
-        if (!force && reqs.list && Date.now() - reqs.at < 8000) return Promise.resolve(reqs.list);
-        reqs.at = Date.now();
-        return TDA.listRequests(50).then(function (l) { reqs.list = l; reqs.error = null; return l; })
-            .catch(function (e) { reqs.error = e.message; return reqs.list || []; });
+    var reqs = { list: null, at: 0, error: null };          // everyone's requests (library, prior tickets, lookups)
+    var mineReqs = { list: null, at: 0, error: null };      // the sidebar's "Mine" view
+    var sideMine = false;
+    try { sideMine = localStorage.getItem('tdaSideMine') === '1'; } catch (e) { /* storage blocked: default to All */ }
+    function loadRequests(force, mine) {
+        var c = mine ? mineReqs : reqs;
+        if (force) (mine ? reqs : mineReqs).at = 0; // a forced refresh makes the other list refresh on its next use too
+        if (!force && c.list && Date.now() - c.at < 8000) return Promise.resolve(c.list);
+        c.at = Date.now();
+        return TDA.listRequests(50, mine).then(function (l) { c.list = l; c.error = null; return l; })
+            .catch(function (e) { c.error = e.message; return c.list || []; });
     }
     function reqHref(r) { return (r.runs && r.runs.length) || r.stage === 'creating' || r.stage === 'created' ? '#detail?id=' + r.sessionId : '#analyze?id=' + r.sessionId + '&jira=' + encodeURIComponent(r.ticket || ''); }
     function reqPill(r) { var st = TDA.requestStatus(r); var m = statusMeta(st.status); return '<span class="pill ' + m.cls + '">' + m.icon + ' ' + esc(st.label) + '</span>'; }
@@ -36,12 +42,17 @@
     renderRequestSidebar = function (hostId, activeId) {
         var host = $(hostId);
         if (!host) return;
+        var c = sideMine ? mineReqs : reqs;
         function draw(list) {
             var groups = {}, order = [];
             var active = (list || []).filter(function (r) { return !isArchived(r.sessionId); }); // archived ones live in the library
             active.forEach(function (r) { var k = r.ticket || 'Ad-hoc'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
             host.innerHTML = '<button class="side-new" onclick="location.hash=\'#new\'">＋ New request</button>' +
                 '<div class="side-heading-row"><h4>Recent requests</h4><a class="side-see-all" href="#library">See all →</a></div>' +
+                '<div class="seg-system" role="tablist" aria-label="Whose requests" style="margin:0 6px 10px;padding:3px;gap:3px">' +
+                [['all', 'All', !sideMine], ['mine', 'My requests', sideMine]].map(function (b) {
+                    return '<button type="button" role="tab" data-side-filter="' + b[0] + '" aria-selected="' + b[2] + '" class="' + (b[2] ? 'on' : '') + '" style="padding:5px 12px;font-size:12px">' + b[1] + '</button>';
+                }).join('') + '</div>' +
                 order.map(function (k) {
                     var rows = groups[k].map(function (r) {
                         return '<a class="side-req ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
@@ -51,13 +62,21 @@
                     var hasActive = groups[k].some(function (r) { return r.sessionId === activeId; });
                     return sidebarGroup(k === 'Ad-hoc' ? '__adhoc' : k, k, rows, hasActive);
                 }).join('') +
-                (list === null ? '<div class="side-empty">Loading requests…</div>' : (!active.length ? '<div class="side-empty">' + (list.length ? 'No active requests.<br>Archived ones are under See all.' : 'No requests yet.<br>Create your first one.') + '</div>' : '')) +
-                (reqs.error ? '<div class="side-empty">Could not load requests: ' + esc(reqs.error) + '</div>' : '');
+                (list === null ? '<div class="side-empty">Loading requests…</div>' : (!active.length ? '<div class="side-empty">' +
+                    (list.length ? 'No active requests.<br>Archived ones are under See all.' : (sideMine ? 'You have no requests yet.' : 'No requests yet.') + '<br>Create your first one.') + '</div>' : '')) +
+                (c.error ? '<div class="side-empty">Could not load requests: ' + esc(c.error) + '</div>' : '');
+            host.querySelectorAll('[data-side-filter]').forEach(function (b) {
+                b.onclick = function () {
+                    sideMine = b.getAttribute('data-side-filter') === 'mine';
+                    try { localStorage.setItem('tdaSideMine', sideMine ? '1' : '0'); } catch (e) { /* not remembered */ }
+                    renderRequestSidebar(hostId, activeId);
+                };
+            });
         }
-        draw(reqs.list);
-        loadRequests().then(function (l) { if (host.isConnected) draw(l); });
+        draw(c.list);
+        loadRequests(false, sideMine).then(function (l) { if (host.isConnected && c === (sideMine ? mineReqs : reqs)) draw(l); });
     };
-    setInterval(function () { loadRequests(true).then(function () { renderRequestSidebar('sidebar', currentRoute().params.get('id')); }); }, 30000);
+    setInterval(function () { loadRequests(true, sideMine).then(function () { renderRequestSidebar('sidebar', currentRoute().params.get('id')); }); }, 30000);
 
     renderPriorTicketsTile = function () {
         var host = $('priorTicketsCard');
@@ -405,6 +424,45 @@
     }
     var finished = function (s) { return (s.runs || [s]).every(function (r) { return r.open === false; }); };
 
+    // ---- Salesforce (hackathon demo): existing staging records linked per ticket; nothing is created in Salesforce ----
+    var SF_STAGING = 'https://amplify--staging.sandbox.lightning.force.com/lightning/r/';
+    var SF_ACCOUNT = { label: 'Account', name: 'MB_Test_Account', obj: 'Account', id: '001Ei000029gA6VIAU' };
+    var SF_LINKED = {
+        'BZN-857': [
+            SF_ACCOUNT,
+            { label: 'Contact', name: 'Marina Borges', obj: 'Contact', id: '003Ei00002bt2pFIAQ' }
+        ],
+        'BZN-858': [
+            SF_ACCOUNT,
+            { label: 'Opportunity', name: 'HCK - Boost Reading + mCLASS Kit - MB 1yr', obj: 'Opportunity', id: '006Ei00000r3fXxIAI' },
+            { label: 'Quote', name: 'Q-744205 (1 year)', obj: 'SBQQ__Quote__c', id: 'a4qEi000002dhTlIAI' },
+            { label: 'Opportunity', name: 'HCK - Boost Reading + mCLASS Kit - MB 3yr', obj: 'Opportunity', id: '006Ei00000r3ebuIAA' },
+            { label: 'Quote', name: 'Q-744206 (3 years)', obj: 'SBQQ__Quote__c', id: 'a4qEi000002dhVNIAY' }
+        ],
+        'BZN-859': [
+            SF_ACCOUNT,
+            { label: 'Opportunity', name: 'HCK - Boost Reading + mCLASS Kit - MB Closed Won 1yr', obj: 'Opportunity', id: '006Ei00000r3m8HIAQ' },
+            { label: 'Quote', name: 'Q-744210', obj: 'SBQQ__Quote__c', id: 'a4qEi000002dhf3IAA' },
+            { label: 'Order', name: '00003739', obj: 'Order', id: '801Ei00002mv6GyIAI' }
+        ]
+    };
+    function sfLinked(ticket) { return SF_LINKED[String(ticket || '').toUpperCase()] || []; }
+    function sfBlock(ticket) {
+        var recs = sfLinked(ticket);
+        if (!recs.length) return '';
+        return '<h3 class="sys-group-head" style="cursor:default"><span class="sys-head sys-head-sf">Salesforce</span>' +
+            '<span style="color:var(--muted);font-size:13px;font-weight:500;margin-left:8px">' + recs.length + ' linked record' + (recs.length === 1 ? '' : 's') + ' in staging</span></h3>' +
+            '<p class="card-sub" style="margin:-4px 0 8px">Existing staging records for this ticket, linked for the demo. Nothing is created in Salesforce.</p>' +
+            recs.map(function (r) {
+                return renderResultCard({ label: r.label, name: esc(r.name), id: 'Staging · ' + r.id, url: SF_STAGING + r.obj + '/' + r.id + '/view' }, 'Salesforce');
+            }).join('');
+    }
+    function sfFlow(ticket) {
+        var n = sfLinked(ticket).length, sf = document.querySelector('[data-flow="sf"]'), c = document.querySelector('[data-flow-count="sf"]');
+        if (sf) sf.style.opacity = n ? '' : '0.35';
+        if (c) c.textContent = n ? n + ' linked' : 'not used';
+    }
+
     // ---- Results: live progress for a created request (#results?id=); without an id it is the catalog/clone demo ----
     initFns.results = function (params) {
         var sid = params.get('id');
@@ -459,8 +517,17 @@
         var sfCount = document.querySelector('[data-flow-count="sf"]'); if (sfCount) sfCount.textContent = 'not used';
         var bus = document.querySelector('[data-flow="bus"] .flow-label'); if (bus) bus.textContent = 'NetSuite scripts';
         $('stepList').innerHTML = '';
+        var sfTicket = null, lastS = null;
+        loadRequests().then(function (l) {
+            var r = (l || []).find(function (x) { return x.sessionId === sid; });
+            if (!r || my !== gen.results) return;
+            sfTicket = r.ticket || null;
+            sfFlow(sfTicket);
+            if (lastS) draw(lastS);
+        });
 
         function draw(s) {
+            lastS = s;
             var runs = s.runs || [s], many = runs.length > 1;
             $('stepList').innerHTML = runs.map(function (r, i) { return stepsHtml(r, many ? String.fromCharCode(65 + i) + '. ' + r.scenario : ''); }).join('');
             var all = [].concat.apply([], runs.map(runSteps)), done = all.filter(function (x) { return x.ok; }).length;
@@ -479,7 +546,7 @@
             lastStatus = s;
             if ($('acCoverage')) $('acCoverage').innerHTML = renderAcCoverage(acCoverage(s, plan));
             $('resultsBySystem').innerHTML = (s.warning ? '<div class="failure-banner"><div class="failure-icon">⚠️</div><div><strong>Not every scenario was created.</strong><div class="card-sub" style="margin-top:4px">' + esc(s.warning) + '</div></div></div>' : '') +
-                nsHead(docCount) + runs.map(function (r) { return runCards(r, many); }).join('');
+                sfBlock(sfTicket) + nsHead(docCount) + runs.map(function (r) { return runCards(r, many); }).join('');
             if (!finished(s)) return;
             if ($('resultSteps')) $('resultSteps').style.display = 'none'; // all done: hide the step bar and the strolling minion, like the demo
             if ($('buildStatus')) $('buildStatus').style.display = 'none';
@@ -493,7 +560,7 @@
             $('heroDoneLine').style.display = ''; $('reqId').textContent = '#' + sid;
             $('heroDoneLine').firstChild.textContent = 'Request ';
             $('actionBar').style.display = '';
-            $('createdCount').textContent = docCount; $('systemCount').textContent = '1';
+            $('createdCount').textContent = docCount; $('systemCount').textContent = sfLinked(sfTicket).length ? '2' : '1';
             $('viewRequestBtn').href = '#detail?id=' + sid;
             if (!failed && typeof burstSparkles === 'function') burstSparkles(hero);
             loadRequests(true).then(function () { renderRequestSidebar('sidebar', sid); });

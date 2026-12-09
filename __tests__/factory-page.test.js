@@ -79,6 +79,24 @@ test('sidebar shows requests from NetSuite (not the demo ones in the browser)', 
     expect(side.textContent).not.toContain('UAT-882'); // demo seed data
 });
 
+test('My requests: the sidebar asks NetSuite for only mine, and remembers the choice', async () => {
+    const mineList = [{ sessionId: '9', ticket: 'BZN-852', title: 'Only mine', stage: 'plan', runs: [] }];
+    page = open('#home', (b) => (b.action === 'list_requests' && b.mine ? { requests: mineList } : base(b)));
+    const { d, w, calls } = page;
+    const side = d.getElementById('sidebar');
+    await waitFor(() => side.textContent.includes('#7'), 'everyone\'s requests');
+    expect(side.querySelector('[data-side-filter="all"]').classList.contains('on')).toBe(true);
+    side.querySelector('[data-side-filter="mine"]').click();
+    await waitFor(() => side.textContent.includes('Only mine'), 'my requests');
+    expect(side.textContent).not.toContain('#7');
+    expect(calls.filter((c) => c.action === 'list_requests').pop()).toMatchObject({ mine: true });
+    expect(side.querySelector('[data-side-filter="mine"]').classList.contains('on')).toBe(true);
+    expect(w.localStorage.getItem('tdaSideMine')).toBe('1');
+    side.querySelector('[data-side-filter="all"]').click();
+    await waitFor(() => side.textContent.includes('#7'), 'everyone\'s requests again');
+    expect(w.localStorage.getItem('tdaSideMine')).toBe('0');
+});
+
 test('ticket -> Claude plan with scenarios -> create', async () => {
     page = open('#analyze?jira=BZN-852', (b) => {
         if (b.action === 'ask') return { sessionId: '9', status: 'working', text: 'Looking up items' };
