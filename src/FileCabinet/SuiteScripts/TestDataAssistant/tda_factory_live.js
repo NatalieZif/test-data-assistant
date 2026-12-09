@@ -43,7 +43,7 @@
                 order.map(function (k) {
                     return '<div class="side-group"><div class="side-tkey">' + esc(k) + '</div>' + groups[k].map(function (r) {
                         return '<a class="side-req ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
-                            '<span class="side-lbl" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' + reqPill(r) + '</a>';
+                            '<span class="side-lbl" style="white-space:normal;line-height:1.3" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' + reqPill(r) + '</a>';
                     }).join('') + '</div>';
                 }).join('') +
                 (list === null ? '<div class="side-empty">Loading requests…</div>' : (!list.length ? '<div class="side-empty">No requests yet.<br>Create your first one.</div>' : '')) +
@@ -93,6 +93,8 @@
         analyzeRunId = (analyzeRunId || 0) + 1; // stops the demo analysis timer
         var my = ++gen.analyze;
         var alive = function () { return my === gen.analyze && onView('analyze'); };
+        var foot = document.querySelector('.cart > p.card-sub:last-child');
+        if (foot) foot.textContent = 'Data is made in the NetSuite sandbox (SB2) only. Never in production.';
         var key = String(params.get('jira') || '').trim().toUpperCase();
         var st = { sid: params.get('id'), ticket: null, plan: null, busy: false };
 
@@ -174,7 +176,7 @@
             $('jSimNote').innerHTML = '';
             $('jRead').hidden = !t.summary;
             $('priorComments').innerHTML = '';
-            var head = document.querySelector('#claudeChat .claude-chat-head span');
+            var head = document.querySelector('#claudeChat .claude-chat-head div span');
             if (head) head.textContent = 'Planning your test data';
             $('claudeChatForm').hidden = false;
             $('claudeChatInput').placeholder = 'Answer Claude, or ask for a change…';
@@ -250,10 +252,10 @@
                     '<span class="pill pill-ns">Covers ' + esc((s.covers_acs || []).map(function (n) { return 'AC' + n; }).join(', ') || '—') + '</span></div>' +
                     '<p class="card-sub" style="margin:6px 0 10px">' + esc(s.summary || scenarioLine(s)) + ' · Term ' + esc(s.start_date) + ' to ' + esc(s.end_date) + '</p>' +
                     (s.lines || []).map(function (l) {
-                        return '<div class="row-desc" style="padding:4px 0">' + esc(itemName(items, l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + (l.term_months ? ' · <span class="pill pill-orange" style="font-size:10px">License ' + l.term_months + ' mo</span>' : '') + '</div>';
+                        return '<div style="font-size:13px;color:var(--muted);padding:4px 0">' + esc(itemName(items, l.item_id)) + ' · qty ' + l.quantity + ' · $' + Number(l.rate).toFixed(2) + (l.term_months ? ' · <span class="pill pill-orange" style="font-size:10px">License ' + l.term_months + ' mo</span>' : '') + '</div>';
                     }).join('') +
                     ((s.site_opps || []).length ? '<div style="margin-top:8px"><b>Site Opps</b>' + s.site_opps.map(function (so) {
-                        return '<div class="row-desc" style="padding:3px 0">' + esc(so.label) + ' · ' + esc(so.delivery_contact) + ' · ' + so.lines.map(function (l) { return esc(itemName(items, l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</div>';
+                        return '<div style="font-size:13px;color:var(--muted);padding:3px 0">' + esc(so.label) + ' · ' + esc(so.delivery_contact) + ' · ' + so.lines.map(function (l) { return esc(itemName(items, l.item_id)) + ' × ' + l.quantity; }).join(', ') + '</div>';
                     }).join('') + '</div>' : '') + '</div>';
             }).join('');
         }
@@ -352,7 +354,7 @@
             return renderResultCard({ label: d.type, name: d.tranid || '', id: 'Internal ID ' + d.id + (d.status ? ' · ' + d.status : '') + (d.error ? ' · ' + d.error : ''), url: d.url || '#' }, 'NetSuite');
         }).join('');
         var checks = (s.checks || []).map(function (c) {
-            return '<div class="row-desc" style="padding:3px 0">' + (c.pending ? '⏳' : c.pass ? '✅' : '❌') + ' ' + esc(c.check) + '</div>';
+            return '<div style="font-size:13px;color:var(--muted);padding:3px 0">' + (c.pending ? '⏳' : c.pass ? '✅' : '❌') + ' ' + esc(c.check) + '</div>';
         }).join('');
         return '<h3 style="margin:18px 0 10px"><span class="pill pill-ns">Netsuite</span> <span style="margin-left:6px">' + esc(many ? s.scenario : 'Records') + '</span> ' +
             '<span class="pill ' + m.cls + '" style="margin-left:6px">' + m.icon + ' ' + esc(st.label) + '</span></h3>' +

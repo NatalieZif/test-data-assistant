@@ -260,7 +260,7 @@ describe('Claude to records', () => {
         expect(r.scenarios.map((s) => s.name)).toEqual(['DSO and BSO only', 'With licenses']);
         expect(r.plan.lines).toHaveLength(1); // first scenario at the top for the current page
         const req = mockDb.requests.get(Number(r.sessionId));
-        expect(req).toMatchObject({ ticket: 'BZN-852', stage: 'plan', title: 'Two set-ups' });
+        expect(req).toMatchObject({ ticket: 'BZN-852', stage: 'plan', title: 'DSO and BSO only + With licenses' });
         expect(req.state.plan.scenarios).toHaveLength(2);
     });
 

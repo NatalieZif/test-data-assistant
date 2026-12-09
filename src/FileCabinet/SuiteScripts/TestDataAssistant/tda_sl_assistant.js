@@ -126,7 +126,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
             }
             req.state.plan = plan;
             req.stage = 'plan';
-            req.title = plan.summary || (plan.scenarios[0] || {}).name || '';
+            req.title = plan.scenarios.map((x) => x.name).filter(Boolean).join(' + ') || plan.summary || ''; // short label for the sidebar
             return planReply(plan, check, r.text);
         };
 

@@ -96,6 +96,11 @@ test('ticket -> Claude plan with scenarios -> create', async () => {
     expect(d.getElementById('tdaScenarios').textContent).toContain('B. Three schools');
     expect(d.getElementById('tdaScenarios').textContent).toContain('School 3');
     expect(d.getElementById('cartTotal').textContent).toBe('12'); // (3) + (3 + 3 Site Opps + 3 FSOs)
+    // layout: chat subtitle (not the avatar) changes, card lines are small text, footer says NetSuite only
+    expect(d.querySelector('.claude-chat-avatar').textContent).toBe('✳');
+    expect(d.querySelector('.claude-chat-head div span').textContent).toBe('Planning your test data');
+    expect(d.querySelector('#tdaScenarios .card div[style*="font-size:13px"]')).not.toBeNull();
+    expect(d.querySelector('.cart > p.card-sub:last-child').textContent).toContain('NetSuite sandbox (SB2) only');
     expect(page.w.location.hash).toBe('#analyze?id=9&jira=BZN-852');
     const btn = d.getElementById('generateBtn');
     expect(btn.disabled).toBe(false);
