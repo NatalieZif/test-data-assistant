@@ -37,6 +37,7 @@ happen? Ask the ticket owner to add detail, or test it by hand.").
 - AC mentions license lines -> include the license lines on the Main Opp (they must NOT appear on any Site Opp).
 - AC mentions in stock, out of stock, backorder, committed or No Supply -> use the **stock-mix set** (below) instead of the
   prototype set. Out-of-stock lines are proven on the FSO, so these ACs need at least one Site Opp.
+- AC mentions kit, assembly, item group, item types or FR (fulfillment request) -> use the **item-type set** (below).
 - AC mentions Sample or Free Pilot -> see "Sample and Free Pilot" below.
 - AC mentions a purchase order, PO, vendor, restock or receiving -> a **purchase order plan** (see "Purchase orders" below),
   not an Opportunity. A ticket can need both; plan each one.
@@ -100,6 +101,22 @@ Rate 100.00 each. Quantity on the Main Opp = (number of Site Opps x 5); each Sit
 Check stock with `find_items` first (search the item number). If an "in" item shows 0 available or an "out" item shows more
 than 0, use the backup set: in 17146, 17147, 17148 (DIBELS 8th Ed Paper/Pencil GK/G1/G2 Benchmark Kits); out 6939 (MC00109
 mCLASS DIBELS Deep Kit), 7343 (9781952354748 Amplify Atlas Español).
+
+**Items - item-type set (kit + assembly + inventory, for FR testing; BZN-860; SB2 checked 9 Dec 2026).** All K-5 Science.
+Pattern copied from a real SB2 chain (Main Opp 25501928 -> BSO "PQ 260811-562024 BSO" -> FSO "PQ 250813-463451-FSO-017").
+
+| item_id | Item | Type | SB2 available | On the BSO | On the FSO |
+|---|---|---|---|---|---|
+| 122118 | 9781640895164 Amplify Science G1 Physical Science Kit: Light and Sound | Kit | members: A 397, B 390 | -NIK | item group -G with members A, B |
+| 134552 | 9781640895287 Amplify Science G1 Life Science Kit: Animal and Plant Defenses | Assembly | 1149 | -NIA | assembly |
+| 9292 | 9781943228867 Amplify Science GK Student Investigation NB: Pushes and Pulls | InvtPart | 63020 | -NI | inventory |
+
+- Put only the kit item (122118) on the Main Opp and Site Opp; NetSuite adds its member assemblies (9781640895164A / B) itself.
+  Never add the members, the -G group or any -NI / -NIK / -NIA item to the plan.
+- A kit always shows 0 available (kits hold no stock; the members do). That is not out of stock.
+- Physical lines: rate 100.00, `term_months` 0, `service_years` 0, header term dates. No license or SH lines unless an AC asks.
+- Quantities as for any Site Opp plan (Main Opp = Site Opps x 5; each Site Opp 2-5 of every line).
+- "Kit shows as an item group on the FSO" and FR ACs are `verify`.
 
 **Sample and Free Pilot.** Both are an Amplify transaction type; the only data rule is **rate 0 on every line**.
 - Set `transaction_type` to Sample or Free Pilot if the plan tool has that field. If it doesn't, flag the AC:
