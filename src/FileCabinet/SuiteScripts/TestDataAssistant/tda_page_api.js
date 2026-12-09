@@ -45,7 +45,7 @@
         function next(r) {
             if (onStep) onStep(r);
             if (r.status !== 'working') return r;
-            if (++steps > MAX_CLAUDE_STEPS) throw new Error('Claude is taking too many steps. Try again, or ask a narrower question.');
+            if (++steps > MAX_CLAUDE_STEPS) throw new Error('Super Minion is taking too many steps. Try again, or ask a narrower question.');
             return call({ action: 'continue', sessionId: r.sessionId }).then(next);
         }
         return first.then(next);

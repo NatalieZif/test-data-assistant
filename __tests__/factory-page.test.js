@@ -57,7 +57,8 @@ const run = (scenarioName, stage, open, extra) => Object.assign({
     oppId: 1, dsoId: 2, bsoId: 3, plannedSiteOpps: 0,
     documents: [{ type: 'Main Opportunity', tranid: 'TDA 20261209-101010-A', id: 1, url: '/opp/1' }, { type: 'Deal Sales Order (DSO)', tranid: 'SO1', id: 2, url: '/so/2' }, { type: 'Blanket Sales Order (BSO)', tranid: 'BSO1', id: 3, url: '/bso/3' }]
 }, extra);
-const listed = [{ sessionId: '7', ticket: 'BZN-852', title: 'Ship one deal', stage: 'created', runs: [{ stage: 'waiting_fso', open: true }] }];
+const listed = [{ sessionId: '7', ticket: 'BZN-852', title: 'Ship one deal', stage: 'created', runs: [{ stage: 'waiting_fso', open: true }] },
+    { sessionId: '9', ticket: 'BZN-852', title: 'DSO and BSO only + Three schools', stage: 'created', runs: [{ stage: 'waiting_fso', open: true }] }];
 const base = (body) => (body.action === 'list_requests' ? { requests: listed } : body.action === 'load_ticket' ? ticket : { error: 'TDA_UNEXPECTED: ' + body.action });
 
 let page;
@@ -96,11 +97,11 @@ test('ticket -> Claude plan with scenarios -> create', async () => {
     expect(d.getElementById('tdaScenarios').textContent).toContain('B. Three schools');
     expect(d.getElementById('tdaScenarios').textContent).toContain('School 3');
     expect(d.getElementById('cartTotal').textContent).toBe('12'); // (3) + (3 + 3 Site Opps + 3 FSOs)
-    // layout: chat subtitle (not the avatar) changes, card lines are small text, footer says NetSuite only
-    expect(d.querySelector('.claude-chat-avatar').textContent).toBe('✳');
-    expect(d.querySelector('.claude-chat-head div span').textContent).toBe('Planning your test data');
+    // the team's page: minion avatar, their chat header, small card lines, Super Minion wording
+    expect(d.querySelector('#claudeChatAvatar svg')).not.toBeNull(); // the page's minion avatar
+    expect(d.querySelector('.claude-chat-head').textContent).toContain('Super Minion'); // the team's wording is left alone
     expect(d.querySelector('#tdaScenarios .card div[style*="font-size:13px"]')).not.toBeNull();
-    expect(d.querySelector('.cart > p.card-sub:last-child').textContent).toContain('NetSuite sandbox (SB2) only');
+    expect(d.getElementById('claudeChatInput').placeholder).toBe('Answer Super Minion, or ask for a change…');
     expect(page.w.location.hash).toBe('#analyze?id=9&jira=BZN-852');
     const btn = d.getElementById('generateBtn');
     expect(btn.disabled).toBe(false);
@@ -134,7 +135,7 @@ test('Claude unavailable: the saved plan file is used, and the chat says so', as
     const { d, calls } = page;
     await waitFor(() => !d.getElementById('generateBtn').disabled, 'the saved plan');
     expect(calls.find((c) => c.action === 'load_plan')).toEqual({ action: 'load_plan', file: 'bzn-852-plan.json' });
-    expect(d.getElementById('claudeChatLog').textContent).toContain('TDA_CLAUDE_HTTP_529: overloaded');
+    expect(d.getElementById('claudeChatLog').textContent).toContain('Super Minion could not plan this just now (TDA_CLAUDE_HTTP_529: overloaded)');
 });
 
 test('build status for a created request, opened straight from a link (page reload)', async () => {
@@ -142,10 +143,15 @@ test('build status for a created request, opened straight from a link (page relo
         ? { runs: [run('DSO and BSO only', 'done', false), run('Three schools', 'waiting_fso', true, { plannedSiteOpps: 3, siteOpps: [{ id: 5 }, { id: 6 }, { id: 7 }], fsos: [{ id: 8 }] })] }
         : base(b)));
     const { d } = page;
-    await waitFor(() => d.getElementById('stepList') && d.getElementById('stepList').textContent.includes('Three schools'), 'the steps');
-    expect(d.getElementById('stepList').textContent).toContain('3 Site Opportunities (3 of 3)');
-    expect(d.getElementById('stepList').textContent).toContain('3 FSOs (1 of 3)');
-    expect(d.getElementById('resultsBySystem').textContent).toContain('TDA 20261209-101010-A');
+    const res = () => d.getElementById('resultsBySystem');
+    await waitFor(() => res() && res().textContent.includes('Three schools'), 'the records');
+    // the page hides its build-status list, so progress shows with the records
+    expect(res().textContent).toContain('✓ 3 Site Opportunities (3 of 3) · ⏳ 3 FSOs (1 of 3)');
+    expect(res().textContent).toContain('TDA 20261209-101010-A');
+    expect(res().querySelector('.sys-head-ns').textContent).toBe('NetSuite');
+    expect(res().querySelectorAll('.result-card.sys-ns').length).toBe(6); // NetSuite tile style, not Salesforce
+    expect(d.getElementById('heroStory').textContent).toContain('BZN-852'); // ticket link in the hero (request #9 from the list)
+    expect(d.getElementById('buildStatus').style.display).toBe('');
     expect(d.getElementById('heroTitle').textContent).toBe('Building in NetSuite…');
     expect(d.getElementById('actionBar').style.display).toBe('none');
 });
@@ -158,6 +164,7 @@ test('every run finished: success, request link, nothing simulated', async () =>
     expect(d.getElementById('viewRequestBtn').getAttribute('href')).toBe('#detail?id=9');
     expect(d.getElementById('createdCount').textContent).toBe('6');
     expect(d.querySelector('.tda-sim-note')).toBeNull();
+    expect(d.getElementById('buildStatus').style.display).toBe('none'); // step bar and minion hidden once done
 });
 
 test('a failed run shows as needing attention', async () => {

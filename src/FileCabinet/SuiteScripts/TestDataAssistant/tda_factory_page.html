@@ -37,7 +37,7 @@
   --warn:        #c58500;
   --warn-soft:   #fff7e0;
   --salesforce:  #00a1e0;
-  --netsuite:    #5c6ac4;
+  --netsuite:    #0f8a7e;
   --purple:      #a855f7;
   --purple-soft: #f3eaff;
 
@@ -607,7 +607,7 @@ input::placeholder { color: var(--muted-2); }
 .email-body a:hover { text-decoration: underline; }
 .pill-warn   { background: linear-gradient(135deg, var(--warn-soft), #fffbec); color: var(--warn); border-color: rgba(197,133,0,0.15); }
 .pill-sf     { background: linear-gradient(135deg, #e6f5fc, #f3fbff); color: var(--salesforce); border-color: rgba(0,161,224,0.15); }
-.pill-ns     { background: linear-gradient(135deg, #eef0fb, #f4f5fc); color: var(--netsuite); border-color: rgba(92,106,196,0.15); }
+.pill-ns     { background: linear-gradient(135deg, #e3f5f2, #f1faf8); color: var(--netsuite); border-color: rgba(15,138,126,0.18); }
 
 /* ---------- Jira analysis ---------- */
 .jira-card {
@@ -1555,8 +1555,6 @@ input::placeholder { color: var(--muted-2); }
 
 .hero-done-line {
   margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
   font-size: 14px;
   color: var(--muted);
 }
@@ -2629,7 +2627,7 @@ input::placeholder { color: var(--muted-2); }
 .an-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
 .an-actions[hidden] { display: none; }
 /* Build status on the results page */
-.build-status { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px 18px 14px; margin: 4px 0 16px; text-align: left; }
+.build-status { margin: 4px 0 8px; text-align: left; }
 .build-status-head { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 .build-status .step-sys { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .build-status .say b { color: var(--orange-dark); }
@@ -2644,7 +2642,8 @@ input::placeholder { color: var(--muted-2); }
 .claude-chat-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .claude-chat-head b { display: block; font-size: 14px; }
 .claude-chat-head span { font-size: 12px; color: var(--muted); }
-.claude-chat-avatar { width: 30px; height: 30px; flex: none; border-radius: 50%; background: #d97757; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 800; }
+.claude-chat-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; background: var(--orange-soft); display: inline-flex; align-items: center; justify-content: center; }
+.claude-chat-avatar svg { width: 22px; height: 26px; display: block; }
 .claude-chat-log { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
 .chat-msg { font-size: 13px; line-height: 1.45; padding: 8px 11px; border-radius: 12px; max-width: 88%; animation: fadeUp .3s var(--ease); }
 .chat-msg.claude { background: var(--line-2); color: var(--ink); border-bottom-left-radius: 4px; align-self: flex-start; }
@@ -2658,6 +2657,41 @@ input::placeholder { color: var(--muted-2); }
 .picker-search { width: 100%; margin: 0 0 10px; font-size: 13px; padding: 8px 11px; }
 .picker-item[hidden], .picker-empty[hidden] { display: none !important; }
 .picker-empty { font-size: 13px; color: var(--muted); padding: 10px 4px; }
+
+/* record tiles pop in as they're created */
+.tile-pop { animation: tilePop .5s var(--ease-bounce) backwards; }
+@keyframes tilePop { 0% { transform: translateY(14px) scale(.94); box-shadow: 0 0 0 4px var(--good-soft); } 100% { transform: none; } }
+
+/* ---- Results: tell Salesforce and NetSuite records apart ---- */
+.result-card.sys-sf { border-left: 5px solid var(--salesforce); background: linear-gradient(90deg, #f2faff, #fff 40%); }
+.result-card.sys-ns { border-left: 5px solid var(--netsuite);   background: linear-gradient(90deg, #eefaf7, #fff 40%); }
+.result-sys-icon { width: 34px; height: 34px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; letter-spacing: .02em; color: #fff; }
+.sys-sf .result-sys-icon { background: var(--salesforce); }
+.sys-ns .result-sys-icon { background: var(--netsuite); }
+.sys-sf .result-open { color: var(--salesforce); border-color: rgba(0,161,224,.35); }
+.sys-ns .result-open { color: var(--netsuite);   border-color: rgba(15,138,126,.35); }
+.sys-head { display: inline-block; font-size: 13px; font-weight: 800; color: #fff; padding: 4px 12px; border-radius: 999px; }
+.sys-head-sf { background: var(--salesforce); }
+.sys-head-ns { background: var(--netsuite); }
+
+/* Test Data Factory bot avatar = the little minion */
+.jira-comment-card .avatar.avatar-minion { background: var(--orange-soft); box-shadow: inset 0 0 0 1.5px rgba(244,116,34,.25); }
+.avatar-minion svg { width: 24px; height: 28px; display: block; }
+
+.jira-comment-link { display: inline-block; margin: 6px 0 2px; font-size: 13px; font-weight: 600; color: #2684ff; }
+.jira-comment-link:hover { text-decoration: underline; }
+
+/* collapsible Salesforce / NetSuite groups on the results page */
+.sys-group-head { display: flex; align-items: center; gap: 8px; margin: 16px 0 10px; cursor: pointer; user-select: none; border-radius: 8px; padding: 4px 6px 4px 2px; width: fit-content; }
+.sys-group-head:hover { background: var(--line-2); }
+.sys-group-head:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.sys-chevron { display: inline-block; font-size: 14px; color: var(--muted); transition: transform .2s var(--ease); }
+.sys-group-head.collapsed .sys-chevron { transform: rotate(-90deg); }
+[data-live-sys][hidden] { display: none; }
+
+.hero-story { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.hero-story a { font-family: var(--mono); font-weight: 700; color: var(--orange-dark); background: var(--orange-soft); padding: 1px 7px; border-radius: 4px; }
+.hero-story[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -2848,7 +2882,6 @@ input::placeholder { color: var(--muted-2); }
         </section>
 
         <section id="analysisPanel" style="display:none;">
-          <div id="priorComments"></div>
 
           <div class="cart-grid">
             <div>
@@ -2875,13 +2908,15 @@ input::placeholder { color: var(--muted-2); }
               </p>
 
               <div id="acList" class="ac-list animate-in animate-in-3"></div>
+
+              <div id="priorComments"></div>
             </div>
 
             <aside class="cart-col animate-in animate-in-3">
               <div class="claude-chat" id="claudeChat">
                 <div class="claude-chat-head">
-                  <span class="claude-chat-avatar">✳</span>
-                  <div><b>Claude</b><span>A few questions about this ticket</span></div>
+                  <span class="claude-chat-avatar" id="claudeChatAvatar"></span>
+                  <div><b>Super Minion</b><span>A few questions about this ticket</span></div>
                 </div>
                 <div class="claude-chat-log" id="claudeChatLog" aria-live="polite"></div>
                 <form class="claude-chat-form" id="claudeChatForm">
@@ -2894,7 +2929,7 @@ input::placeholder { color: var(--muted-2); }
                 <p class="card-sub" style="margin-top:4px;">Your order, before you place it.</p>
                 <ul id="cartList"></ul>
                 <div class="tot"><span>Records</span><span id="cartTotal">0</span></div>
-                <button class="btn btn-primary" id="generateBtn" style="width:100%;" disabled>Generate data →</button>
+                <button class="btn btn-primary" id="generateBtn" style="width:100%;" disabled>Submit request →</button>
                 <p class="card-sub" style="margin-top:12px; font-size:12px;">Data is made in the Salesforce and Netsuite sandboxes only. Never in production.</p>
                 </div>
             </aside>
@@ -2915,6 +2950,7 @@ input::placeholder { color: var(--muted-2); }
               <div style="display:flex; align-items:center; gap: 18px;">
                 <span class="success-minion" id="heroMinion"></span>
                 <div>
+                  <div class="hero-story" id="heroStory" hidden></div>
                   <h2 id="heroTitle">Working on it…</h2>
                   <p class="card-sub" id="heroSub" style="margin: 6px 0 0; font-size: 14px;">
                     Hang on while the Super Minions build your test data.
@@ -2924,7 +2960,7 @@ input::placeholder { color: var(--muted-2); }
               <span class="pill" id="heroPill">Generating…</span>
             </div>
 
-            <div class="progress-steps" style="margin: 22px 0 14px;">
+            <div class="progress-steps" id="resultSteps" style="margin: 22px 0 14px;">
               <span class="progress-step done">✓ Plan confirmed</span>
               <span>→</span>
               <span class="progress-step active" id="stepCreating">Creating records</span>
@@ -2934,38 +2970,19 @@ input::placeholder { color: var(--muted-2); }
               <span class="progress-step" id="stepJira">Posting to Jira</span>
             </div>
 
-            <div class="build-status">
-              <div class="build-status-head">Build status</div>
-              <div id="stepList"></div>
+            <div class="build-status" id="buildStatus">
+              <!-- Build status list hidden: the record list below has the links. Kept because the build script still updates it. -->
+              <div id="stepList" hidden></div>
               <div class="track" id="stTrack"><div class="stroll"><div class="flip" id="stMinion"></div></div></div>
-              <div class="say"><b>Right now:</b> <span id="minionSay">The Super Minions are on it!</span></div>
+              <div class="say" hidden><span id="minionSay">The Super Minions are on it!</span></div>
             </div>
 
-            <div class="minion-bar" style="max-width: 640px; margin: 10px auto 6px;">
+            <!-- Progress bar hidden; kept because the build script still updates it -->
+            <div class="minion-bar" hidden style="max-width: 640px; margin: 10px auto 6px;">
               <div class="fill" id="progressFill" style="width:0%;"></div>
             </div>
-            <div style="text-align:center; color: var(--muted); font-size: 12px; margin-bottom: 8px;">
+            <div hidden style="text-align:center; color: var(--muted); font-size: 12px; margin-bottom: 8px;">
               <span id="progressPct">0</span>% complete · <span id="progressDetail">Starting…</span>
-            </div>
-
-            <div class="flow-pipeline" id="flowPipeline">
-              <div class="flow-node salesforce" data-flow="sf">
-                <div class="flow-icon">☁️</div>
-                <div class="flow-label">Salesforce</div>
-                <div class="flow-count" data-flow-count="sf">0 records</div>
-              </div>
-              <div class="flow-edge" data-flow-edge="sf-ns"></div>
-              <div class="flow-node" data-flow="bus">
-                <div class="flow-icon">🔄</div>
-                <div class="flow-label">Integration Bus</div>
-                <div class="flow-count">idle</div>
-              </div>
-              <div class="flow-edge" data-flow-edge="bus-ns"></div>
-              <div class="flow-node netsuite" data-flow="ns">
-                <div class="flow-icon">📒</div>
-                <div class="flow-label">Netsuite</div>
-                <div class="flow-count" data-flow-count="ns">0 records</div>
-              </div>
             </div>
 
             <div class="hero-done-line" id="heroDoneLine" style="display:none;">
@@ -2973,9 +2990,8 @@ input::placeholder { color: var(--muted-2); }
             </div>
           </div>
 
-          <div id="jiraCard"></div>
-          <div id="emailCard"></div>
           <div id="resultsBySystem"></div>
+          <div id="jiraCard" style="margin-top: 20px;"></div>
 
           <div class="action-bar" id="actionBar" style="display:none;">
             <div class="summary">
@@ -3023,6 +3039,7 @@ input::placeholder { color: var(--muted-2); }
 
     </main>
   </div>
+
 
   <!-- Live NetSuite connection (Test Data Assistant Suitelet). The Suitelet fills in the {{TDA_INCLUDE:...}} files when it serves this page;
        opened as a plain file, the page keeps running its demo. Keep these three script tags when restyling. -->
@@ -4180,10 +4197,6 @@ function buildJiraComment(req) {
   lines.push("");
   lines.push(`Request: [${req.id}|${requestUrl}]`);
   lines.push(`By: ${req.owner || "—"}  ·  ${new Date(req.createdAt).toLocaleString()}`);
-  if (req.automationsRun && req.automationsRun.length) {
-    lines.push("");
-    lines.push(`Automations: ${req.automationsRun.map((a) => a.label).join(", ")}`);
-  }
   lines.push("");
   const bySystem = {};
   req.records.forEach((r) => (bySystem[r.system] = bySystem[r.system] || []).push(r));
@@ -4216,7 +4229,7 @@ function renderEmailCard(req) {
         <div style="flex:1;">
           <div style="font-weight: 700;">Email sent to <span class="email-to">${email.to}</span></div>
           <div class="email-subject">${email.subject}</div>
-          <div class="email-meta">Delivered ${timestamp} · Click to ${""}<span class="email-toggle-label">expand</span></div>
+          <div class="email-meta">Delivered ${timestamp} · Click to <span class="email-toggle-label"></span></div>
         </div>
         <span class="pill pill-good">Sent</span>
       </div>
@@ -4300,6 +4313,14 @@ function renderJiraMarkup(text) {
    The minion drawing is the logo, and every walking minion reuses it. */
 const MINION_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 280" width="30" height="35" aria-hidden="true"> <g stroke="#14213d" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"> <path d="M70 150 C40 190 30 230 22 262 C60 250 90 255 120 262 C150 255 180 250 218 262 C210 230 200 190 170 150 Z" fill="#e63946"/> <path d="M60 236 C80 230 100 236 120 240" fill="none" stroke="#b3202c" stroke-width="3"/> <path d="M92 222 L88 256 Q88 264 98 264 L112 264 Q116 264 115 256 L113 222 Z" fill="#ffffff"/> <path d="M128 222 L127 256 Q126 264 132 264 L146 264 Q154 264 153 256 L149 222 Z" fill="#ffffff"/> <path d="M78 168 Q52 176 48 200 Q47 210 57 210 Q64 208 66 198 Q70 186 84 182 Z" fill="#ffffff"/> <path d="M162 168 Q188 176 192 200 Q193 210 183 210 Q176 208 174 198 Q170 186 156 182 Z" fill="#ffffff"/> <path d="M78 150 Q120 138 162 150 Q172 190 158 226 Q120 236 82 226 Q68 190 78 150 Z" fill="#ffffff"/> <path d="M104 172 Q120 166 136 172 L134 196 Q120 210 106 196 Z" fill="#ffffff" stroke-width="3.5"/> <line x1="120" y1="40" x2="120" y2="22"/> <circle cx="120" cy="18" r="10" fill="#ffcc00"/> <rect x="30" y="74" width="22" height="46" rx="11" fill="#ffcc00"/> <rect x="188" y="74" width="22" height="46" rx="11" fill="#ffcc00"/> <ellipse cx="120" cy="98" rx="76" ry="62" fill="#ffffff"/> <rect x="62" y="66" width="116" height="62" rx="31" fill="#14213d"/> </g> <path d="M76 82 Q82 72 96 70" fill="none" stroke="#3a4a6b" stroke-width="4" stroke-linecap="round"/> <g fill="none" stroke="#22d3ee" stroke-width="7" stroke-linecap="round"> <path d="M86 104 Q97 88 108 104"/> <path d="M132 104 Q143 88 154 104"/> </g> <g fill="none" stroke="#14213d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M113 179 L107 185 L113 191"/> <path d="M127 179 L133 185 L127 191"/> <path d="M123 177 L117 193"/> </g> </svg>`;
 const ANALYZE_MS = 2000; // how long the "Analyzing…" screen shows (ms)
+const JIRA_BASE_URL = "https://amplify.atlassian.net";
+/* Link straight to the bot's comment on the ticket (falls back to the ticket if there's no comment id). */
+function jiraCommentUrl(ticketKey, comment) {
+  const base = `${JIRA_BASE_URL}/browse/${encodeURIComponent(ticketKey)}`;
+  return comment && comment.id
+    ? `${base}?focusedCommentId=${comment.id}#comment-${comment.id}`
+    : base;
+}
 const CHECK_SVG = '<svg viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /* The minion walks down the AC list (#acList); each box turns green
@@ -5261,9 +5282,8 @@ function renderTopbar(activeKey) {
         const priorHost = document.getElementById("priorComments");
         if (prior.length) {
           priorHost.innerHTML = `
-            <div class="card" style="margin-bottom: 20px; border-left: 4px solid #2684ff;">
-              <h3 style="margin-bottom: 8px;">💬 Previous test data on this ticket (${prior.length})</h3>
-              <p class="card-sub" style="margin-bottom: 10px;">Earlier requests have been posted back to this Jira ticket.</p>
+            <div class="card" style="margin: 20px 0; border-left: 4px solid #2684ff;">
+              <h3 style="margin-bottom: 8px;">Previous requests</h3>
               ${prior.slice(0, 3).map((c) => `
                 <div style="padding: 8px 0; border-top: 1px solid var(--line); display:flex; justify-content:space-between; align-items:center;">
                   <div>
@@ -5316,7 +5336,6 @@ function renderTopbar(activeKey) {
                     <span class="pill ${sysPill}">${meta.system}</span>
                     ${meta.label}
                     ${titleRight}
-                    <button type="button" class="rationale-link" data-rationale="${r.why.replace(/"/g, "&quot;")}" title="${r.why}">ⓘ Why?</button>
                   </div>
                   <div class="row-desc">${r.why}</div>
                   ${actionRow}
@@ -5350,7 +5369,8 @@ function renderTopbar(activeKey) {
                       : `<div class="ac-need reveal">We'll build: ${needSummary}</div>${verifyLine}`}
                   </div>
                 </label>
-                ${flagged ? "" : `<button type="button" class="ac-expand" data-ac-expand="${c.id}" aria-expanded="false" aria-label="Customize records">✎ Customize</button>`}
+                <!-- "✎ Customize" removed from the AC page; customizing lives on the object catalog tab.
+                     The hidden .ac-records rows below still hold the selections. -->
               </div>
               <div class="ac-records" data-ac-records="${c.id}" hidden>
                 ${rows}
@@ -5394,6 +5414,7 @@ function renderTopbar(activeKey) {
         const input = document.getElementById("claudeChatInput");
         log.innerHTML = "";
         form.hidden = false;
+        document.getElementById("claudeChatAvatar").innerHTML = MINION_LOGO_SVG;
         const acName = (c) => c.id.replace(/^AC-?/i, "AC");
         const questions = [];
         ticket.acceptanceCriteria.forEach((c) => {
@@ -5418,11 +5439,11 @@ function renderTopbar(activeKey) {
         }
         function ask() {
           if (q >= questions.length) {
-            add("claude", "Thanks! I've added your answers to this request. Hit Generate data when you're ready.");
+            add("claude", "Thanks! I've added your answers to this request. Hit Submit request when you're ready.");
             form.hidden = true;
             return;
           }
-          const typing = add("claude typing", "Claude is typing…");
+          const typing = add("claude typing", "Super Minion is typing…");
           setTimeout(() => { typing.remove(); add("claude", questions[q]); }, 700);
         }
         form.onsubmit = (e) => {
@@ -6222,6 +6243,8 @@ function renderTopbar(activeKey) {
       document.getElementById("stepLinking").className = "progress-step";
       document.getElementById("stepJira").className = "progress-step";
       document.getElementById("stepJira").style.display = "";
+      document.getElementById("resultSteps").style.display = "";
+      document.getElementById("buildStatus").style.display = "";
       document.getElementById("heroDoneLine").style.display = "none";
       document.getElementById("actionBar").style.display = "none";
       document.getElementById("progressFill").style.width = "0%";
@@ -6231,9 +6254,58 @@ function renderTopbar(activeKey) {
       document.querySelectorAll(".flow-edge").forEach((e) => e.classList.remove("flowing"));
       document.querySelectorAll("[data-flow-count]").forEach((c) => (c.textContent = "0 records"));
       document.getElementById("jiraCard").innerHTML = "";
-      document.getElementById("emailCard").innerHTML = "";
       document.getElementById("resultsBySystem").innerHTML = "";
+      // Click a Salesforce / NetSuite header to collapse or expand its records
+      (function wireGroupToggles() {
+        const host = document.getElementById("resultsBySystem");
+        const toggle = (head) => {
+          const group = host.querySelector(`[data-live-sys="${head.dataset.toggleSys}"]`);
+          if (!group) return;
+          const collapse = !group.hidden;
+          group.hidden = collapse;
+          head.setAttribute("aria-expanded", String(!collapse));
+          head.classList.toggle("collapsed", collapse);
+        };
+        host.onclick = (e) => {
+          const head = e.target.closest("[data-toggle-sys]");
+          if (head && !e.target.closest("a")) toggle(head);
+        };
+        host.onkeydown = (e) => {
+          const head = e.target.closest("[data-toggle-sys]");
+          if (head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(head); }
+        };
+      })();
+      // A tile pops into the record list as each record is created
+      function showTile(r) {
+        const host = document.getElementById("resultsBySystem");
+        const sys = r.system;
+        let group = host.querySelector(`[data-live-sys="${sys}"]`);
+        if (!group) {
+          host.insertAdjacentHTML("beforeend", `
+            <h3 class="sys-group-head" data-toggle-sys="${sys}" role="button" tabindex="0" aria-expanded="true" title="Collapse or expand">
+              <span class="sys-chevron" aria-hidden="true">▾</span>
+              <span class="sys-head ${sys === "Salesforce" ? "sys-head-sf" : "sys-head-ns"}">${sys === "Salesforce" ? "Salesforce" : "NetSuite"}</span>
+              <span data-live-count="${sys}" style="color: var(--muted); font-size: 13px; font-weight: 500; margin-left: 8px;"></span>
+            </h3>
+            <div data-live-sys="${sys}"></div>`);
+          group = host.querySelector(`[data-live-sys="${sys}"]`);
+        }
+        group.insertAdjacentHTML("beforeend", renderResultCard(r, sys));
+        group.lastElementChild.classList.add("tile-pop");
+        const n = group.children.length;
+        host.querySelector(`[data-live-count="${sys}"]`).textContent = `${n} record${n === 1 ? "" : "s"}`;
+      }
       document.getElementById("heroMinion").innerHTML = minionSVG(">");
+      // User Story (Jira ticket) this request is for
+      const storyEl = document.getElementById("heroStory");
+      if (draft.jiraKey) {
+        storyEl.innerHTML = `User Story <a href="${JIRA_BASE_URL}/browse/${encodeURIComponent(draft.jiraKey)}" target="_blank" rel="noopener">${draft.jiraKey}</a>` +
+          (draft.jiraTitle ? ` · <span></span>` : "");
+        if (draft.jiraTitle) storyEl.querySelector("span").textContent = draft.jiraTitle;
+        storyEl.hidden = false;
+      } else {
+        storyEl.hidden = true;
+      }
 
       // Super Minions kit: build status list + the "Right now" minion
       document.getElementById("stMinion").innerHTML = MINION_LOGO_SVG;
@@ -6291,6 +6363,7 @@ function renderTopbar(activeKey) {
       say("The Super Minions are on it!");
 
       function flowTick(record) {
+        if (!document.getElementById("flowPipeline")) return; // pipeline boxes removed
         const isSf = record.system === "Salesforce";
         const node = document.querySelector(`[data-flow="${isSf ? "sf" : "ns"}"]`);
         node.classList.add("active");
@@ -6302,6 +6375,7 @@ function renderTopbar(activeKey) {
         }
       }
       function pulseBus() {
+        if (!document.getElementById("flowPipeline")) return;
         document.querySelector('[data-flow="bus"]').classList.add("active");
         document.querySelectorAll(".flow-edge").forEach((e) => e.classList.add("flowing"));
       }
@@ -6337,6 +6411,7 @@ function renderTopbar(activeKey) {
             flowTick(r);
             await delay(700);
             records.push(r);
+            showTile(r);
             tickProgress();
             if (--steps[si].left === 0) finishStep(si);
           }
@@ -6353,6 +6428,7 @@ function renderTopbar(activeKey) {
             for (const r of made) {
               flowTick(r);
               records.push(r);
+              showTile(r);
               tickProgress();
               await delay(500);
               const triggers = enabledAutomations.filter((a) => a.trigger === r.catalogKey);
@@ -6366,6 +6442,7 @@ function renderTopbar(activeKey) {
                 if (autoRec) {
                   flowTick(autoRec);
                   records.push(autoRec);
+                  showTile(autoRec);
                   tickProgress();
                   if (!automationsRun.find((a) => a.id === auto.id)) automationsRun.push(auto);
                   await delay(500);
@@ -6415,6 +6492,7 @@ function renderTopbar(activeKey) {
           const commentBody = buildJiraComment(req);
           await delay(700);
           const comment = {
+            id: String(10000 + Math.floor(Math.random() * 89999)), // demo id; Jira returns the real one when the comment is posted
             ticketKey: req.jiraKey,
             requestId: req.id,
             recordCount: req.records.length,
@@ -6456,6 +6534,8 @@ function renderTopbar(activeKey) {
         document.getElementById("stTrack").classList.add("stopped");
         hero.classList.remove("working");
         hero.classList.add("done");
+        document.getElementById("resultSteps").style.display = "none"; // all done: hide the step bar
+        document.getElementById("buildStatus").style.display = "none"; // ...and the strolling minion
         document.getElementById("heroMinion").innerHTML = minionSVG("^");
         document.getElementById("heroTitle").textContent = "All records created";
         document.getElementById("heroSub").textContent = "Done — open any record below to jump into Salesforce or Netsuite.";
@@ -6476,11 +6556,13 @@ function renderTopbar(activeKey) {
         });
 
         const host = document.getElementById("resultsBySystem");
-        host.innerHTML = Object.keys(bySystem).map((sys) => {
+        if (host.querySelector("[data-live-sys]")) {
+          // tiles were added live while building; leave them in place
+        } else host.innerHTML = Object.keys(bySystem).map((sys) => {
           const items = bySystem[sys];
           return `
             <h3 style="margin: 16px 0 10px;">
-              <span class="pill ${sys === "Salesforce" ? "pill-sf" : "pill-ns"}">${sys}</span>
+              <span class="sys-head ${sys === "Salesforce" ? "sys-head-sf" : "sys-head-ns"}">${sys === "Salesforce" ? "Salesforce" : "NetSuite"}</span>
               <span style="color: var(--muted); font-size: 13px; font-weight: 500; margin-left: 8px;">${items.length} record${items.length === 1 ? "" : "s"}</span>
             </h3>
             ${items.map((r) => renderResultCard(r, sys)).join("")}
@@ -6490,16 +6572,16 @@ function renderTopbar(activeKey) {
         document.getElementById("createdCount").textContent = req.records.length;
         document.getElementById("systemCount").textContent = Object.keys(bySystem).length;
 
-        document.getElementById("emailCard").innerHTML = renderEmailCard(req);
 
         if (req.jiraComment) {
           document.getElementById("jiraCard").innerHTML = `
             <div class="jira-comment-card">
               <div style="display:flex; gap: 12px; align-items: flex-start;">
-                <div class="avatar">TDF</div>
+                <div class="avatar avatar-minion">${MINION_LOGO_SVG}</div>
                 <div style="flex:1;">
                   <div style="font-weight: 700;">Test Data Factory bot</div>
                   <div class="meta">commented on <strong>${req.jiraKey}</strong> · ${formatDate(req.jiraComment.postedAt)}</div>
+                  <a class="jira-comment-link" href="${jiraCommentUrl(req.jiraKey, req.jiraComment)}" target="_blank" rel="noopener">View comment in Jira ↗</a>
                   <div class="jira-comment-body">${renderJiraMarkup(req.jiraComment.body)}</div>
                 </div>
               </div>
@@ -6514,19 +6596,14 @@ function renderTopbar(activeKey) {
     /* Shared result-card renderer, used by both results and detail */
     function renderResultCard(r, sys) {
       const isLinked = r.kind === "linked";
-      const isAuto = r.source && r.source.startsWith("automation:");
-      const cls = isLinked ? "linked" : isAuto ? "auto" : "";
-      const icon = isLinked
-        ? `<div class="result-link-icon">🔗</div>`
-        : isAuto
-        ? `<div class="result-auto-icon">⚡</div>`
-        : `<div class="result-check">✓</div>`;
+      // Records are styled by system (Salesforce blue / NetSuite teal); integration-created ones look like any other
+      const isNs = sys === "Netsuite";
+      const cls = `sys-${isNs ? "ns" : "sf"}${isLinked ? " linked" : ""}`;
+      const icon = `<div class="result-sys-icon" title="${sys}">${isLinked ? "🔗" : isNs ? "NS" : "SF"}</div>`;
       const qtyChip = isLinked && r.quantity > 1
         ? `<span class="pill" style="margin-left:8px; background:#e6f5fc; color: var(--salesforce);">× ${r.quantity}</span>`
         : "";
-      const autoLine = isAuto && r.triggeredBy
-        ? `<div class="result-id" style="color:#a855f7;">⚡ Auto-created by <strong>${r.automation.label}</strong> — triggered by ${r.triggeredBy.label} "${r.triggeredBy.name}"</div>`
-        : "";
+      const autoLine = "";
       const linkedLine = isLinked
         ? `<div class="result-id" style="color: var(--salesforce);">🔗 Existing catalog record — linked, not created</div>`
         : "";
@@ -6542,7 +6619,7 @@ function renderTopbar(activeKey) {
             ${r.modeledAfter ? `<div class="result-id" style="color: var(--orange-dark);">⤷ Modeled after ${r.modeledAfter.label || ""} ${r.modeledAfter.name} (${r.modeledAfter.id})</div>` : ""}
             ${r.overrides && Object.keys(r.overrides).length ? `<div class="override-chip-list" style="margin-top: 6px;">${Object.entries(r.overrides).map(([f, v]) => `<span class="override-chip">${f}=${v || "—"}</span>`).join("")}</div>` : ""}
           </div>
-          <a class="btn btn-ghost btn-sm" href="${r.url}" target="_blank" rel="noopener">
+          <a class="btn btn-ghost btn-sm result-open" href="${r.url}" target="_blank" rel="noopener">
             ${openLabel}
           </a>
         </div>
@@ -6697,17 +6774,18 @@ function renderTopbar(activeKey) {
         ${r.jiraComment ? `
           <div class="jira-comment-card">
             <div style="display:flex; gap: 12px; align-items: flex-start;">
-              <div class="avatar">TDF</div>
+              <div class="avatar avatar-minion">${MINION_LOGO_SVG}</div>
               <div style="flex:1;">
                 <div style="font-weight: 700;">Test Data Factory bot</div>
                 <div class="meta">commented on <strong>${r.jiraKey}</strong> · ${formatDate(r.jiraComment.postedAt)}</div>
+                <a class="jira-comment-link" href="${jiraCommentUrl(r.jiraKey, r.jiraComment)}" target="_blank" rel="noopener">View comment in Jira ↗</a>
                 <div class="jira-comment-body">${renderJiraMarkup(r.jiraComment.body)}</div>
               </div>
             </div>
           </div>
         ` : ""}
 
-        ${r.status === "done" && r.records.length ? renderEmailCard(r) : ""}
+
 
         ${r.automationsRun && r.automationsRun.length ? `
           <div class="automations-card">
@@ -6750,7 +6828,7 @@ function renderTopbar(activeKey) {
         const items = bySystem[sys];
         return `
           <h4 style="margin: 16px 0 10px; color: var(--muted);">
-            <span class="pill ${sys === "Salesforce" ? "pill-sf" : "pill-ns"}">${sys}</span>
+            <span class="sys-head ${sys === "Salesforce" ? "sys-head-sf" : "sys-head-ns"}">${sys === "Salesforce" ? "Salesforce" : "NetSuite"}</span>
             <span style="margin-left: 8px;">${items.length} record${items.length === 1 ? "" : "s"}</span>
           </h4>
           ${items.map((rec) => renderResultCard(rec, sys)).join("")}

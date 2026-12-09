@@ -5,6 +5,7 @@
  *
  *  Date Modified       Modified By             Notes
  *  9 December 2026     Gracie Fogarty          Initial Development - connects the Test Data Factory page (tda_factory_page.html) to NetSuite: Jira read, Claude plan + chat, create, live progress, requests from NetSuite
+ *  9 December 2026     Gracie Fogarty          Team page v2 (their styling, Super Minion wording): minion chat avatar, NetSuite record tiles with progress, ticket link in the hero, no email card
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -43,7 +44,7 @@
                 order.map(function (k) {
                     return '<div class="side-group"><div class="side-tkey">' + esc(k) + '</div>' + groups[k].map(function (r) {
                         return '<a class="side-req ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
-                            '<span class="side-lbl" style="white-space:normal;line-height:1.3" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' + reqPill(r) + '</a>';
+                            '<span class="side-lbl" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' + reqPill(r) + '</a>';
                     }).join('') + '</div>';
                 }).join('') +
                 (list === null ? '<div class="side-empty">Loading requests…</div>' : (!list.length ? '<div class="side-empty">No requests yet.<br>Create your first one.</div>' : '')) +
@@ -93,8 +94,8 @@
         analyzeRunId = (analyzeRunId || 0) + 1; // stops the demo analysis timer
         var my = ++gen.analyze;
         var alive = function () { return my === gen.analyze && onView('analyze'); };
-        var foot = document.querySelector('.cart > p.card-sub:last-child');
-        if (foot) foot.textContent = 'Data is made in the NetSuite sandbox (SB2) only. Never in production.';
+        var avatar = $('claudeChatAvatar');
+        if (avatar && !avatar.innerHTML && typeof MINION_LOGO_SVG !== 'undefined') avatar.innerHTML = MINION_LOGO_SVG;
         var key = String(params.get('jira') || '').trim().toUpperCase();
         var st = { sid: params.get('id'), ticket: null, plan: null, busy: false };
 
@@ -104,14 +105,14 @@
         showAnalyzing(key || 'your request');
         var read = $('anStepRead'), rec = $('anStepRecommend');
         read.textContent = 'Reading Jira';
-        rec.textContent = 'Planning with Claude';
+        rec.textContent = 'Planning with Super Minion';
 
         function stepDone(el, text) { el.className = 'progress-step done'; el.textContent = '✓ ' + text; }
         function stop(title, sub, bubble) { if (alive()) showComingSoon(title, sub, bubble || 'Uh oh'); rec.className = 'progress-step'; rec.textContent = 'No plan yet'; }
         function setId() { if (st.sid && !params.get('id')) history.replaceState(null, '', '#analyze?id=' + st.sid + '&jira=' + encodeURIComponent(key)); }
         function onStep(r) {
             if (!alive() || r.status !== 'working') return;
-            var msg = r.text ? short(r.text, 160) : 'Claude is looking up customers, items and addresses…';
+            var msg = r.text ? short(r.text, 160) : 'Super Minion is looking up customers, items and addresses…';
             if ($('analysisPanel').style.display === 'none') $('anSub').textContent = msg;
             else typing(msg);
         }
@@ -128,7 +129,7 @@
                 if (t.readError) { stop(key + ' could not be read', t.readError); return; }
                 stepDone(read, 'Read ' + (t.acItems || []).length + ' acceptance criteria');
                 rec.className = 'progress-step active';
-                $('anSub').textContent = 'Claude is reading ' + key + ' and planning the test data…';
+                $('anSub').textContent = 'Super Minion is reading ' + key + ' and planning the test data…';
                 return TDA.planTicket(t, function (r) { st.sid = r.sessionId; setId(); onStep(r); })
                     .then(function (r) { if (alive()) { st.sid = r.sessionId; setId(); show(r); } })
                     .catch(function (e) { return planFileFallback(e); });
@@ -140,8 +141,8 @@
                 if (!alive()) return;
                 st.sid = r.sessionId; setId();
                 show(r);
-                chat('claude', 'Claude could not plan this just now (' + err.message + '). This is the saved plan for ' + key + '.');
-            }, function () { stop('Claude could not plan ' + key, err.message); });
+                chat('claude', 'Super Minion could not plan this just now (' + err.message + '). This is the saved plan for ' + key + '.');
+            }, function () { stop('Super Minion could not plan ' + key, err.message); });
         }
         function reopen(g) {
             if (!alive()) return;
@@ -157,9 +158,9 @@
                 var last = (g.chat || [])[(g.chat || []).length - 1];
                 if (last && last.role === 'assistant') { show({ status: 'message', text: '' }); history2(g.chat); return; }
                 rec.className = 'progress-step active';
-                $('anSub').textContent = 'Picking up where Claude left off…';
+                $('anSub').textContent = 'Picking up where Super Minion left off…';
                 return TDA.resumeClaude(st.sid, onStep).then(function (r) { if (alive()) { show(r); history2(g.chat); } })
-                    .catch(function (e) { stop('Claude could not finish this plan', e.message); });
+                    .catch(function (e) { stop('Super Minion could not finish this plan', e.message); });
             });
         }
 
@@ -176,10 +177,8 @@
             $('jSimNote').innerHTML = '';
             $('jRead').hidden = !t.summary;
             $('priorComments').innerHTML = '';
-            var head = document.querySelector('#claudeChat .claude-chat-head div span');
-            if (head) head.textContent = 'Planning your test data';
             $('claudeChatForm').hidden = false;
-            $('claudeChatInput').placeholder = 'Answer Claude, or ask for a change…';
+            $('claudeChatInput').placeholder = 'Answer Super Minion, or ask for a change…';
             if (r.status === 'plan') renderPlan(r);
             else { renderWaiting(); }
             if (r.status === 'message' && r.text) chat('claude', r.text);
@@ -194,13 +193,13 @@
         function renderWaiting() {
             st.plan = null;
             var acs = acItems();
-            $('acSub').textContent = acs.length ? 'Claude needs an answer before it can plan these.' : 'Claude needs an answer before it can plan.';
+            $('acSub').textContent = acs.length ? 'Super Minion needs an answer before it can plan these.' : 'Super Minion needs an answer before it can plan.';
             $('acList').innerHTML = acs.map(function (a, i) {
                 return '<div class="ac-block ac pending" data-ac-id="AC' + (i + 1) + '"><div class="ac-row-wrap"><label class="ac-row"><span class="cb yes">' + CHECK_SVG + '</span>' +
                     '<div class="ac-content t"><div class="ac-headline"><b class="ac-code">AC' + (i + 1) + '.</b> <span class="ac-text">' + esc(a) + '</span></div></div></label></div></div>';
             }).join('');
             scenarioCards(null);
-            $('cartList').innerHTML = '<li style="color:var(--muted);font-style:italic;">Waiting for Claude’s plan.</li>';
+            $('cartList').innerHTML = '<li style="color:var(--muted);font-style:italic;">Waiting for Super Minion’s plan.</li>';
             $('cartTotal').textContent = '0';
             $('generateBtn').disabled = true;
         }
@@ -213,7 +212,7 @@
             var review = r.acReview || (r.plan && r.plan.ac_review) || [];
             st.plan = { scenarios: scen, items: r.items || {} };
             var jiraAcs = acItems();
-            $('acSub').textContent = 'Claude checked ' + review.length + ' acceptance criteri' + (review.length === 1 ? 'on' : 'a') + ' and planned ' + scen.length + ' scenario' + (scen.length === 1 ? '' : 's') + '.';
+            $('acSub').textContent = 'Super Minion checked ' + review.length + ' acceptance criteri' + (review.length === 1 ? 'on' : 'a') + ' and planned ' + scen.length + ' scenario' + (scen.length === 1 ? '' : 's') + '.';
             $('acList').innerHTML = review.map(function (a, i) {
                 var covering = scen.filter(function (s) { return (s.covers_acs || []).indexOf(i + 1) >= 0; });
                 var flagged = a.verdict === 'flag';
@@ -273,7 +272,7 @@
         function typing(text) {
             var log = $('claudeChatLog'), t = log.querySelector('.typing');
             if (!t) { t = document.createElement('div'); t.className = 'chat-msg claude typing'; log.appendChild(t); }
-            t.textContent = text || 'Claude is thinking…';
+            t.textContent = text || 'Super Minion is thinking…';
             log.scrollTop = log.scrollHeight;
         }
         /** Earlier chat on reopen: the tester's messages (minus the long ticket prompt) and Claude's replies */
@@ -348,17 +347,26 @@
             return '<div class="stepl">' + dot + '<span>' + esc(x.t) + (x.ok && x.url ? ' · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">open record</a>' : '') + '</span></div>';
         }).join('');
     }
+    /** One line of step progress, shown with the records (the page hides its build-status list) */
+    function progressLine(s) {
+        var icon = { done: '✓', proc: '⏳', bad: '⚠️', next: '○' };
+        return '<div style="font-size:13px;color:var(--muted);margin:-4px 0 10px">' + runSteps(s).map(function (x) { return icon[x.state] + ' ' + esc(x.t); }).join(' · ') + '</div>';
+    }
+    function nsHead(count) {
+        return '<h3 class="sys-group-head" style="cursor:default"><span class="sys-head sys-head-ns">NetSuite</span>' +
+            '<span style="color:var(--muted);font-size:13px;font-weight:500;margin-left:8px">' + count + ' record' + (count === 1 ? '' : 's') + '</span></h3>';
+    }
     function runCards(s, many) {
         var st = TDA.runStatus(s), m = statusMeta(st.status);
         var docs = (s.documents || []).map(function (d) {
-            return renderResultCard({ label: d.type, name: d.tranid || '', id: 'Internal ID ' + d.id + (d.status ? ' · ' + d.status : '') + (d.error ? ' · ' + d.error : ''), url: d.url || '#' }, 'NetSuite');
+            return renderResultCard({ label: d.type, name: d.tranid || '', id: 'Internal ID ' + d.id + (d.status ? ' · ' + d.status : '') + (d.error ? ' · ' + d.error : ''), url: d.url || '#' }, 'Netsuite');
         }).join('');
         var checks = (s.checks || []).map(function (c) {
             return '<div style="font-size:13px;color:var(--muted);padding:3px 0">' + (c.pending ? '⏳' : c.pass ? '✅' : '❌') + ' ' + esc(c.check) + '</div>';
         }).join('');
-        return '<h3 style="margin:18px 0 10px"><span class="pill pill-ns">Netsuite</span> <span style="margin-left:6px">' + esc(many ? s.scenario : 'Records') + '</span> ' +
+        return '<h3 style="margin:18px 0 10px">' + esc(many ? s.scenario : 'Records') + ' ' +
             '<span class="pill ' + m.cls + '" style="margin-left:6px">' + m.icon + ' ' + esc(st.label) + '</span></h3>' +
-            '<p class="card-sub" style="margin:-4px 0 10px">' + esc(s.message || '') + '</p>' + docs + (checks ? '<div class="card" style="margin-top:10px"><b>Checks</b>' + checks + '</div>' : '');
+            '<p class="card-sub" style="margin:-4px 0 8px">' + esc(s.message || '') + '</p>' + progressLine(s) + docs + (checks ? '<div class="card" style="margin-top:10px"><b>Checks</b>' + checks + '</div>' : '');
     }
     var finished = function (s) { return (s.runs || [s]).every(function (r) { return r.open === false; }); };
 
@@ -386,7 +394,23 @@
         $('stepJira').style.display = 'none';
         $('heroDoneLine').style.display = 'none';
         $('actionBar').style.display = 'none';
-        $('jiraCard').innerHTML = ''; $('emailCard').innerHTML = ''; $('resultsBySystem').innerHTML = '';
+        $('jiraCard').innerHTML = ''; $('resultsBySystem').innerHTML = '';
+        if ($('emailCard')) $('emailCard').innerHTML = '';
+        if ($('resultSteps')) $('resultSteps').style.display = '';
+        if ($('buildStatus')) $('buildStatus').style.display = '';
+        var story = $('heroStory');
+        if (story) {
+            story.hidden = true;
+            loadRequests().then(function (l) {
+                var r = (l || []).find(function (x) { return x.sessionId === sid; });
+                if (!r || !r.ticket || my !== gen.results) return;
+                story.innerHTML = 'User Story <a target="_blank" rel="noopener"></a> · <span></span>';
+                story.querySelector('a').href = (typeof JIRA_BASE_URL !== 'undefined' ? JIRA_BASE_URL : '') + '/browse/' + encodeURIComponent(r.ticket);
+                story.querySelector('a').textContent = r.ticket;
+                story.querySelector('span').textContent = reqTitle(r);
+                story.hidden = false;
+            });
+        }
         $('stMinion').innerHTML = MINION_LOGO_SVG; $('stTrack').classList.remove('stopped');
         $('minionSay').textContent = 'Checking on your runs…';
         var sf = document.querySelector('[data-flow="sf"]'); if (sf) sf.style.opacity = '0.35';
@@ -411,8 +435,10 @@
             $('stepCreating').className = 'progress-step ' + (soStarted ? 'done' : 'active');
             $('stepLinking').className = 'progress-step ' + (!open ? 'done' : soStarted ? 'active' : '');
             $('resultsBySystem').innerHTML = (s.warning ? '<div class="failure-banner"><div class="failure-icon">⚠️</div><div><strong>Not every scenario was created.</strong><div class="card-sub" style="margin-top:4px">' + esc(s.warning) + '</div></div></div>' : '') +
-                runs.map(function (r) { return runCards(r, many); }).join('');
+                nsHead(docCount) + runs.map(function (r) { return runCards(r, many); }).join('');
             if (!finished(s)) return;
+            if ($('resultSteps')) $('resultSteps').style.display = 'none'; // all done: hide the step bar and the strolling minion, like the demo
+            if ($('buildStatus')) $('buildStatus').style.display = 'none';
             var failed = runs.some(function (r) { return r.stage === 'error'; });
             $('stTrack').classList.add('stopped');
             hero.classList.remove('working'); hero.classList.add('done');
