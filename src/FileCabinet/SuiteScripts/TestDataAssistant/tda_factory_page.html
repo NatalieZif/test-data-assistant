@@ -2224,7 +2224,7 @@ input::placeholder { color: var(--muted-2); }
 /* states */
 .rp-node.is-target { border-color: var(--orange); background: #fff8f2; box-shadow: 0 8px 24px rgba(244,116,34,0.22); }
 .rp-node.is-required { border-style: dashed; border-color: var(--orange); background: #fffaf6; }
-.rp-node.is-default { border-style: solid; border-color: #c8cfdc; background: #f8f9fb; box-shadow: none; }
+.rp-node.is-default:not(.is-target) { border-style: solid; border-color: #c8cfdc; background: #f8f9fb; box-shadow: none; }
 .rp-tag-default { background: #eef0f5; color: var(--ink-2); text-transform: none; letter-spacing: 0; font-size: 10px; }
 .rp-row-default { font-size: 12.5px; margin-top: 0; }
 /* On catalog tiles the three choices are listed top to bottom */
@@ -2235,7 +2235,7 @@ input::placeholder { color: var(--muted-2); }
   background: #f6f7fa; border: 1px solid var(--line); border-radius: var(--radius-sm);
   font-size: 12.5px; color: var(--ink-2);
 }
-.rp-node.is-existing { border-style: solid; border-color: #7cc4e6; background: #f5fbfe; box-shadow: none; }
+.rp-node.is-existing:not(.is-target) { border-style: solid; border-color: #7cc4e6; background: #f5fbfe; box-shadow: none; }
 .rp-node.is-dim { opacity: 0.45; }
 .rp-node.is-dim:hover { opacity: 0.9; }
 .rp-node.is-preview { opacity: 1; border-color: var(--orange); border-style: dashed; box-shadow: 0 0 0 4px rgba(244,116,34,0.12); }
@@ -5148,8 +5148,9 @@ function renderTopbar(activeKey) {
       let catalogSystem = "both";
 
       /* ---- Record path ----
-         pathTargets: records the user clicked. pathRec: per-record choice { mode: "create" | "select", qty, existingId }.
-         Required records are worked out from the targets; a record used "existing" needs nothing upstream. */
+         pathTargets: records the user clicked. pathRec: per-record choice { mode: "default" | "select" | "create", qty, existingId }.
+         Records start on "default". Required records are worked out from the targets; a specific existing record
+         ("select") needs nothing upstream, while defaults keep the chain visible. */
       const pathTargets = new Set();
       const pathRec = {};
       const isPathKey = (k) => !!RECORD_PATH.nodes[k];
@@ -5157,7 +5158,7 @@ function renderTopbar(activeKey) {
       const pathKeys = () => pathLanes().flatMap((l) => l.nodes);
       const pathName = (k) => RECORD_PATH.nodes[k].name;
       const pathSys = (k) => (k.startsWith("sf.") ? "Salesforce" : "NetSuite");
-      const pathMode = (k) => (pathRec[k] && pathRec[k].mode) || "create";
+      const pathMode = (k) => (pathRec[k] && pathRec[k].mode) || "default"; // every record starts on Default value
       function pathRequires(k) {
         const n = RECORD_PATH.nodes[k], visible = pathKeys();
         return n.requires.concat(catalogSystem === "both" ? n.requiresWithSf || [] : []).filter((r) => visible.includes(r));
@@ -5168,9 +5169,9 @@ function renderTopbar(activeKey) {
         const walk = (k) => pathRequires(k).forEach((r) => {
           if (out.has(r)) return;
           out.add(r);
-          if (!(honorExisting && pathMode(r) !== "create")) walk(r);
+          if (!(honorExisting && pathMode(r) === "select")) walk(r);
         });
-        if (!(honorExisting && pathMode(key) !== "create")) walk(key);
+        if (!(honorExisting && pathMode(key) === "select")) walk(key);
         return out;
       }
       /* Map key -> { role: "target" | "required", for: [target keys] } */
@@ -5461,6 +5462,7 @@ function renderTopbar(activeKey) {
           if (selections[d.key]) return;
           selections[d.key] = {
             qty: 1,
+            mode: "default",
             autoAddedFor: parentKey,
             autoReason: d.reason,
             autoRequired: !!d.required,
@@ -5477,7 +5479,7 @@ function renderTopbar(activeKey) {
             const key = card.dataset.key;
             if (selections[key]) delete selections[key];
             else {
-              selections[key] = { qty: 1 };
+              selections[key] = { qty: 1, mode: "default" }; // starts on Default value
               applyDependencies(key);
             }
             renderCatalog();
