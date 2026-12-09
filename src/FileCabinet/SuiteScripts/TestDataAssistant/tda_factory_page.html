@@ -2123,6 +2123,143 @@ input::placeholder { color: var(--muted-2); }
 .detail-actions { display: flex; gap: 10px; flex-shrink: 0; padding-top: 6px; }
 .detail-actions .btn { white-space: nowrap; }
 
+/* ---------- Record path (object catalog) ---------- */
+.record-path {
+  margin: 20px 0 8px;
+  padding: 20px 18px 16px;
+  background: #fff;
+  border: 1px solid #f1e4d8;
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(15,22,38,0.04);
+}
+.rp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 18px; }
+.rp-title { display: flex; gap: 14px; align-items: flex-start; }
+.rp-icon {
+  flex-shrink: 0;
+  width: 40px; height: 40px; border-radius: 11px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--grad-orange); color: #fff; font-size: 18px;
+  box-shadow: 0 6px 16px var(--orange-glow);
+}
+.rp-title h3 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+.rp-title p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+.rp-title p b { color: var(--orange-dark); }
+.rp-count { text-align: right; flex-shrink: 0; }
+.rp-count-num { font-size: 34px; font-weight: 800; line-height: 1; color: var(--orange-dark); letter-spacing: -0.02em; }
+.rp-count-label { margin-top: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+.rp-scroll {
+  overflow-x: auto;
+  padding: 14px 12px 16px;
+  background: linear-gradient(135deg, #fff6ef 0%, #fffaf6 60%, #fff 100%);
+  border: 1px solid #f6e3d4;
+  border-radius: 16px;
+}
+.rp-track { display: grid; column-gap: 16px; row-gap: 12px; }
+.rp-lane {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rp-lane.lane-sf    { background: #e9f1fb; color: #2f62a8; }
+.rp-lane.lane-nsom  { background: #e5f4ee; color: #23765b; }
+.rp-lane.lane-nsful { background: #efeafb; color: #6845c2; }
+
+.rp-cell { position: relative; padding-top: 10px; }
+.rp-cell.has-next::after {
+  content: "›";
+  position: absolute; right: -12px; top: calc(50% + 5px); transform: translateY(-50%);
+  font-size: 17px; font-weight: 700; color: #f0b892;
+  transition: color .15s;
+}
+.rp-cell.arrow-on::after { color: var(--orange); }
+.rp-flag {
+  position: absolute; top: 0; z-index: 2;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
+}
+.rp-flag-start { left: 8px; background: var(--orange); color: #fff; }
+.rp-flag-end   { right: -4px; background: var(--ink); color: #fff; }
+
+.rp-node {
+  position: relative;
+  width: 100%; min-height: 124px; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  padding: 22px 5px 12px;
+  background: #fff;
+  border: 2px solid #f6dcc8;
+  border-radius: 14px;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: transform .15s var(--ease), box-shadow .15s, border-color .15s, opacity .15s, background .15s;
+}
+.rp-node:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(244,116,34,0.14); border-color: #f2b98f; }
+.rp-node:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
+.rp-num { position: absolute; top: 7px; right: 8px; font: 700 10.5px var(--mono); color: var(--muted); }
+.rp-check {
+  position: absolute; top: 6px; left: 7px;
+  width: 17px; height: 17px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--orange); color: #fff; font-size: 11px; font-weight: 800;
+}
+.rp-chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 46px; height: 34px; padding: 0 8px;
+  border-radius: 10px;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.04em;
+}
+.lane-sf .rp-chip,    .rp-chip.lane-sf    { background: #e9f1fb; color: #2f62a8; }
+.lane-nsom .rp-chip,  .rp-chip.lane-nsom  { background: #e5f4ee; color: #23765b; }
+.lane-nsful .rp-chip, .rp-chip.lane-nsful { background: #efeafb; color: #6845c2; }
+.rp-name { font-size: 12.5px; font-weight: 700; color: var(--ink); text-align: center; line-height: 1.25; }
+.rp-tag {
+  font-size: 8.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 2px 6px; border-radius: 999px; white-space: nowrap;
+}
+.rp-tag-req { background: var(--orange-soft); color: var(--orange-dark); }
+.rp-tag-existing { background: #e6f5fc; color: var(--salesforce); text-transform: none; letter-spacing: 0; font-size: 10px; }
+
+/* states */
+.rp-node.is-target { border-color: var(--orange); background: #fff8f2; box-shadow: 0 8px 24px rgba(244,116,34,0.22); }
+.rp-node.is-required { border-style: dashed; border-color: var(--orange); background: #fffaf6; }
+.rp-node.is-existing { border-style: solid; border-color: #7cc4e6; background: #f5fbfe; box-shadow: none; }
+.rp-node.is-dim { opacity: 0.45; }
+.rp-node.is-dim:hover { opacity: 0.9; }
+.rp-node.is-preview { opacity: 1; border-color: var(--orange); border-style: dashed; box-shadow: 0 0 0 4px rgba(244,116,34,0.12); }
+
+.rp-foot { margin: 14px 2px 0; font-size: 13.5px; color: var(--muted); }
+
+/* Records in this request */
+.rp-selected { margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 16px; background: #fff; padding: 6px 18px; }
+.rp-selected h4 { margin: 12px 0 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.rp-row {
+  display: grid;
+  grid-template-columns: auto minmax(160px, 1fr) auto minmax(190px, 240px) 28px;
+  align-items: center; gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-2);
+}
+.rp-selected h4 + .rp-row { border-top: 0; }
+.rp-row .rp-chip { min-width: 52px; height: 34px; font-size: 12px; border-radius: 10px; }
+.rp-row-name { font-weight: 700; font-size: 14px; }
+.rp-row-role { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.rp-row-input .use-existing-input { padding: 6px 10px; }
+.rp-row-note { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.rp-qty { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.rp-qty input { width: 64px; padding: 5px 8px; font-size: 13px; }
+.rp-remove {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 1px solid var(--line); background: #fff; color: var(--muted);
+  font-size: 16px; line-height: 1; cursor: pointer;
+}
+.rp-remove:hover { color: var(--ink); border-color: var(--muted); }
+.other-records-head { margin: 28px 0 4px; }
+@media (max-width: 860px) {
+  .rp-row { grid-template-columns: auto 1fr 28px; }
+  .rp-row .catalog-mode-seg, .rp-row-input { grid-column: 2 / 4; }
+}
+
 /* "Request archived · Undo" toast */
 .archive-toast {
   position: fixed;
@@ -2954,8 +3091,8 @@ input::placeholder { color: var(--muted-2); }
           <div class="card">
             <h3>Pick from the object catalog</h3>
             <p class="card-sub" style="margin: 6px 0 16px;">
-              Choose which system(s) to target, then click an object to add it.
-              Create new records, or use an existing one by its Internal ID.
+              Choose which system(s) to target, then click the records you need. The records
+              they depend on light up and are added for you. Create new records, or use an existing one by its Internal ID.
             </p>
 
             <div class="seg-system" id="catalogSystemSeg" role="tablist" aria-label="Target system">
@@ -2964,6 +3101,10 @@ input::placeholder { color: var(--muted-2); }
               <button type="button" data-cat-sys="both" role="tab" class="on">☁️ + 🏢 Both</button>
             </div>
 
+            <div id="recordPath"></div>
+            <div id="pathSelected"></div>
+
+            <h3 class="other-records-head">Other records</h3>
             <div id="sfSection">
               <h4 style="margin: 12px 0 10px; color: var(--muted);">Salesforce</h4>
               <div class="catalog-grid" id="gridSf"></div>
@@ -3261,6 +3402,8 @@ const OBJECT_CATALOG = [
     help: "Firm Sales Order. The committed, revenue-recognizable order for a specific period, drawn from a BSO. This is what Boomi creates when an SF Opportunity closes won. FRs and IFs attach to this." },
   { key: "ns.fr",          system: "Netsuite",   label: "FR",            desc: "Fulfillment Request — warehouse ask against an FSO.",
     help: "Fulfillment Request. A request against an FSO telling the warehouse what to ship and when. Groups items into a shippable unit; an FR becomes one or more IFs when the warehouse acts on it." },
+  { key: "ns.edi",         system: "Netsuite",   label: "EDI Dispatch",  desc: "Sales Order of type EDI Dispatch — sends an order to a partner over EDI.",
+    help: "A Sales Order with Sales Order Type = EDI Dispatch. Used when an order is passed to a fulfillment partner over EDI." },
   { key: "ns.if",          system: "Netsuite",   label: "IF",            desc: "Item Fulfillment — actual shipment record for an FR.",
     help: "Item Fulfillment. The record of what actually shipped. Drives recognition of delivery milestones and is the typical trigger for invoicing." },
   { key: "ns.salesorder",  system: "Netsuite",   label: "Sales Order",   desc: "Generic sales order with items, quantities, and totals.",
@@ -3290,6 +3433,29 @@ function isSelectMode(catalogKey) {
    required: hard dependency (parent lookup); suggested: common
    companion the tester almost always wants.
    ============================================================= */
+/* Record path shown on the object catalog: lanes of record types in flow order.
+   requires: records that must exist before this one can be created (direct only; resolved transitively).
+   requiresWithSf: extra requirements when Salesforce is in scope (the NetSuite Opportunity comes from the SF Quote). */
+const RECORD_PATH = {
+  lanes: [
+    { id: "sf",    label: "Salesforce",                  system: "sf", nodes: ["sf.opportunity", "sf.quote"] },
+    { id: "nsom",  label: "NetSuite · Order management", system: "ns", nodes: ["ns.opportunity", "ns.dso", "ns.bso", "ns.siteopp", "ns.fso"] },
+    { id: "nsful", label: "NetSuite · Fulfillment",      system: "ns", nodes: ["ns.fr", "ns.edi", "ns.if"] },
+  ],
+  nodes: {
+    "sf.opportunity": { abbr: "OPP",  name: "Opportunity",         requires: [] },
+    "sf.quote":       { abbr: "QUO",  name: "Quote",               requires: ["sf.opportunity"] },
+    "ns.opportunity": { abbr: "OPP",  name: "Opportunity",         requires: [], requiresWithSf: ["sf.quote"] },
+    "ns.dso":         { abbr: "DSO",  name: "DSO",                 requires: ["ns.opportunity"] },
+    "ns.bso":         { abbr: "BSO",  name: "BSO",                 requires: ["ns.opportunity"] },
+    "ns.siteopp":     { abbr: "SITE", name: "Site Opportunity",    requires: ["ns.bso"] },
+    "ns.fso":         { abbr: "FSO",  name: "FSO",                 requires: ["ns.siteopp"] },
+    "ns.fr":          { abbr: "FUL",  name: "Fulfillment Request", requires: ["ns.fso"] },
+    "ns.edi":         { abbr: "EDI",  name: "EDI Dispatch",        requires: ["ns.fr"] },
+    "ns.if":          { abbr: "ITEM", name: "Item Fulfillment",    requires: ["ns.fr"] },
+  },
+};
+
 const DEPENDENCIES = {
   "sf.opportunity": [
     { key: "sf.account", required: true,  reason: "Opportunity needs a parent Account" },
@@ -4292,6 +4458,8 @@ function generateRecord(catalogKey, index) {
       name = `OPP-${100000 + Math.floor(Math.random() * 899999)}`; break;
     case "ns.dso":
       name = `DSO-${70000 + Math.floor(Math.random() * 29999)}`; break;
+    case "ns.edi":
+      name = `EDI-${80000 + Math.floor(Math.random() * 19999)}`; break;
     case "ns.purchaseorder":
       name = `PO-${10000 + Math.floor(Math.random() * 89999)}`; break;
     case "ns.revarrangement":
@@ -4947,8 +5115,220 @@ function renderTopbar(activeKey) {
       const selections = {};
       let catalogSystem = "both";
 
+      /* ---- Record path ----
+         pathTargets: records the user clicked. pathRec: per-record choice { mode: "create" | "select", qty, existingId }.
+         Required records are worked out from the targets; a record used "existing" needs nothing upstream. */
+      const pathTargets = new Set();
+      const pathRec = {};
+      const isPathKey = (k) => !!RECORD_PATH.nodes[k];
+      const pathLanes = () => RECORD_PATH.lanes.filter((l) => catalogSystem === "both" || l.system === catalogSystem);
+      const pathKeys = () => pathLanes().flatMap((l) => l.nodes);
+      const pathName = (k) => RECORD_PATH.nodes[k].name;
+      const pathSys = (k) => (k.startsWith("sf.") ? "Salesforce" : "NetSuite");
+      const pathMode = (k) => (pathRec[k] && pathRec[k].mode) || "create";
+      function pathRequires(k) {
+        const n = RECORD_PATH.nodes[k], visible = pathKeys();
+        return n.requires.concat(catalogSystem === "both" ? n.requiresWithSf || [] : []).filter((r) => visible.includes(r));
+      }
+      /* Everything needed for key (not counting key), stopping at records used "existing" */
+      function pathClosure(key, honorExisting) {
+        const out = new Set();
+        const walk = (k) => pathRequires(k).forEach((r) => {
+          if (out.has(r)) return;
+          out.add(r);
+          if (!(honorExisting && pathMode(r) === "select")) walk(r);
+        });
+        if (!(honorExisting && pathMode(key) === "select")) walk(key);
+        return out;
+      }
+      /* Map key -> { role: "target" | "required", for: [target keys] } */
+      function pathIncluded() {
+        const out = new Map(), visible = pathKeys();
+        [...pathTargets].filter((t) => visible.includes(t)).forEach((t) => out.set(t, { role: "target", for: [] }));
+        [...pathTargets].filter((t) => visible.includes(t)).forEach((t) => {
+          pathClosure(t, true).forEach((r) => {
+            if (!out.has(r)) out.set(r, { role: "required", for: [t] });
+            else if (out.get(r).role === "required") out.get(r).for.push(t);
+          });
+        });
+        return out;
+      }
+      const validExistingId = (k, id) => id && !(k.startsWith("ns.") && !/^\d+$/.test(id));
+      /* Write the path's records into the shared selections (in path order) so summary + Generate see them */
+      function syncPathSelections() {
+        Object.keys(selections).forEach((k) => { if (isPathKey(k)) delete selections[k]; });
+        const inc = pathIncluded();
+        pathKeys().forEach((k) => {
+          const info = inc.get(k);
+          if (!info) return;
+          const rec = pathRec[k] || {};
+          const sel = { qty: Math.max(1, Number(rec.qty) || 1), fromPath: true };
+          if (pathMode(k) === "select") {
+            sel.mode = "select";
+            sel.linkedItems = validExistingId(k, (rec.existingId || "").trim()) ? [{ productId: rec.existingId.trim(), qty: 1 }] : [];
+          }
+          if (info.role === "required") {
+            sel.autoAddedFor = info.for[0];
+            sel.autoReason = `Required to create ${pathName(info.for[0])}`;
+            sel.autoRequired = true;
+          }
+          selections[k] = sel;
+        });
+        return inc;
+      }
+
+      function renderPath() {
+        const host = document.getElementById("recordPath");
+        const lanes = pathLanes();
+        if (!lanes.length) { host.innerHTML = ""; document.getElementById("pathSelected").innerHTML = ""; return; }
+        const keys = lanes.flatMap((l) => l.nodes);
+        const inc = pathIncluded();
+        const any = inc.size > 0;
+        const ends = any ? [...keys].reverse().find((k) => inc.has(k)) : keys[keys.length - 1];
+        const scope = catalogSystem === "both" ? "Salesforce + NetSuite" : catalogSystem === "sf" ? "Salesforce" : "NetSuite";
+        const first = keys[0], last = keys[keys.length - 1];
+        let n = 0;
+        host.innerHTML = `
+          <section class="record-path" aria-label="Potential test record path">
+            <div class="rp-top">
+              <div class="rp-title">
+                <span class="rp-icon" aria-hidden="true">✦</span>
+                <div>
+                  <h3>Potential test record path</h3>
+                  <p>For <b>${scope}</b>: ${pathSys(first)} ${pathName(first)} → ${pathSys(last)} ${pathName(last)}</p>
+                </div>
+              </div>
+              <div class="rp-count">
+                <div class="rp-count-num">${any ? inc.size : keys.length}</div>
+                <div class="rp-count-label">${any ? `record${inc.size === 1 ? "" : "s"} in this request` : "possible records"}</div>
+              </div>
+            </div>
+            <div class="rp-scroll">
+              <div class="rp-track" style="grid-template-columns: repeat(${keys.length}, minmax(74px, 1fr));">
+                ${lanes.map((l) => `<div class="rp-lane lane-${l.id}" style="grid-column: span ${l.nodes.length};">${l.label}</div>`).join("")}
+                ${lanes.map((l) => l.nodes.map((k) => {
+                  n += 1;
+                  const info = inc.get(k);
+                  const existing = info && pathMode(k) === "select";
+                  const state = (!info ? (any ? "is-dim" : "") : info.role === "target" ? "is-target" : "is-required") + (existing ? " is-existing" : "");
+                  const next = keys[keys.indexOf(k) + 1];
+                  const arrowOn = info && next && inc.has(next);
+                  const tag = existing ? '<span class="rp-tag rp-tag-existing">🔗 Existing</span>'
+                    : info && info.role === "required" ? `<span class="rp-tag rp-tag-req" title="Required to create ${info.for.map(pathName).join(", ")}">Required</span>` : "";
+                  const flag = k === first ? '<span class="rp-flag rp-flag-start">Start</span>'
+                    : k === ends ? `<span class="rp-flag rp-flag-end">${any ? "Ends here" : "Could end here"}</span>` : "";
+                  return `
+                    <div class="rp-cell ${next ? "has-next" : ""} ${arrowOn ? "arrow-on" : ""}">
+                      ${flag}
+                      <button type="button" class="rp-node lane-${l.id} ${state}" data-path-node="${k}" aria-pressed="${info && info.role === "target" ? "true" : "false"}"
+                        title="${escapeAttr((catalogByKey(k) || {}).desc || pathName(k))}">
+                        <span class="rp-num">${String(n).padStart(2, "0")}</span>
+                        ${info && info.role === "target" ? '<span class="rp-check" aria-hidden="true">✓</span>' : ""}
+                        <span class="rp-chip">${RECORD_PATH.nodes[k].abbr}</span>
+                        <span class="rp-name">${pathName(k)}</span>
+                        ${tag}
+                      </button>
+                    </div>`;
+                }).join("")).join("")}
+              </div>
+            </div>
+            <p class="rp-foot">${any
+              ? "Click another record to add it, or a selected one to remove it. Records marked Required are needed to create what you picked."
+              : "Click the record you need. The records required to create it light up and are added for you."}</p>
+          </section>
+        `;
+        host.querySelectorAll("[data-path-node]").forEach((btn) => {
+          const k = btn.dataset.pathNode;
+          btn.onclick = () => {
+            if (pathTargets.has(k)) pathTargets.delete(k);
+            else pathTargets.add(k);
+            renderCatalog();
+          };
+          // hover: preview what this record needs
+          btn.onmouseenter = () => {
+            const need = pathClosure(k, true);
+            host.querySelectorAll("[data-path-node]").forEach((b) => b.classList.toggle("is-preview", need.has(b.dataset.pathNode)));
+            btn.classList.add("is-hover-src");
+          };
+          btn.onmouseleave = () => host.querySelectorAll("[data-path-node]").forEach((b) => b.classList.remove("is-preview", "is-hover-src"));
+        });
+        renderPathSelected(inc, keys);
+      }
+
+      /* "Records in this request": per record, create new (qty) or use existing (Internal ID) */
+      function renderPathSelected(inc, keys) {
+        const host = document.getElementById("pathSelected");
+        const rows = keys.filter((k) => inc.has(k));
+        if (!rows.length) { host.innerHTML = ""; return; }
+        host.innerHTML = `
+          <div class="rp-selected">
+            <h4>Records in this request</h4>
+            ${rows.map((k) => {
+              const info = inc.get(k), rec = pathRec[k] || {}, mode = pathMode(k);
+              const lane = RECORD_PATH.lanes.find((l) => l.nodes.includes(k)).id;
+              const o = catalogByKey(k) || { label: pathName(k), system: pathSys(k) };
+              return `
+                <div class="rp-row" data-path-row="${k}">
+                  <span class="rp-chip lane-${lane}">${RECORD_PATH.nodes[k].abbr}</span>
+                  <div class="rp-row-main">
+                    <div class="rp-row-name">${pathSys(k)} ${pathName(k)}</div>
+                    <div class="rp-row-role">${info.role === "target" ? "Selected" : `Required to create ${info.for.map(pathName).join(", ")}`}</div>
+                  </div>
+                  <div class="catalog-mode-seg" style="margin-top:0">
+                    <button type="button" data-path-mode="${k}" data-mode="create" class="${mode === "create" ? "on" : ""}">+ Create new</button>
+                    <button type="button" data-path-mode="${k}" data-mode="select" class="${mode === "select" ? "on" : ""}">🔗 Use existing</button>
+                  </div>
+                  <div class="rp-row-input">
+                    ${mode === "select"
+                      ? `<input type="text" class="use-existing-input" data-path-id="${k}" value="${escapeAttr(rec.existingId || "")}" placeholder="Paste an Internal ID" autocomplete="off" spellcheck="false" aria-label="${escapeAttr(o.label)} Internal ID" />
+                         <div class="rp-row-note" data-path-note="${k}">${existingNote(o, rec.existingId)}</div>`
+                      : `<label class="rp-qty">Qty <input type="number" min="1" max="20" value="${Math.max(1, Number(rec.qty) || 1)}" data-path-qty="${k}" /></label>`}
+                  </div>
+                  ${info.role === "target"
+                    ? `<button type="button" class="rp-remove" data-path-remove="${k}" title="Remove ${escapeAttr(pathName(k))}" aria-label="Remove ${escapeAttr(pathName(k))}">×</button>`
+                    : '<span class="rp-remove-spacer"></span>'}
+                </div>`;
+            }).join("")}
+          </div>
+        `;
+        host.querySelectorAll("[data-path-mode]").forEach((b) => {
+          b.onclick = () => {
+            const k = b.dataset.pathMode;
+            pathRec[k] = { ...(pathRec[k] || {}), mode: b.dataset.mode };
+            renderCatalog();
+            if (b.dataset.mode === "select") document.querySelector(`[data-path-id="${k}"]`)?.focus();
+          };
+        });
+        host.querySelectorAll("[data-path-remove]").forEach((b) => {
+          b.onclick = () => { pathTargets.delete(b.dataset.pathRemove); renderCatalog(); };
+        });
+        // typing: update in place so the cursor stays put
+        host.querySelectorAll("[data-path-qty]").forEach((inp) => {
+          inp.oninput = () => {
+            const k = inp.dataset.pathQty;
+            pathRec[k] = { ...(pathRec[k] || {}), qty: Math.max(1, Math.min(20, Number(inp.value) || 1)) };
+            syncPathSelections();
+            refreshCatalogSummary();
+          };
+        });
+        host.querySelectorAll("[data-path-id]").forEach((inp) => {
+          inp.oninput = () => {
+            const k = inp.dataset.pathId;
+            pathRec[k] = { ...(pathRec[k] || {}), existingId: inp.value };
+            const note = host.querySelector(`[data-path-note="${k}"]`);
+            if (note) note.innerHTML = existingNote(catalogByKey(k) || { label: pathName(k), system: pathSys(k) }, inp.value);
+            syncPathSelections();
+            refreshCatalogSummary();
+          };
+          inp.onkeydown = (e) => { if (e.key === "Enter") e.preventDefault(); };
+        });
+      }
+
       function renderCatalog() {
-        const creatable = OBJECT_CATALOG.filter((o) => o.mode !== "select");
+        syncPathSelections();
+        renderPath();
+        // records on the path are picked there; the tiles are everything else
+        const creatable = OBJECT_CATALOG.filter((o) => o.mode !== "select" && !isPathKey(o.key));
         const sf = creatable.filter((o) => o.system === "Salesforce");
         const ns = creatable.filter((o) => o.system === "Netsuite");
         document.getElementById("gridSf").innerHTML = sf.map(catalogCard).join("");
@@ -4959,6 +5339,7 @@ function renderTopbar(activeKey) {
           if (catalogSystem === "sf" && k.startsWith("ns.")) delete selections[k];
           if (catalogSystem === "ns" && k.startsWith("sf.")) delete selections[k];
         });
+        [...pathTargets].forEach((k) => { if (!pathKeys().includes(k)) pathTargets.delete(k); });
         wireCatalogCards();
         refreshCatalogSummary();
       }
@@ -5043,6 +5424,7 @@ function renderTopbar(activeKey) {
         deps.forEach((d) => {
           if (catalogSystem === "sf" && !d.key.startsWith("sf.")) return;
           if (catalogSystem === "ns" && !d.key.startsWith("ns.")) return;
+          if (isPathKey(d.key)) { if (d.required) pathTargets.add(d.key); return; }
           if (selections[d.key]) return;
           selections[d.key] = {
             qty: 1,
