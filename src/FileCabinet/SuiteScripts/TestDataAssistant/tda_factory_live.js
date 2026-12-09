@@ -45,7 +45,8 @@
         var c = sideMine ? mineReqs : reqs;
         function draw(list) {
             var groups = {}, order = [];
-            (list || []).forEach(function (r) { var k = r.ticket || 'Ad-hoc'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
+            var active = (list || []).filter(function (r) { return !isArchived(r.sessionId); }); // archived ones live in the library
+            active.forEach(function (r) { var k = r.ticket || 'Ad-hoc'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(r); });
             host.innerHTML = '<button class="side-new" onclick="location.hash=\'#new\'">＋ New request</button>' +
                 '<div class="side-heading-row"><h4>Recent requests</h4><a class="side-see-all" href="#library">See all →</a></div>' +
                 '<div class="seg-system" role="tablist" aria-label="Whose requests" style="margin:0 6px 10px;padding:3px;gap:3px">' +
@@ -53,12 +54,16 @@
                     return '<button type="button" role="tab" data-side-filter="' + b[0] + '" aria-selected="' + b[2] + '" class="' + (b[2] ? 'on' : '') + '" style="padding:5px 12px;font-size:12px">' + b[1] + '</button>';
                 }).join('') + '</div>' +
                 order.map(function (k) {
-                    return '<div class="side-group"><div class="side-tkey">' + esc(k) + '</div>' + groups[k].map(function (r) {
+                    var rows = groups[k].map(function (r) {
                         return '<a class="side-req ' + (r.sessionId === activeId ? 'on' : '') + '" href="' + reqHref(r) + '"><span class="side-num">#' + esc(r.sessionId) + '</span>' +
-                            '<span class="side-lbl" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' + reqPill(r) + '</a>';
-                    }).join('') + '</div>';
+                            '<span class="side-lbl" title="' + esc(reqTitle(r)) + '">' + esc(short(reqTitle(r), 32)) + '</span>' +
+                            sidebarPill(reqPill(r), r.sessionId, TDA.requestStatus(r).status === 'done') + '</a>';
+                    });
+                    var hasActive = groups[k].some(function (r) { return r.sessionId === activeId; });
+                    return sidebarGroup(k === 'Ad-hoc' ? '__adhoc' : k, k, rows, hasActive);
                 }).join('') +
-                (list === null ? '<div class="side-empty">Loading requests…</div>' : (!list.length ? '<div class="side-empty">' + (sideMine ? 'You have no requests yet.' : 'No requests yet.') + '<br>Create your first one.</div>' : '')) +
+                (list === null ? '<div class="side-empty">Loading requests…</div>' : (!active.length ? '<div class="side-empty">' +
+                    (list.length ? 'No active requests.<br>Archived ones are under See all.' : (sideMine ? 'You have no requests yet.' : 'No requests yet.') + '<br>Create your first one.') + '</div>' : '')) +
                 (c.error ? '<div class="side-empty">Could not load requests: ' + esc(c.error) + '</div>' : '');
             host.querySelectorAll('[data-side-filter]').forEach(function (b) {
                 b.onclick = function () {
@@ -77,7 +82,7 @@
         var host = $('priorTicketsCard');
         if (!host) return;
         loadRequests().then(function (list) {
-            var withTicket = list.filter(function (r) { return r.ticket; }).slice(0, 6);
+            var withTicket = list.filter(function (r) { return r.ticket && !isArchived(r.sessionId); }).slice(0, 6);
             host.innerHTML = withTicket.length ? '<div class="prior-tickets-head"><h4>Pick up where you left off</h4><a href="#library">See all →</a></div><div class="prior-tickets-row">' +
                 withTicket.map(function (r) {
                     return '<a class="prior-ticket-chip" href="' + reqHref(r) + '"><span class="prior-ticket-key">' + esc(r.ticket) + '</span><span class="prior-ticket-title" title="' + esc(reqTitle(r)) + '">' + esc(reqTitle(r)) + '</span>' +
@@ -386,6 +391,37 @@
             '<span class="pill ' + m.cls + '" style="margin-left:6px">' + m.icon + ' ' + esc(st.label) + '</span></h3>' +
             '<p class="card-sub" style="margin:-4px 0 8px">' + esc(s.message || '') + '</p>' + progressLine(s) + docs + (checks ? '<div class="card" style="margin-top:10px"><b>Checks</b>' + checks + '</div>' : '');
     }
+    /** Acceptance criteria → records built for them. plan = get_request reply (scenarios with covers_acs), may be null */
+    function acCoverage(s, plan) {
+        var review = (s && s.acReview && s.acReview.length ? s.acReview : (plan && plan.acReview)) || [];
+        var runs = (s && (s.runs || [s])) || [], many = runs.length > 1;
+        var scen = (plan && plan.scenarios) || [], planRuns = (plan && plan.runs) || [];
+        function scenarioOf(run, i) {
+            var byName = scen.filter(function (x) { return x.name && x.name === run.scenario; })[0];
+            if (byName) return byName;
+            var pr = planRuns.filter(function (x) { return x.runId === run.runId; })[0];
+            return scen[pr ? pr.index : i] || null;
+        }
+        return review.map(function (a, i) {
+            var n = i + 1;
+            // runs whose scenario proves this AC; without plan details, a single scenario covers every AC
+            var covering = runs.filter(function (run, ri) {
+                var sc = scenarioOf(run, ri);
+                return sc ? (sc.covers_acs || []).indexOf(n) >= 0 : !scen.length;
+            });
+            var groups = covering.map(function (run) {
+                var ri = runs.indexOf(run);
+                return {
+                    title: many ? String.fromCharCode(65 + ri) + '. ' + (run.scenario || 'Scenario') : '',
+                    records: (run.documents || []).map(function (d) { return { system: 'Netsuite', label: d.type, name: d.tranid || ('Internal ID ' + d.id), url: d.url || '#' }; })
+                };
+            });
+            var docs = groups.reduce(function (x, g) { return x + g.records.length; }, 0);
+            var open = covering.some(function (run) { return run.open !== false; });
+            var state = a.verdict === 'flag' ? 'flag' : a.verdict === 'verify' ? 'check' : docs ? 'covered' : open ? 'building' : 'missing';
+            return { code: 'AC' + n, text: a.ac, state: state, note: a.verdict === 'build' ? '' : a.note, groups: groups };
+        });
+    }
     var finished = function (s) { return (s.runs || [s]).every(function (r) { return r.open === false; }); };
 
     // ---- Salesforce (hackathon demo): existing staging records linked per ticket; nothing is created in Salesforce ----
@@ -452,6 +488,13 @@
         $('heroDoneLine').style.display = 'none';
         $('actionBar').style.display = 'none';
         $('jiraCard').innerHTML = ''; $('resultsBySystem').innerHTML = '';
+        if ($('acCoverage')) $('acCoverage').innerHTML = '';
+        var plan = null, lastStatus = null; // plan: which scenario covers which AC (read once)
+        TDA.getRequest(sid).then(function (g) {
+            if (my !== gen.results) return;
+            plan = g;
+            if (lastStatus && $('acCoverage')) $('acCoverage').innerHTML = renderAcCoverage(acCoverage(lastStatus, plan));
+        }).catch(function () { /* the map falls back to the AC review in each status reply */ });
         if ($('emailCard')) $('emailCard').innerHTML = '';
         if ($('resultSteps')) $('resultSteps').style.display = '';
         if ($('buildStatus')) $('buildStatus').style.display = '';
@@ -500,6 +543,8 @@
             var soStarted = runs.some(function (r) { return r.bsoId; });
             $('stepCreating').className = 'progress-step ' + (soStarted ? 'done' : 'active');
             $('stepLinking').className = 'progress-step ' + (!open ? 'done' : soStarted ? 'active' : '');
+            lastStatus = s;
+            if ($('acCoverage')) $('acCoverage').innerHTML = renderAcCoverage(acCoverage(s, plan));
             $('resultsBySystem').innerHTML = (s.warning ? '<div class="failure-banner"><div class="failure-icon">⚠️</div><div><strong>Not every scenario was created.</strong><div class="card-sub" style="margin-top:4px">' + esc(s.warning) + '</div></div></div>' : '') +
                 sfBlock(sfTicket) + nsHead(docCount) + runs.map(function (r) { return runCards(r, many); }).join('');
             if (!finished(s)) return;
@@ -538,15 +583,24 @@
     initFns.library = function () {
         var host = $('libraryList'), box = $('searchBox');
         box.value = '';
+        function row(r, archived) {
+            var action = archived
+                ? '<button type="button" class="btn btn-ghost btn-sm" onclick="archiveRequest(event, \'' + esc(r.sessionId) + '\', false)">Restore</button>'
+                : '<a class="btn btn-ghost btn-sm" href="' + reqHref(r) + '">Open</a>';
+            return '<div class="library-row" onclick="location.hash=\'' + reqHref(r) + '\'"><div><div class="title">' + esc(reqTitle(r)) + '</div><div class="sub">#' + esc(r.sessionId) + ' · ' + esc(r.owner || '') + '</div></div>' +
+                '<div>' + (r.ticket ? '<span class="pill pill-orange">' + esc(r.ticket) + '</span>' : '<span class="pill">Ad-hoc</span>') + '</div><div>' + reqPill(r) + '</div>' +
+                '<div>' + (r.runs || []).length + '</div><div class="sub">' + esc(r.created ? formatDate(r.created) : '') + '</div><div>' + action + '</div></div>';
+        }
         function draw(list, q) {
             var rows = (list || []).filter(function (r) { return !q || (r.ticket + ' ' + reqTitle(r) + ' #' + r.sessionId).toLowerCase().indexOf(q.toLowerCase()) >= 0; });
             if (!rows.length) { host.innerHTML = '<div class="empty"><h3>' + (list ? 'No requests found' : 'Loading…') + '</h3><p>' + (reqs.error ? esc(reqs.error) : 'Try a different search, or create a new request.') + '</p></div>'; return; }
-            host.innerHTML = '<div class="library-table"><div class="library-row head"><div>Request</div><div>Jira</div><div>Status</div><div>Scenarios</div><div>Created</div><div></div></div>' +
-                rows.map(function (r) {
-                    return '<div class="library-row" onclick="location.hash=\'' + reqHref(r) + '\'"><div><div class="title">' + esc(reqTitle(r)) + '</div><div class="sub">#' + esc(r.sessionId) + ' · ' + esc(r.owner || '') + '</div></div>' +
-                        '<div>' + (r.ticket ? '<span class="pill pill-orange">' + esc(r.ticket) + '</span>' : '<span class="pill">Ad-hoc</span>') + '</div><div>' + reqPill(r) + '</div>' +
-                        '<div>' + (r.runs || []).length + '</div><div class="sub">' + esc(r.created ? formatDate(r.created) : '') + '</div><div><a class="btn btn-ghost btn-sm" href="' + reqHref(r) + '">Open</a></div></div>';
-                }).join('') + '</div>';
+            var active = rows.filter(function (r) { return !isArchived(r.sessionId); });
+            var archived = rows.filter(function (r) { return isArchived(r.sessionId); });
+            host.innerHTML = (active.length
+                ? '<div class="library-table"><div class="library-row head"><div>Request</div><div>Jira</div><div>Status</div><div>Scenarios</div><div>Created</div><div></div></div>' +
+                    active.map(function (r) { return row(r, false); }).join('') + '</div>'
+                : '<div class="empty"><h3>No active requests</h3><p>' + (q ? 'Only archived requests match this search.' : 'Everything here is archived.') + '</p></div>') +
+                archivedSectionHtml(archived.map(function (r) { return { key: r.ticket, html: row(r, true) }; }), !!q);
         }
         draw(reqs.list, '');
         loadRequests(true).then(function (l) { draw(l, box.value); });
@@ -563,18 +617,15 @@
             if (!(g.runs || []).length) { location.hash = '#analyze?id=' + sid + '&jira=' + encodeURIComponent(g.ticket || ''); return; }
             var head = function (s) {
                 var st = TDA.requestStatus({ runs: s ? s.runs : g.runs, stage: g.stage }), m = statusMeta(st.status);
-                var review = (s && s.acReview) || g.acReview || [];
-                return '<div class="row-between" style="margin-bottom:20px"><div><h1>' + esc(reqTitle(g)) + '</h1><div class="row" style="margin-top:8px;color:var(--muted);font-size:14px">' +
-                    '<span><strong>#' + esc(sid) + '</strong></span>' + (g.ticket ? '<span>·</span><span class="pill pill-orange">' + esc(g.ticket) + '</span>' : '') +
-                    '<span>·</span><span class="pill ' + m.cls + '">' + m.icon + ' ' + esc(st.label) + '</span></div></div>' +
-                    '<div class="row"><a class="btn btn-ghost" href="#library">← Library</a><a class="btn btn-ghost" href="#results?id=' + esc(sid) + '">Build status</a>' +
+                return '<div class="detail-head"><div class="detail-head-main"><h1>' + esc(reqTitle(g)) + '</h1><div class="detail-meta">' +
+                    '<span><strong>#' + esc(sid) + '</strong></span><span class="detail-pills"><span class="pill ' + m.cls + '">' + m.icon + ' ' + esc(st.label) + '</span>' +
+                    (g.ticket ? '<span class="pill pill-orange">' + esc(g.ticket) + '</span>' : '') + '</span></div></div>' +
+                    '<div class="detail-actions"><a class="btn btn-ghost" href="#library">← Library</a><a class="btn btn-ghost" href="#results?id=' + esc(sid) + '">Build status</a>' +
                     (g.ticket ? '<a class="btn btn-primary" href="#analyze?jira=' + encodeURIComponent(g.ticket) + '">+ Request more data</a>' : '') + '</div></div>' +
                     (st.status === 'running' ? '<div class="running-banner"><div class="spinner" style="width:18px;height:18px;border-width:2px;margin:0"></div><div><strong>Still running.</strong><div class="card-sub" style="margin-top:4px">You can close this page: NetSuite keeps going and this page updates when you come back.</div></div></div>' : '') +
                     (g.warning ? '<div class="failure-banner"><div class="failure-icon">⚠️</div><div><strong>Not every scenario was created.</strong><div class="card-sub" style="margin-top:4px">' + esc(g.warning) + '</div></div></div>' : '') +
-                    (review.length ? '<div class="card" style="margin-bottom:20px"><h3 style="margin-bottom:10px">Acceptance criteria</h3>' + review.map(function (a, i) {
-                        var v = { build: ['pill-good', 'We build it'], verify: ['pill-ns', 'We check it'], flag: ['pill-warn', 'Not testable'] }[a.verdict] || ['', a.verdict];
-                        return '<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="ac-label">AC' + (i + 1) + ' <span class="pill ' + v[0] + '" style="font-size:10px">' + esc(v[1]) + '</span></div><div>' + esc(a.ac) + '</div><div class="card-sub" style="font-size:13px">' + esc(a.note) + '</div></div>';
-                    }).join('') + '</div>' : '');
+                    // Acceptance criteria → the records built for each (needs the run status, so not on the first paint)
+                    (s ? renderAcCoverage(acCoverage(s, g)) : '');
             };
             host.innerHTML = head(null) + '<div class="empty"><p>Checking the runs…</p></div>';
             (function poll() {
