@@ -24,6 +24,7 @@
  *  9 December 2026     Gracie Fogarty          BZN-854: create makes the plan's purchase orders (and receipts) with a closed TDA Run each; DSO only started for Opportunity runs
  *  9 December 2026     Gracie Fogarty          create passes the request's ticket to the Main Opp (PO number TDA-<ticket>, Salesforce opp name)
  *  9 December 2026     Gracie Fogarty          archive_request: archive / restore marks the TDA Request inactive / active; an archived request cannot create records
+ *  9 December 2026     Gracie Fogarty          Served page gets the signed-in user (window.TDA_USER: name, email, initials) for the top-right avatar
  */
 define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_jira', './tda_plan', './tda_store', './tda_advance', './tda_purchase_orders'],
     (runtime, url, error, log, file, encode, claude, lookups, opportunity, runner, jira, plans, store, advancer, purchaseOrders) => {
@@ -53,6 +54,22 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
             pageFile: 'custscript_tda_page_file'
         };
 
+        /** "Gracie Fogarty" -> "GF"; drops an employee-number prefix and reads "Last, First" */
+        const userInitials = (name) => {
+            let n = String(name || '').replace(/^\s*\d+\s+/, '').trim();
+            if (n.indexOf(',') > 0) n = n.split(',').slice(1).join(' ') + ' ' + n.split(',')[0];
+            const parts = n.split(/\s+/).filter((p) => /[A-Za-z]/.test(p));
+            if (!parts.length) return '';
+            return (parts[0].charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+        };
+
+        /** The signed-in user as a script tag for the page (the deployment runs as Administrator; getCurrentUser is still the person) */
+        const userScript = () => {
+            const u = runtime.getCurrentUser();
+            const data = { id: u.id, name: u.name || '', email: u.email || '', initials: userInitials(u.name) };
+            return '<script>window.TDA_USER = ' + JSON.stringify(data).replace(/</g, '\\u003c') + ';</script>';
+        };
+
         /** Load the page from the File Cabinet (path or internal ID), inline its tool scripts, and point it at this deployment */
         const renderPage = (pageKey) => {
             const s = runtime.getCurrentScript();
@@ -61,7 +78,7 @@ define(['N/runtime', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_c
             const html = file.load({ id: id }).getContents()
                 .replace(INCLUDE, (m, name) => file.load({ id: TOOL_FOLDER.slice(1) + name }).getContents());
             const selfUrl = url.resolveScript({ scriptId: s.id, deploymentId: s.deploymentId });
-            return html.replace(URL_PLACEHOLDER, selfUrl);
+            return html.replace(URL_PLACEHOLDER, selfUrl).replace(/<\/head>/i, (m) => userScript() + m);
         };
 
         /** The skill Claude follows, read fresh on every Claude call so File Cabinet edits apply at once */

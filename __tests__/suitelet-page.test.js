@@ -2,8 +2,10 @@
  * Page serving: the Suitelet loads its HTML from the File Cabinet file named by custscript_tda_page_file.
  */
 const mockParams = {};
+const mockUser = { id: 42, name: 'Gracie Fogarty', email: 'tester@example.com' };
 jest.mock('N/runtime', () => ({
     envType: 'SANDBOX', EnvType: { PRODUCTION: 'PRODUCTION' },
+    getCurrentUser: () => mockUser,
     getCurrentScript: () => ({ id: 'customscript_tda_sl_assistant', deploymentId: 'customdeploy_tda_sl_assistant', getParameter: ({ name }) => mockParams[name] })
 }), { virtual: true });
 jest.mock('N/file', () => ({ load: jest.fn(() => ({ getContents: () => "<script>var SUITELET_URL='{{TDA_SUITELET_URL}}';</script>" })) }), { virtual: true });
@@ -84,6 +86,25 @@ test('?page=factory serves the Test Data Factory page with its tool scripts inli
     const html = get({ page: 'factory' });
     expect(html).toBe("<script>var URL='/app/site/hosting/scriptlet.nl?script=1&deploy=1';</script><script>live();</script>");
     file.load.mockImplementation(() => ({ getContents: () => "<script>var SUITELET_URL='{{TDA_SUITELET_URL}}';</script>" }));
+});
+
+test('the served page carries the signed-in user for the avatar: name, email and initials', () => {
+    const served = (name) => {
+        mockUser.name = name;
+        file.load.mockImplementation(() => ({ getContents: () => '<html><head><title>x</title></head><body></body></html>' }));
+        const html = get({ page: 'factory' });
+        const json = html.match(/window\.TDA_USER = (.*?);<\/script><\/head>/)[1];
+        return JSON.parse(json);
+    };
+    expect(served('Gracie Fogarty')).toEqual({ id: 42, name: 'Gracie Fogarty', email: 'tester@example.com', initials: 'GF' });
+    expect(served('Natalie Ann Zifcak').initials).toBe('NZ');
+    expect(served('Fogarty, Gracie').initials).toBe('GF');
+    expect(served('12345 Millie Stefanowicz').initials).toBe('MS');
+    expect(served('Marina').initials).toBe('M');
+    expect(served('').initials).toBe('');
+    expect(served('</script><b>x').name).toBe('</script><b>x'); // cannot close the script tag early
+    file.load.mockImplementation(() => ({ getContents: () => "<script>var SUITELET_URL='{{TDA_SUITELET_URL}}';</script>" }));
+    mockUser.name = 'Gracie Fogarty';
 });
 
 test('?page=classic still serves the old test page', () => {

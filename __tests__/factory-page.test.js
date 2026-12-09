@@ -136,6 +136,20 @@ test('a request archived in NetSuite is hidden from the sidebar for everyone; a 
     expect(side.textContent).toContain('#9');
 });
 
+test('top-right avatar: the signed-in NetSuite user\'s initials, kept on every page change', async () => {
+    page = open('#home', base);
+    const { d, w } = page;
+    const avatar = () => d.querySelector('#topbar .user');
+    expect(avatar().textContent).toBe('SF'); // no user info: the page default stays
+    w.TDA_USER = { id: 42, name: 'Gracie Fogarty', email: 'tester@example.com', initials: 'GF' };
+    w.location.hash = '#library';
+    await waitFor(() => avatar() && avatar().textContent === 'GF', 'the user\'s initials');
+    expect(avatar().title).toBe('Gracie Fogarty · tester@example.com');
+    w.location.hash = '#new';
+    await waitFor(() => d.querySelector('#topbar a[href="#new"]').getAttribute('style'), 'the New Request tab');
+    expect(avatar().textContent).toBe('GF');
+});
+
 test('ticket -> Claude plan with scenarios -> create', async () => {
     page = open('#analyze?jira=BZN-852', (b) => {
         if (b.action === 'ask') return { sessionId: '9', status: 'working', text: 'Looking up items' };

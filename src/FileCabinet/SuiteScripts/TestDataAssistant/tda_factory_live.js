@@ -11,6 +11,7 @@
  *  9 December 2026     Gracie Fogarty          BZN-854: purchase order cards, cart lines, run steps and AC coverage
  *  9 December 2026     Gracie Fogarty          Plan page scenarios use the team's Scenarios-tab card (icon, badges, record pipeline, item and Site Opp rows)
  *  9 December 2026     Gracie Fogarty          Archive on every sidebar pill; archived comes from NetSuite (TDA Request inactive), not the browser
+ *  9 December 2026     Gracie Fogarty          Top-right avatar shows the signed-in NetSuite user's initials (window.TDA_USER), not the demo's "SF"
  *
  * Inlined after the page's own scripts ({{TDA_INCLUDE:tda_factory_live.js}}). Needs window.TDA (tda_page_api.js).
  * NetSuite-only scope: the Jira flow is live; the catalog and clone tabs stay simulated and say so.
@@ -25,6 +26,17 @@
     var gen = { analyze: 0, results: 0, detail: 0 }; // a newer view call stops older polls
     var onView = function (view, id) { var r = currentRoute(); return r.view === view && (!id || r.params.get('id') === id); };
     var demo = { results: initFns.results, initNew: initFns.new };
+
+    // ---- top-right avatar: the signed-in NetSuite user, set again each time the page redraws the top bar ----
+    var pageTopbar = renderTopbar;
+    function showUser() {
+        var u = window.TDA_USER, el = document.querySelector('#topbar .user');
+        if (!u || !u.initials || !el) return; // no user info: the page's default stays
+        el.textContent = u.initials;
+        el.title = u.name + (u.email ? ' · ' + u.email : '');
+    }
+    renderTopbar = function (key) { pageTopbar(key); showUser(); };
+    showUser();
 
     // ---- requests from NetSuite (sidebar, library, prior tickets) ----
     var reqs = { list: null, at: 0, error: null };          // everyone's requests (library, prior tickets, lookups)
