@@ -15,6 +15,7 @@ jest.mock('N/https', () => ({}), { virtual: true });
 jest.mock('N/query', () => ({}), { virtual: true });
 jest.mock('N/record', () => ({ Type: {} }), { virtual: true });
 jest.mock('N/task', () => ({ TaskType: {} }), { virtual: true });
+jest.mock('N/encode', () => ({ Encoding: { BASE_64: 'B64', UTF_8: 'UTF8' }, convert: jest.fn(({ string }) => Buffer.from(string, 'base64').toString('utf8')) }), { virtual: true });
 
 const file = require('N/file');
 const sl = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_sl_assistant');
@@ -45,6 +46,31 @@ test('blank parameter falls back to the tool folder test page', () => {
     const html = get();
     expect(file.load).toHaveBeenCalledWith({ id: 'SuiteScripts/TestDataAssistant/tda_test_page.html' });
     expect(html).toContain("SUITELET_URL='/app/site/hosting/scriptlet.nl?script=1&deploy=1'");
+});
+
+const post = (body) => {
+    let out = '';
+    sl.onRequest({ request: { method: 'POST', body: JSON.stringify(body) }, response: { write: (s) => { out += s; }, setHeader: jest.fn() } });
+    return JSON.parse(out);
+};
+
+test('a Claude request with no skill file says where to put it', () => {
+    file.load.mockImplementationOnce(() => { throw Object.assign(new Error('That record does not exist.'), { name: 'RCRD_DSNT_EXIST' }); });
+    const r = post({ action: 'ask', text: 'BZN-852' });
+    expect(file.load).toHaveBeenCalledWith({ id: '/SuiteScripts/TestDataAssistant/skill/SKILL.md' });
+    expect(r.error).toContain('TDA_NO_SKILL: Put the skill file at /SuiteScripts/TestDataAssistant/skill/SKILL.md');
+});
+
+test('an empty skill file is an error, not a Claude call without rules', () => {
+    file.load.mockImplementationOnce(() => ({ getContents: () => '  ' }));
+    expect(post({ action: 'ask', text: 'BZN-852' }).error).toBe('TDA_NO_SKILL: /SuiteScripts/TestDataAssistant/skill/SKILL.md is empty.');
+});
+
+test('a skill file stored as binary is decoded before use', () => {
+    const encode = require('N/encode');
+    file.load.mockImplementationOnce(() => ({ isText: false, getContents: () => Buffer.from('   ').toString('base64') }));
+    expect(post({ action: 'ask', text: 'BZN-852' }).error).toContain('is empty.'); // decoded to blanks, so the empty check sees it
+    expect(encode.convert).toHaveBeenCalledWith(expect.objectContaining({ inputEncoding: 'B64', outputEncoding: 'UTF8' }));
 });
 
 test('a file that cannot load shows the NetSuite error', () => {

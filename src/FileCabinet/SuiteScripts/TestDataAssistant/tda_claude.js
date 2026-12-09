@@ -12,6 +12,7 @@
  *  8 December 2026     Gracie Fogarty          Initial Development - Claude Messages API client (skill + lookup tools + plan tool)
  *  8 December 2026     Natalie Zifcak          BZN-852: find_addresses tool; plan adds AC review, Converted Address, memo, license terms, site_opps
  *  9 December 2026     Gracie Fogarty          API secret ID matches the SB2 secret: custsecrettda_anthropic_key
+ *  9 December 2026     Gracie Fogarty          Skill text comes from the File Cabinet (no uploaded skill, container or code execution); today's date in the prompt
  */
 define(['N/https', 'N/error'], (https, error) => {
 
@@ -22,7 +23,7 @@ define(['N/https', 'N/error'], (https, error) => {
 
     const SYSTEM_PROMPT = [
         'You build NetSuite test Opportunities for Amplify testers in the SB2 sandbox.',
-        'Use the Amplify opportunity skill for the rules about which fields and values an Opportunity needs.',
+        'Follow the skill below for the rules about which records, fields and values the test data needs.',
         'Only use customer, item and address IDs returned by the find_customer, find_items and find_addresses tools; never guess an ID.',
         'If the tester pastes Jira acceptance criteria, review every AC in ac_review and plan the test records that prove them (Main Opp, plus site_opps when the AC needs Site Opps / FSOs).',
         'When the plan is ready, call submit_opportunity_plan once. If the request is missing something you cannot sensibly default, ask the tester a short question instead.'
@@ -140,21 +141,26 @@ define(['N/https', 'N/error'], (https, error) => {
         }
     ];
 
-    /** Build one Messages API request body from the session state */
-    const buildRequest = (state, cfg) => {
-        const container = { skills: [{ type: 'custom', skill_id: cfg.skillId, version: cfg.skillVersion || 'latest' }] };
-        if (state.containerId) container.id = state.containerId;
-        return {
-            model: cfg.model,
-            max_tokens: 16000,
-            thinking: { type: 'adaptive' },
-            output_config: { effort: cfg.effort || 'medium' },
-            system: SYSTEM_PROMPT,
-            container: container,
-            tools: [{ type: cfg.codeExecTool, name: 'code_execution' }].concat(TOOLS),
-            messages: state.messages
-        };
-    };
+    /** Skill file text without its YAML front matter (name/description are for uploaded skills only) */
+    const skillBody = (text) => String(text || '').replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
+
+    /**
+     * Build one Messages API request body from the session state.
+     * cfg.skillText = SKILL.md from the File Cabinet; cfg.today = YYYY-MM-DD.
+     * Instructions + skill are cached (tools and system rarely change); the date goes after the cache breakpoint.
+     */
+    const buildRequest = (state, cfg) => ({
+        model: cfg.model,
+        max_tokens: 16000,
+        thinking: { type: 'adaptive' },
+        output_config: { effort: cfg.effort || 'medium' },
+        system: [
+            { type: 'text', text: SYSTEM_PROMPT + '\n\n<skill>\n' + skillBody(cfg.skillText) + '\n</skill>', cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: "Today's date is " + cfg.today + '. You cannot run code: where the skill says to run a command for the date, use this date.' }
+        ],
+        tools: TOOLS,
+        messages: state.messages
+    });
 
     /** Send one request; throws on non-200 so the Suitelet can show the real error */
     const send = (body, cfg) => {
@@ -163,7 +169,6 @@ define(['N/https', 'N/error'], (https, error) => {
             'anthropic-version': API_VERSION,
             'x-api-key': https.createSecureString({ input: '{' + SECRET_ID + '}' })
         };
-        if (cfg.betaHeaders) headers['anthropic-beta'] = cfg.betaHeaders;
         const res = https.post({ url: API_URL, headers: headers, body: JSON.stringify(body) });
         if (res.code !== 200) {
             throw error.create({ name: 'TDA_CLAUDE_HTTP_' + res.code, message: String(res.body).slice(0, 1000) });
@@ -179,7 +184,6 @@ define(['N/https', 'N/error'], (https, error) => {
         if (msg.stop_reason === 'refusal' || msg.stop_reason === 'max_tokens') {
             throw error.create({ name: 'TDA_CLAUDE_' + msg.stop_reason.toUpperCase(), message: 'Claude did not return a usable answer (' + msg.stop_reason + ').' });
         }
-        if (msg.container && msg.container.id) state.containerId = msg.container.id;
         state.messages.push({ role: 'assistant', content: msg.content });
 
         const text = msg.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
@@ -235,5 +239,5 @@ define(['N/https', 'N/error'], (https, error) => {
     /** One step of the conversation: one API call plus any lookups */
     const step = (state, cfg, runTool) => handleResponse(state, send(buildRequest(state, cfg), cfg), runTool);
 
-    return { buildRequest, handleResponse, addUserMessage, rejectPlan, step, PLAN_TOOL };
+    return { buildRequest, handleResponse, addUserMessage, rejectPlan, step, skillBody, PLAN_TOOL };
 });

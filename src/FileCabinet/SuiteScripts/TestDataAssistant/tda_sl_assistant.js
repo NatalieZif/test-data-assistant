@@ -16,9 +16,10 @@
  *  8 December 2026     Natalie Zifcak          Prototype: load_plan reads Claude's plan from plans/<file>.json (until the API key is set); blank settings fall back to defaults
  *  8 December 2026     Natalie Zifcak          BZN-852: status creates the plan's Site Opps once the BSO exists, then tracks FSOs; returns a documents list + AC checks
  *  9 December 2026     Gracie Fogarty          Site Opps created once per run: claim in the run state + check NetSuite first, so overlapping status calls never make a second set
+ *  9 December 2026     Gracie Fogarty          Claude reads the skill from skill/SKILL.md in the tool folder; skill ID / code execution / beta header settings no longer used
  */
-define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_site_opps', './tda_jira'],
-    (runtime, cache, url, error, log, file, claude, lookups, opportunity, runner, siteOpps, jira) => {
+define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', 'N/encode', './tda_claude', './tda_lookups', './tda_opportunity', './tda_runner', './tda_site_opps', './tda_jira'],
+    (runtime, cache, url, error, log, file, encode, claude, lookups, opportunity, runner, siteOpps, jira) => {
 
         const URL_PLACEHOLDER = /\{\{TDA_SUITELET_URL\}\}/g;
 
@@ -27,6 +28,7 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
         const FALLBACK = {
             pageFile: TOOL_FOLDER + 'tda_test_page.html',
             oppDefaultsFile: TOOL_FOLDER + 'opp-defaults.json',
+            skillFile: TOOL_FOLDER + 'skill/SKILL.md',
             dsoScript: 'customscript_rfs23_cwgp_mr_createdso',
             dsoDeploy: 'customdeploy_amp_mr_createdsofromtool'
         };
@@ -37,11 +39,7 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
         const MAX_SESSION_CHARS = 450000; // N/cache values must stay under 500 KB
 
         const PARAMS = {
-            skillId: 'custscript_tda_skill_id',
-            skillVersion: 'custscript_tda_skill_version',
             model: 'custscript_tda_model',
-            codeExecTool: 'custscript_tda_codeexec_tool',
-            betaHeaders: 'custscript_tda_beta_headers',
             oppDefaults: 'custscript_tda_opp_defaults',
             dsoScript: 'custscript_tda_dso_script',
             dsoDeploy: 'custscript_tda_dso_deploy',
@@ -58,21 +56,31 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
             return html.replace(URL_PLACEHOLDER, selfUrl);
         };
 
-        /** needsClaude: ask/continue need the skill + code execution settings; load_plan/create/status don't */
+        /** The skill Claude follows, read fresh on every Claude call so File Cabinet edits apply at once */
+        const loadSkill = () => {
+            let text;
+            try {
+                const f = file.load({ id: FALLBACK.skillFile });
+                text = f.getContents();
+                // .md may be stored as a binary type, which NetSuite returns base64-encoded
+                if (f.isText === false) text = encode.convert({ string: text, inputEncoding: encode.Encoding.BASE_64, outputEncoding: encode.Encoding.UTF_8 });
+            } catch (e) {
+                throw error.create({ name: 'TDA_NO_SKILL', message: 'Put the skill file at ' + FALLBACK.skillFile + ' (' + (e.message || e) + ').' });
+            }
+            if (!String(text || '').trim()) throw error.create({ name: 'TDA_NO_SKILL', message: FALLBACK.skillFile + ' is empty.' });
+            return text;
+        };
+
+        /** needsClaude: ask/continue need the skill file; load_plan/create/status don't */
         const getConfig = (needsClaude) => {
             const s = runtime.getCurrentScript();
             const p = (k) => s.getParameter({ name: PARAMS[k] });
             const cfg = {
-                skillId: p('skillId'),
-                skillVersion: p('skillVersion') || 'latest',
                 model: p('model') || 'claude-opus-5-5',
-                codeExecTool: p('codeExecTool'),
-                betaHeaders: p('betaHeaders'),
                 dsoScript: p('dsoScript') || FALLBACK.dsoScript,
                 dsoDeploy: p('dsoDeploy') || FALLBACK.dsoDeploy
             };
-            const missing = needsClaude ? ['skillId', 'codeExecTool'].filter((k) => !cfg[k]) : [];
-            if (missing.length) throw error.create({ name: 'TDA_CONFIG', message: 'Set these deployment parameters: ' + missing.map((k) => PARAMS[k]).join(', ') });
+            if (needsClaude) { cfg.skillText = loadSkill(); cfg.today = todayIso(); }
             const raw = p('oppDefaults') || file.load({ id: FALLBACK.oppDefaultsFile }).getContents();
             try { cfg.oppDefaults = JSON.parse(raw); } catch (e) {
                 throw error.create({ name: 'TDA_CONFIG', message: PARAMS.oppDefaults + ' is not valid JSON.' });
@@ -97,9 +105,10 @@ define(['N/runtime', 'N/cache', 'N/url', 'N/error', 'N/log', 'N/file', './tda_cl
         };
 
         // ---- helpers ----
+        const pad = (n) => String(n).padStart(2, '0');
+        const todayIso = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
         const tranIdNow = () => {
             const d = new Date();
-            const pad = (n) => String(n).padStart(2, '0');
             return 'TDA ' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
         };
 

@@ -39,7 +39,8 @@ const claude = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_cl
 const opportunity = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_opportunity');
 const runner = require('../src/FileCabinet/SuiteScripts/TestDataAssistant/tda_runner');
 
-const CFG = { skillId: 'skill_abc', model: 'claude-opus-5-5', codeExecTool: 'code_execution_20260521', betaHeaders: 'code-execution-2025-08-25' };
+const SKILL_FILE = '---\nname: hackathon-test-data\ndescription: test\n---\n\n# Hackathon Test Data\nUse customer 4166836.';
+const CFG = { model: 'claude-opus-5-5', skillText: SKILL_FILE, today: '2026-12-09' };
 
 // One license line (term_months > 0); no Site Opps
 const goodPlan = () => ({
@@ -50,19 +51,35 @@ const goodPlan = () => ({
 beforeEach(() => { jest.clearAllMocks(); mockQueryResults.length = 0; });
 
 describe('tda_claude request', () => {
-    test('attaches the custom skill, code execution tool and lookup tools', () => {
-        const body = claude.buildRequest({ messages: [], containerId: 'cont_1' }, CFG);
-        expect(body.container).toEqual({ id: 'cont_1', skills: [{ type: 'custom', skill_id: 'skill_abc', version: 'latest' }] });
-        expect(body.tools[0]).toEqual({ type: 'code_execution_20260521', name: 'code_execution' });
-        expect(body.tools.map((t) => t.name)).toEqual(['code_execution', 'find_customer', 'find_items', 'find_addresses', 'submit_opportunity_plan']);
+    test('puts the skill file in the cached instructions, without its front matter', () => {
+        const body = claude.buildRequest({ messages: [] }, CFG);
+        expect(body.system[0].cache_control).toEqual({ type: 'ephemeral' });
+        expect(body.system[0].text).toContain('<skill>\n# Hackathon Test Data\nUse customer 4166836.\n</skill>');
+        expect(body.system[0].text).not.toContain('name: hackathon-test-data');
     });
 
-    test('sends the API key as a secure string and the beta header', () => {
+    test("today's date comes after the cached part, so the cache survives the date changing", () => {
+        const body = claude.buildRequest({ messages: [] }, CFG);
+        expect(body.system[1].text).toContain("Today's date is 2026-12-09.");
+        expect(body.system[1].cache_control).toBeUndefined();
+    });
+
+    test('only the lookup and plan tools: no uploaded skill, container or code execution', () => {
+        const body = claude.buildRequest({ messages: [] }, CFG);
+        expect(body.container).toBeUndefined();
+        expect(body.tools.map((t) => t.name)).toEqual(['find_customer', 'find_items', 'find_addresses', 'submit_opportunity_plan']);
+    });
+
+    test('a skill file without front matter is used as is', () => {
+        expect(claude.skillBody('# Just rules\nline 2')).toBe('# Just rules\nline 2');
+    });
+
+    test('sends the API key as a secure string and no beta header', () => {
         https.post.mockReturnValue({ code: 200, body: JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Which customer?' }] }) });
         const r = claude.step({ messages: [] }, CFG, jest.fn());
         const headers = https.post.mock.calls[0][0].headers;
         expect(headers['x-api-key']).toBe('SECURE');
-        expect(headers['anthropic-beta']).toBe('code-execution-2025-08-25');
+        expect(headers['anthropic-beta']).toBeUndefined();
         expect(r).toEqual({ status: 'message', text: 'Which customer?' });
     });
 
@@ -77,11 +94,10 @@ describe('tda_claude response handling', () => {
         const state = { messages: [] };
         const runTool = jest.fn(() => [{ id: 1 }]);
         const r = claude.handleResponse(state, {
-            stop_reason: 'tool_use', container: { id: 'cont_9' },
+            stop_reason: 'tool_use',
             content: [{ type: 'tool_use', id: 'tu1', name: 'find_customer', input: { search: 'Cory' } }]
         }, runTool);
         expect(r.status).toBe('working');
-        expect(state.containerId).toBe('cont_9');
         expect(runTool).toHaveBeenCalledWith('find_customer', { search: 'Cory' });
         expect(state.messages[1]).toEqual({ role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu1', content: '[{"id":1}]' }] });
     });
